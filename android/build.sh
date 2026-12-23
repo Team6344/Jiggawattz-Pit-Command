@@ -9,12 +9,12 @@ cd "$(dirname "$0")/.."
 : "${PIT_KEYSTORE_PASS:?Set PIT_KEYSTORE_PASS}"
 : "${PIT_KEY_ALIAS:=pitcommand}"
 export PIT_KEYSTORE_PASS
-APP_VERSION=0.1.3 npm run build
+APP_VERSION=0.1.4 npm run build
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/dex" "$work/assets/www" android/output
 cp -a dist/. "$work/assets/www/"
-cp LICENSE "$work/assets/www/LICENSE"
+cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.txt "$work/assets/www/"
 "$BUILD_TOOLS/aapt2" compile --dir android/res -o "$work/res.zip"
 "$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml -A "$work/assets" -o "$work/unsigned.apk" "$work/res.zip"
 find android/src -name '*.java' > "$work/sources.txt"
@@ -28,5 +28,5 @@ fi
 "$BUILD_TOOLS/d8" --min-api 28 --lib "$ANDROID_JAR" --output "$work/dex" "$work/classes.jar"
 (cd "$work/dex" && zip -q "$work/unsigned.apk" classes.dex)
 "$BUILD_TOOLS/zipalign" -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
-"$BUILD_TOOLS/apksigner" sign --v2-signing-enabled true --v3-signing-enabled true --ks "$PIT_KEYSTORE" --ks-key-alias "$PIT_KEY_ALIAS" --ks-pass env:PIT_KEYSTORE_PASS --key-pass env:PIT_KEYSTORE_PASS --out android/output/Jiggawattz-Pit-Command-0.1.3.apk "$work/aligned.apk"
-"$BUILD_TOOLS/apksigner" verify --verbose --print-certs android/output/Jiggawattz-Pit-Command-0.1.3.apk
+"$BUILD_TOOLS/apksigner" sign --v2-signing-enabled true --v3-signing-enabled true --ks "$PIT_KEYSTORE" --ks-key-alias "$PIT_KEY_ALIAS" --ks-pass env:PIT_KEYSTORE_PASS --key-pass env:PIT_KEYSTORE_PASS --out android/output/Jiggawattz-Pit-Command-0.1.4.apk "$work/aligned.apk"
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs android/output/Jiggawattz-Pit-Command-0.1.4.apk

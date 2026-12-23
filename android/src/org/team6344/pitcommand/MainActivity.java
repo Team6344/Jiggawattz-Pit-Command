@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Team 6344 / Yale Jiggawattz, 2026-12-22.
+ * See LICENSE and NOTICE.md.
+ */
 package org.team6344.pitcommand;
 
 import android.app.Activity;

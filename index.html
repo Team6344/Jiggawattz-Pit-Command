@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- Modified for Yale Jiggawattz / Team 6344, 2026-12-22.
+     Based on PitBeacon by NateRodAlv and contributors. GPL-3.0-only;
+     see LICENSE and NOTICE.md. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -362,6 +365,27 @@
               <button class="settings-action-button" id="runWizardBtn" type="button">Run setup wizard</button>
               <button class="settings-action-button" id="showWelcomeBtn" type="button">Show what's new</button>
             </div>
+          </section>
+          <section class="settings-subsection" id="legalNotices">
+            <h3 class="settings-section-title">About &amp; licenses</h3>
+            <p class="settings-description legal-summary">
+              Jiggawattz Pit Command is a modified version of PitBeacon by
+              Nathan Rodriguez-Alvarado and contributors, modified by Team 6344
+              on 2026-12-22. GPL-3.0-only: you may use, study, modify and
+              redistribute this software under the GNU GPL v3. No warranty.
+            </p>
+            <details class="legal-detail">
+              <summary>Project attribution and source</summary>
+              <pre id="projectNoticeText"></pre>
+            </details>
+            <details class="legal-detail">
+              <summary>GNU General Public License v3</summary>
+              <pre id="gplLicenseText"></pre>
+            </details>
+            <details class="legal-detail">
+              <summary>Third-party license notices</summary>
+              <pre id="thirdPartyLicenseText"></pre>
+            </details>
           </section>
           <section class="settings-subsection">
             <h3 class="settings-section-title">Advanced</h3>

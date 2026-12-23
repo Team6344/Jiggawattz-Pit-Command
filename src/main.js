@@ -1,7 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Modified by Yale Jiggawattz / Team 6344, 2026-12-22.
+// Based on PitBeacon; see LICENSE and NOTICE.md.
 // PitBeacon entry point. Everything real lives in the modules imported here;
 // this file only registers the built-in cards and starts the app in order.
 
 import "./styles/main.css";
+import { installLegalNotices } from "./app/legalNotices.js";
 import "./styles/editorBar.css";
 import "./styles/themes/shared.css";
 import "./styles/themes/classic.css";
@@ -78,6 +82,7 @@ function start() {
   loadSettings();
   setupSettingsListeners();
   setupHeader();
+  installLegalNotices();
   installSidewaysWheel(document.getElementById("container"));
   initOrientation();
   updateEasterEggToggle();

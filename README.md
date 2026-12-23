@@ -2,10 +2,14 @@
 
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
-Team 7250. The original project and these modifications are GPL-3.0; the
-upstream license and credits remain in this repository.
+Team 7250, by Nathan Rodriguez-Alvarado and contributors. **Modified by
+Team 6344 on 2026-12-22; distributed under GPL-3.0-only, without warranty.**
+The unmodified [GNU GPL v3 license](LICENSE), [copyright and modification
+notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
+included. The exact source and build instructions are available alongside
+each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Android prototype (0.1.3)
+## Android prototype (0.1.4)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
@@ -17,6 +21,7 @@ team and is not a grant of trademark rights.
 When typing on Android, the keyboard hides the backup toolbar and dashboard
 header and scrolls the active field into view without changing orientation.
 Battery names have a full-width field and a separate row for voltage/cycles.
+Settings → About & licenses displays the GPL and third-party notices offline.
 
 Only optional TBA API requests are allowed to contact the internet; upstream
 third-party catalog and proxy services are disabled.

@@ -119,3 +119,12 @@ html.native-shell.ime-visible #container #card-pit-notes-card .pit-notes {
 html.native-shell.ime-visible #container #card-pit-notes-card .pit-body {
   height: auto !important; max-height: none !important; overflow: visible !important;
 }
+
+
+/* Legal texts are part of the offline bundle; no network fetch is needed. */
+.legal-summary { color: var(--text-primary); line-height: 1.5; }
+.legal-detail { margin: 8px 0; }
+.legal-detail summary { cursor: pointer; padding: 10px 4px; font-weight: 600; color: var(--text-primary); }
+.legal-detail pre { max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--bg-base); border: 1px solid var(--border); padding: 12px;
+  font: 14px/1.5 system-ui, sans-serif; user-select: text; }
