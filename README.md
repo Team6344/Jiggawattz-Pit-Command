@@ -5,7 +5,7 @@ Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
 Team 7250. The original project and these modifications are GPL-3.0; the
 upstream license and credits remain in this repository.
 
-## Android prototype (0.1.2)
+## Android prototype (0.1.3)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
@@ -14,6 +14,9 @@ The native shell adapts to the actual orientation and uses the full available he
 The header and launcher use the Yale Jiggawattz logo provided by Team 6344;
 navy and orange are sampled from that artwork. Team artwork identifies the
 team and is not a grant of trademark rights.
+When typing on Android, the keyboard hides the backup toolbar and dashboard
+header and scrolls the active field into view without changing orientation.
+Battery names have a full-width field and a separate row for voltage/cycles.
 
 Only optional TBA API requests are allowed to contact the internet; upstream
 third-party catalog and proxy services are disabled.

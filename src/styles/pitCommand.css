@@ -42,7 +42,7 @@ html.native-shell #header {
 html.native-shell .logo-img { width: 124px; height: 60px; max-height: 60px; margin: 0; flex: 0 0 124px; }
 html.native-shell .logo { flex: 1 1 135px; min-width: 0; }
 html.native-shell .logo .frc7250 { font-size: 16px; white-space: normal; line-height: 1.15; }
-html.native-shell .time-display { font-size: 17px; flex: 0 0 auto; }
+html.native-shell .time-display { font-size: 17px; width: auto; flex: 0 0 auto; }
 html.native-shell .buttons { flex-wrap: nowrap; }
 html.native-shell .mheader-btn { min-width: 44px; min-height: 44px; }
 html.native-shell #portraitBtn, html.native-shell [hidden] { display: none !important; }
@@ -77,4 +77,45 @@ html.native-shell #container .pit-notes .pit-title { font-size: 16px; }
 @media (max-width: 430px) {
   html.native-shell .logo-img { width: 104px; height: 54px; flex-basis: 104px; }
   html.native-shell .logo { flex-basis: 116px; }
+}
+
+
+/* The native keyboard owns a large portion of a 10-inch display. Reclaim
+   the header and banner during entry; never switch the card layout just
+   because the keyboard made the WebView shorter. */
+html.native-shell.ime-visible #header,
+html.native-shell.ime-visible #nextMatchBanner { display: none !important; }
+html.native-shell #container { scroll-padding: 12px; }
+html.native-shell.ime-visible :is(.pit-notes, .pit-body, .event-desk) { scroll-padding: 12px; }
+html.native-shell.ime-visible :is(input, textarea, select) { scroll-margin: 12px; }
+
+/* Battery names can be full names (e.g. Emmett Brown), not just short IDs.
+   Override the theme's roster-strip and narrow auto-fill tiles on tablets. */
+html.native-shell #container #card-pit-notes-card .pit-body[data-section="batteries"] {
+  display: flex !important; flex-direction: column; align-items: stretch;
+  overflow-x: hidden; overflow-y: auto; gap: 10px;
+}
+html.native-shell #container .pit-notes .batt-top-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start; gap: 8px; width: 100%;
+}
+html.native-shell #container .pit-notes .batt-id {
+  grid-column: 1 / -1; width: 100%; min-width: 0; font-size: 18px;
+  font-weight: 600; min-height: 48px;
+}
+html.native-shell #container .pit-notes :is(.batt-cycles, .batt-volt-block .pit-input, .volt-track) {
+  width: 100% !important; min-width: 0;
+}
+html.native-shell #container .pit-notes .pit-card-row > :is(.flag-toggle,.pit-del-btn) {
+  flex-shrink: 0;
+}
+
+
+/* With the IME up, the Pit Notes card itself is the scroll region. Avoid
+   an inner battery list collapsing below the fixed tabs in landscape. */
+html.native-shell.ime-visible #container #card-pit-notes-card .pit-notes {
+  display: block !important; overflow: auto !important;
+}
+html.native-shell.ime-visible #container #card-pit-notes-card .pit-body {
+  height: auto !important; max-height: none !important; overflow: visible !important;
 }

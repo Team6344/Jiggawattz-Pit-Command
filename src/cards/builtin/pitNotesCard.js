@@ -119,12 +119,12 @@ const ROW = {
         ${flagBox(item)}
         <div class="pit-card-fields">
           <div class="batt-top-row">
-            <input class="pit-input batt-id" data-field="label" placeholder="ID" value="${esc(item.label)}">
+            <input class="pit-input batt-id" data-field="label" placeholder="Battery name / ID" aria-label="Battery name or ID" autocomplete="off" spellcheck="false" autocapitalize="words" value="${esc(item.label)}">
             <div class="batt-volt-block">
-              <input class="pit-input" data-field="voltage" data-volt type="number" step="0.1" placeholder="V" value="${esc(item.voltage)}">
+              <input class="pit-input" data-field="voltage" data-volt type="number" step="0.1" inputmode="decimal" placeholder="Voltage (V)" aria-label="Voltage in volts" value="${esc(item.voltage)}">
               <div class="volt-track"><div class="volt-bar ${cls}" style="width:${pct.toFixed(0)}%"></div></div>
             </div>
-            <input class="pit-input batt-cycles" data-field="cycles" type="number" placeholder="Cycles" value="${esc(item.cycles)}">
+            <input class="pit-input batt-cycles" data-field="cycles" type="number" inputmode="numeric" placeholder="Cycles" aria-label="Charge cycles" value="${esc(item.cycles)}">
           </div>
         </div>
         ${deleteBtn()}
@@ -264,6 +264,7 @@ function mount(element, sdk, cardId) {
 
     const items = sortItems(section, notes[section], settings);
     const body = root.querySelector("[data-body]");
+    body.dataset.section = section;
     if (!items.length) {
       const hiddenByFilter = settings.hideCompleted && notes[section].length > 0;
       renderEmptyInfo(body, hiddenByFilter
@@ -273,7 +274,6 @@ function mount(element, sdk, cardId) {
     }
     const rows = items.map((item) => ROW[section](item, { listId })).join("");
     body.innerHTML = section === "parts" ? `<div class="parts-grid">${rows}</div>` : rows;
-    body.dataset.section = section;
   }
 
   function rowOf(target) {

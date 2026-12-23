@@ -18,3 +18,24 @@ it("does not rotate Android's content when an old beta stored rotated mode", () 
   applyOrientation(false);
   expect(document.documentElement.classList.contains("rotate-ccw")).toBe(false);
 });
+
+it("preserves the physical orientation and focused field while the keyboard is shown", async () => {
+  document.body.innerHTML='<input class="batt-id" value="Emmett Brown">';
+  const field = document.querySelector("input");
+  let scrolled = false;
+  field.scrollIntoView = () => { scrolled = true; };
+  field.focus();
+  window.PitCommandNativeLayout({ portrait: true, keyboard: false });
+  expect(config.portraitLayout).toBe(true);
+  window.PitCommandNativeLayout({ portrait: true, keyboard: true });
+  expect(document.documentElement.classList.contains("ime-visible")).toBe(true);
+  expect(config.portraitLayout).toBe(true);
+  expect(document.activeElement).toBe(field);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(scrolled).toBe(true);
+  window.PitCommandNativeLayout({ portrait: true, keyboard: false });
+  expect(document.documentElement.classList.contains("ime-visible")).toBe(false);
+  expect(config.portraitLayout).toBe(true);
+  window.PitCommandNativeLayout({ portrait: false, keyboard: false });
+  expect(config.portraitLayout).toBe(false);
+});

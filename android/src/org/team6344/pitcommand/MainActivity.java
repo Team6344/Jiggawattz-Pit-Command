@@ -2,11 +2,14 @@ package org.team6344.pitcommand;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.view.View;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import android.view.WindowInsets;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.*;
@@ -21,6 +24,8 @@ public class MainActivity extends Activity {
     private static final int EXPORT=100, IMPORT=101, PICK=102;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
+    private LinearLayout bar;
+    private boolean keyboardVisible=false;
     private String pendingExport;
     private ValueCallback<Uri[]> chooser;
 
@@ -37,10 +42,12 @@ public class MainActivity extends Activity {
                 Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime=insets.getInsets(WindowInsets.Type.ime());
                 v.setPadding(safe.left,safe.top,safe.right,Math.max(safe.bottom,ime.bottom));
+                boolean shown=insets.isVisible(WindowInsets.Type.ime());
+                setKeyboardVisible(shown);
                 return WindowInsets.CONSUMED;
             });
         }
-        LinearLayout bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(27,20,100));
+        bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(27,20,100));
         Button exp=new Button(this); exp.setText("Export backup"); exp.setMinHeight(dp(48)); exp.setOnClickListener(v->exportBackup());
         Button imp=new Button(this); imp.setText("Import backup"); imp.setMinHeight(dp(48)); imp.setOnClickListener(v->importBackup());
         TextView note=new TextView(this); note.setText("   LOCAL DEVICE · TEAM 6344"); note.setTextColor(Color.rgb(255,195,147));
@@ -52,6 +59,9 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url) {
+                sendNativeLayout();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u=request.getUrl(); return request.isForMainFrame() && !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));
             }
@@ -78,8 +88,38 @@ public class MainActivity extends Activity {
             }
         });
         base.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(base); base.requestApplyInsets(); web.loadUrl(ROOT+"index.html");
+        setContentView(base);
+        if (Build.VERSION.SDK_INT < 30) {
+            // Legacy Android uses adjustResize; detect the visible display
+            // frame rather than applying a second keyboard inset.
+            base.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                Rect visible=new Rect();
+                base.getWindowVisibleDisplayFrame(visible);
+                int screenHeight=base.getRootView().getHeight();
+                if(screenHeight>0) setKeyboardVisible(screenHeight-visible.bottom>dp(120));
+            });
+        }
+        base.requestApplyInsets(); web.loadUrl(ROOT+"index.html");
     }
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        sendNativeLayout();
+    }
+
+    private void setKeyboardVisible(boolean shown) {
+        if(keyboardVisible==shown) return;
+        keyboardVisible=shown;
+        if(bar!=null) bar.setVisibility(shown?View.GONE:View.VISIBLE);
+        sendNativeLayout();
+    }
+
+    private void sendNativeLayout() {
+        if (web==null) return;
+        boolean portrait=getResources().getConfiguration().orientation==Configuration.ORIENTATION_PORTRAIT;
+        String script="if(window.PitCommandNativeLayout)window.PitCommandNativeLayout({portrait:"+portrait+",keyboard:"+keyboardVisible+"})";
+        web.post(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private static WebResourceResponse blocked(int status){
         return new WebResourceResponse("text/plain","UTF-8",status,status==404?"Not Found":"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
