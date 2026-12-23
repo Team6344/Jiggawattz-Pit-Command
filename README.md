@@ -5,12 +5,15 @@ Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
 Team 7250. The original project and these modifications are GPL-3.0; the
 upstream license and credits remain in this repository.
 
-## Android prototype (0.1.1)
+## Android prototype (0.1.2)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
 Google Play is needed. The default layout shows the Event Desk and Pit Notes.
 The native shell adapts to the actual orientation and uses the full available height. Portrait cards stack vertically and touch controls are enlarged.
+The header and launcher use the Yale Jiggawattz logo provided by Team 6344;
+navy and orange are sampled from that artwork. Team artwork identifies the
+team and is not a grant of trademark rights.
 
 Only optional TBA API requests are allowed to contact the internet; upstream
 third-party catalog and proxy services are disabled.

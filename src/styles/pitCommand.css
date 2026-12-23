@@ -1,6 +1,9 @@
-[data-theme="dark"] { --accent:#be570d; --accent-hover:#e36b14; --border-accent:#ab5010; }
-.event-desk { height:100%;overflow:auto;padding:16px;color:#f8fafc;background:#12243d;display:flex;flex-direction:column;gap:10px;font:16px/1.4 system-ui,sans-serif;border-radius:8px; }
-.desk-heading {display:flex;justify-content:space-between;gap:10px;color:#ff9b49;font-weight:800;letter-spacing:.04em;}
+/* Team 6344 palette: navy and orange sampled from the supplied logo. */
+.header { border-bottom: 2px solid var(--brand-orange); }
+.logo .frc7250 { color: var(--text-primary); font-weight: 800; }
+.logo .version { color: var(--text-muted); font-size: .75rem; }
+.event-desk { height:100%;overflow:auto;padding:16px;color:#f8fafc;background:#17123e;display:flex;flex-direction:column;gap:10px;font:16px/1.4 system-ui,sans-serif;border-radius:8px; }
+.desk-heading {display:flex;justify-content:space-between;gap:10px;color:#ff9e5b;font-weight:800;letter-spacing:.04em;}
 .desk-heading span {font-size:.8rem;color:#9ee6b8;}
 .event-desk h2,.event-desk h3,.event-desk p {margin:0;}
 .desk-status {padding:10px;border-radius:6px;font-weight:900;letter-spacing:.025em;text-align:center;margin:7px 0;}
@@ -8,19 +11,19 @@
 .desk-status.good {background:#136a3d;color:#fff;}
 .desk-current {display:flex;flex-direction:column;gap:8px;}
 .desk-current h2 {font-size:1.5rem;}
-.desk-alliance {font-weight:800;color:#ffb97b;}
+.desk-alliance {font-weight:800;color:#ffc393;}
 .desk-checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;}
-.desk-checks label {padding:8px;background:#213955;border-radius:6px;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;}
-.desk-checks input {width:21px;height:21px;accent-color:#ff8a24;}
+.desk-checks label {padding:8px;background:#302950;border-radius:6px;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;}
+.desk-checks input {width:21px;height:21px;accent-color:#f47721;}
 .desk-signed {color:#dadee9;font-size:.9rem;}
 .desk-sign,.desk-actions,.desk-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.desk-sign input,.desk-field input,.desk-field select {padding:9px;border:1px solid #617993;border-radius:5px;background:#0d1a2c;color:white;font-size:16px;min-width:0;}
+.desk-sign input,.desk-field input,.desk-field select {padding:9px;border:1px solid #8177ab;border-radius:5px;background:#100d32;color:white;font-size:16px;min-width:0;}
 .desk-sign input {flex:1;}
 .desk-field {display:flex;flex-direction:column;gap:3px;}
 .desk-field span {font-weight:700;}
-.desk-button {min-height:40px;background:#f47e25;color:#101c2d;border:none;border-radius:6px;padding:8px 12px;font-weight:800;cursor:pointer;}
+.desk-button {min-height:40px;background:#f47721;color:#100d32;border:none;border-radius:6px;padding:8px 12px;font-weight:800;cursor:pointer;}
 .desk-button:focus-visible {outline:3px solid white;outline-offset:2px;}
-.desk-row {padding:6px;background:#213955;margin:4px 0;border-radius:5px;}
+.desk-row {padding:6px;background:#302950;margin:4px 0;border-radius:5px;}
 .desk-row span {flex:1;}
 .desk-row .desk-button {min-height:32px;font-size:.8rem;}
 .desk-message {font-size:.8rem;color:#d6e0ec;}
@@ -36,9 +39,9 @@ html.native-shell #header {
   flex: 0 0 auto; min-height: 64px; height: auto; padding: 8px 12px;
   gap: 10px; flex-wrap: wrap;
 }
-html.native-shell .logo-img { width: 44px; height: 44px; max-height: 44px; margin: 0; flex: 0 0 44px; }
-html.native-shell .logo { flex: 1 1 155px; min-width: 0; }
-html.native-shell .logo .frc7250 { font-size: 14px; white-space: normal; line-height: 1.15; }
+html.native-shell .logo-img { width: 124px; height: 60px; max-height: 60px; margin: 0; flex: 0 0 124px; }
+html.native-shell .logo { flex: 1 1 135px; min-width: 0; }
+html.native-shell .logo .frc7250 { font-size: 16px; white-space: normal; line-height: 1.15; }
 html.native-shell .time-display { font-size: 17px; flex: 0 0 auto; }
 html.native-shell .buttons { flex-wrap: nowrap; }
 html.native-shell .mheader-btn { min-width: 44px; min-height: 44px; }
@@ -70,3 +73,8 @@ html.native-shell .desk-message { font-size: 14px; }
 html.native-shell #container .pit-notes-tab { min-height: 44px; font-size: 15px; }
 html.native-shell #container .pit-notes :is(button,input,select) { min-height: 44px; font-size: 15px; }
 html.native-shell #container .pit-notes .pit-title { font-size: 16px; }
+
+@media (max-width: 430px) {
+  html.native-shell .logo-img { width: 104px; height: 54px; flex-basis: 104px; }
+  html.native-shell .logo { flex-basis: 116px; }
+}

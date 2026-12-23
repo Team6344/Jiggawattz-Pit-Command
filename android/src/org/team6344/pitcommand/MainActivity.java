@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
-        base.setBackgroundColor(Color.rgb(16,40,69));
+        base.setBackgroundColor(Color.rgb(27,20,100));
         // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
         // to the native shell, so the toolbar is not behind the status bar.
         if (Build.VERSION.SDK_INT >= 30) {
@@ -40,14 +40,14 @@ public class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        LinearLayout bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(16,40,69));
+        LinearLayout bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(27,20,100));
         Button exp=new Button(this); exp.setText("Export backup"); exp.setMinHeight(dp(48)); exp.setOnClickListener(v->exportBackup());
         Button imp=new Button(this); imp.setText("Import backup"); imp.setMinHeight(dp(48)); imp.setOnClickListener(v->importBackup());
-        TextView note=new TextView(this); note.setText("   LOCAL DEVICE · TEAM 6344"); note.setTextColor(Color.WHITE);
+        TextView note=new TextView(this); note.setText("   LOCAL DEVICE · TEAM 6344"); note.setTextColor(Color.rgb(255,195,147));
         bar.addView(exp); bar.addView(imp); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
         base.addView(bar);
         web=new WebView(this);
-        web.setBackgroundColor(Color.rgb(16,40,69));
+        web.setBackgroundColor(Color.rgb(27,20,100));
         WebSettings settings=web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);

@@ -3,19 +3,21 @@
 
 :root,
 [data-theme="dark"] {
+  --brand-navy: #1b1464;
+  --brand-orange: #f47721;
   --pb-card-radius-scale: 1;
   --pb-card-border-width: 1px;
-  --bg-base: rgb(22, 22, 22);
-  --bg-surface: rgb(30, 30, 30);
-  --bg-raised: rgb(40, 40, 40);
-  --bg-input: rgb(50, 50, 50);
-  --accent: rgb(47, 48, 112);
-  --accent-hover: rgb(60, 62, 140);
+  --bg-base: #100d32;
+  --bg-surface: #1b1464;
+  --bg-raised: #27214f;
+  --bg-input: #34305b;
+  --accent: #a94400;
+  --accent-hover: #bd4d00;
   --border: rgba(255, 255, 255, 0.07);
-  --border-accent: rgba(47, 48, 112, 0.6);
-  --text-primary: rgb(240, 240, 240);
-  --text-muted: rgb(160, 155, 155);
-  --text-dim: rgb(100, 98, 98);
+  --border-accent: #f47721;
+  --text-primary: #ffffff;
+  --text-muted: #d0cce9;
+  --text-dim: #b5b1d5;
   --status-ok: rgb(63, 185, 80);
   --status-warn: rgb(227, 179, 65);
   --status-bad: rgb(248, 81, 73);
@@ -93,21 +95,21 @@ html {
 }
 
 .logo-img {
-  width: calc(500px + calc(var(--vw, 1vw) * 1));
-  max-height: 120px;
-  margin: -3rem -3rem 5px -3rem;
-  display: flex;
+  width: 132px;
+  height: 64px;
+  max-height: 64px;
+  flex: 0 0 132px;
+  object-fit: contain;
+  background: white;
+  padding: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
-
-#logo-easter-egg-indicator {
-  transition: fill 0.2s ease;
-}
-.logo-img.easter-eggs-enabled #logo-easter-egg-indicator {
-  fill: #3c68eb;
+.logo-img.easter-eggs-enabled {
+  box-shadow: 0 0 0 2px var(--brand-orange);
 }
 .logo-img:focus-visible {
-  outline: 2px solid #3c68eb;
+  outline: 3px solid var(--brand-orange);
   outline-offset: 2px;
 }
 
