@@ -29,9 +29,18 @@ export function readJson(key, fallback = null) {
   }
 }
 
+// Revision token for local pit records. It changes only after a successful
+// actual write; the Android foreground scheduler polls this small token.
+export const PIT_REVISION_KEY = "pitCommand.localRevision.v1";
+export function pitRevision() { return readString(PIT_REVISION_KEY, "0"); }
 export function writeJson(key, value) {
   try {
-    return writeString(key, JSON.stringify(value));
+    const encoded = JSON.stringify(value);
+    const tracked = key === "pitNotes" || key === "team6344-event-desk-v1";
+    const changed = tracked && readString(key) !== encoded;
+    const ok = writeString(key, encoded);
+    if (ok && changed) writeString(PIT_REVISION_KEY, globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
+    return ok;
   } catch {
     return false;
   }

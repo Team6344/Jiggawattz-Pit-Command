@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
         base.addView(bar);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(16,19,36));
-        bluetoothSync=new BluetoothSync(this,web,note);
+        bluetoothSync=new BluetoothSync(this,web,note,sync);
         WebSettings settings=web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -200,6 +200,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==BluetoothSync.REQUEST&&bluetoothSync!=null)bluetoothSync.permissionResult();
     }
-    @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.cancel();super.onStop();}
+    @Override protected void onResume(){super.onResume();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.pause();super.onStop();}
     @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
 }

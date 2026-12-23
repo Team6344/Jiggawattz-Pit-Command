@@ -9,7 +9,35 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Android prototype (0.1.8)
+## Experimental branch (0.2.0-dev.1)
+
+This branch develops issues #1 and #2 without changing the two-tablet 0.1.8
+development branch or publishing a release. The **Pit Command Lab** build
+uses a distinct Android package, local app data and Bluetooth service UUID (Lab only connects to Lab). Build it with
+`PIT_LAB_BUILD=1 ./android/build.sh`; install alongside the normal app.
+Use only fictional data until physical tests and the applicable event rules
+are verified.
+
+- Pair spokes to a designated hub through Android system Bluetooth settings.
+  On the hub, hold Sync, select hub setup, and approve specific paired
+  tablets. Tap Start hub; it accepts just one authenticated connection at a
+  time (up to 15 approved spokes). Retiring a spoke removes its approval, not its causal history; the existing hard limit of 16 device identifiers per record is deliberately never silently pruned. Stop hub suspends its listener; it also stops when the application
+  goes into the background. Tap the sync status to view settings and hub
+  sync history, including last successful exchange per approved tablet.
+- On each spoke, hold Sync, choose spoke setup and remember the hub. Manual
+  Sync works when the hub is running. Optionally enable foreground-only
+  automatic sync in settings: successful local edits change a revision token,
+  and sync is attempted after a short quiet period. An occasional pull gets
+  changes made by the hub or other spokes. In-flight edits are not overwritten;
+  retries back off, and an automatic conflict pauses until manual review.
+  There is no discovery scanning, Wi-Fi hotspot or background service.
+- Physical acceptance tests: three independent devices, reverse/overlapping
+  connection attempts, offline changes converging through the hub, same-record
+  conflict review, stale peers, app restart, Bluetooth denied or unavailable,
+  backup/export/recovery, and a full shift without unacceptable battery or
+  memory use. No guarantee of multi-device hardware behavior until tested.
+
+## Android prototype (0.1.8 baseline)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
