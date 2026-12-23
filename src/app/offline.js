@@ -37,7 +37,7 @@ function showUpdateBanner() {
 }
 
 export function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
+  if (location.hostname === "appassets.androidplatform.net" || !("serviceWorker" in navigator) || import.meta.env.DEV) return;
   updateSW = registerSW({
     onNeedRefresh: showUpdateBanner,
     onOfflineReady() {
@@ -85,7 +85,7 @@ export async function renderOfflineStatus() {
   const list = $("offlineReady");
   if (!list) return;
 
-  const controlled = Boolean(navigator.serviceWorker?.controller);
+  const controlled = location.hostname === "appassets.androidplatform.net" || Boolean(navigator.serviceWorker?.controller);
   const [snapshot, model] = await Promise.all([loadSnapshot(config.teamNumber).catch(() => null), modelStored()]);
 
   const rows = [

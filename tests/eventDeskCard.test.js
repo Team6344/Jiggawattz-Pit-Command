@@ -1,0 +1,37 @@
+import { describe, it, expect } from "vitest";
+import { normalizeDesk, isReady, installBackupApi, matchesFromTba, createEventDeskCard } from "../src/cards/builtin/eventDeskCard.js";
+describe("offline event desk",()=>{
+ it("starts each match unready and requires every check plus sign-off",()=>{
+   const m=normalizeDesk({matches:[{label:"Q1"}]}).matches[0];
+   expect(isReady(m)).toBe(false);
+   m.checks=m.checks.map(()=>true); expect(isReady(m)).toBe(false);
+   m.signedBy="A";expect(isReady(m)).toBe(true);
+   m.checks[0]=false;expect(isReady(m)).toBe(false);
+ });
+ it("limits and normalizes schedule fields",()=>{
+   expect(normalizeDesk({name:" Event ",matches:[{label:"Q2",alliance:"invalid"},{label:""}]})).toEqual({name:"Event",matches:[{id:"0",label:"Q2",time:"",alliance:"",partners:"",opponents:"",checks:[false,false,false,false,false],signedBy:"",finished:false,signedAt:""}]});
+ });
+ it("converts TBA schedules only for our team",()=>{
+   const list=matchesFromTba([{key:"2027x_qm1",comp_level:"qm",match_number:1,alliances:{red:{team_keys:["frc6344","frc7250","frc254"]},blue:{team_keys:["frc1","frc2","frc3"]}}}]);
+   expect(list[0]).toMatchObject({label:"Q1",alliance:"red",partners:"7250, 254"});
+ });
+ it("supports a complete offline match flow in the rendered card",()=>{
+   localStorage.clear();
+   const el=document.createElement("div");document.body.append(el);
+   createEventDeskCard().render(el);
+   const click=(label)=>[...el.querySelectorAll("button")].find(b=>b.textContent===label).click();
+   const change=(input,value)=>{input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));};
+   click("+ Add match");change(el.querySelector('[aria-label="Match number"]'),"Q9");click("Save");
+   expect(el.textContent).toContain("ROBOT NOT READY");
+   [...el.querySelectorAll('input[type="checkbox"]')].forEach(box=>{box.checked=true;box.dispatchEvent(new Event("change",{bubbles:true}));});
+   change(el.querySelector('[aria-label="Sign-off initials"]'),"MR");click("Sign off");
+   expect(el.textContent).toContain("SIGNED OFF · ROBOT READY");
+   installBackupApi();expect(window.PitCommandBackup().event.matches[0].signedBy).toBe("MR");
+   el.remove();
+ });
+ it("round trips an offline backup",()=>{
+   installBackupApi();const data=window.PitCommandBackup();data.event={name:"Yale",matches:[{label:"Q3"}]};
+   expect(window.PitCommandRestore(data)).toBe(true);expect(window.PitCommandBackup().event.name).toBe("Yale");
+   expect(window.PitCommandRestore({format:"wrong"})).toBe(false);
+ });
+});

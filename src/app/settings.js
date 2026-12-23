@@ -58,7 +58,7 @@ function registerDeveloperCards() {
 }
 
 export function loadSettings() {
-  const teamNumber = readString("teamNumber");
+  const teamNumber = readString("teamNumber", String(config.teamNumber));
   if (teamNumber) {
     config.teamNumber = teamNumber;
     $("teamNumber").value = teamNumber;
@@ -96,7 +96,7 @@ export function loadSettings() {
   config.showCardStatusDots = readString("showCardStatusDots") !== "false";
   $("showCardStatusDots").checked = config.showCardStatusDots;
 
-  config.motionEffects = readString("motionEffects") !== "false";
+  config.motionEffects = readString("motionEffects") === "true";
   $("motionEffects").checked = config.motionEffects;
   applyMotionPreference(config.motionEffects);
 

@@ -1,3 +1,54 @@
+# Jiggawattz Pit Command
+
+Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
+Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
+Team 7250. The original project and these modifications are GPL-3.0; the
+upstream license and credits remain in this repository.
+
+## Android prototype (0.1.0)
+
+The APK bundles the frontend and its dependencies. Android serves the local
+assets from its embedded WebView; no website, account, service worker cache or
+Google Play is needed. The default layout shows the Event Desk and Pit Notes.
+Only optional TBA API requests are allowed to contact the internet; upstream
+third-party catalog and proxy services are disabled.
+
+- Enter match assignments manually; complete the pre-match readiness checks
+  and student sign-off for each match. Advancing to the next match presents
+  new checks. Actual field queue timing and results must be updated manually offline.
+- To import a schedule, use a CSV with columns
+  `match,time,alliance,partners,opponents` or JSON
+  `{"matches":[{"label":"Q1","time":"9:30 AM","alliance":"red","partners":"123, 456","opponents":"789, 111, 222"}]}`.
+- Optional TBA import uses an event code and the read key configured on the
+  device. No API key is committed to this repository.
+- Use the Android toolbar's Export backup / Import backup to transfer event
+  records and Pit Notes as JSON. Import replaces those records; export first.
+  Backups intentionally omit credentials, custom cards, settings and CAD files.
+- Basic app launch, real touch behavior and Storage Access Framework on the
+  target Fire HD 10 must be validated on physical hardware before competition.
+
+## Reproduce the Android build
+
+Requirements: Node.js, npm, JDK 17 or newer (or Eclipse ECJ), Android SDK
+platform 36, build-tools 36.0.0, and a privately maintained signing key.
+No cloud workflow is required.
+
+```sh
+npm ci
+npm run lint
+npm test
+export ANDROID_JAR=/path/to/android.jar
+export BUILD_TOOLS=/path/to/build-tools/36.0.0
+export PIT_KEYSTORE=/private/path/to/signing.jks
+export PIT_KEYSTORE_PASS=your-private-password
+./android/build.sh
+```
+
+Use the same signing key for updates. Never put the key or password in Git.
+The output is under `android/output/`.
+
+## Upstream documentation
+
 # PitBeacon
 
 A pit display for FRC teams: match countdown and alerts, rankings, team stats,

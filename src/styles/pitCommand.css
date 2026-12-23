@@ -1,0 +1,26 @@
+[data-theme="dark"] { --accent:#be570d; --accent-hover:#e36b14; --border-accent:#ab5010; }
+.event-desk { height:100%;overflow:auto;padding:16px;color:#f8fafc;background:#12243d;display:flex;flex-direction:column;gap:10px;font:16px/1.4 system-ui,sans-serif;border-radius:8px; }
+.desk-heading {display:flex;justify-content:space-between;gap:10px;color:#ff9b49;font-weight:800;letter-spacing:.04em;}
+.desk-heading span {font-size:.8rem;color:#9ee6b8;}
+.event-desk h2,.event-desk h3,.event-desk p {margin:0;}
+.desk-status {padding:10px;border-radius:6px;font-weight:900;letter-spacing:.025em;text-align:center;margin:7px 0;}
+.desk-status.not-ready {background:#6b2630;color:#fff;}
+.desk-status.good {background:#136a3d;color:#fff;}
+.desk-current {display:flex;flex-direction:column;gap:8px;}
+.desk-current h2 {font-size:1.5rem;}
+.desk-alliance {font-weight:800;color:#ffb97b;}
+.desk-checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;}
+.desk-checks label {padding:8px;background:#213955;border-radius:6px;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;}
+.desk-checks input {width:21px;height:21px;accent-color:#ff8a24;}
+.desk-signed {color:#dadee9;font-size:.9rem;}
+.desk-sign,.desk-actions,.desk-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.desk-sign input,.desk-field input,.desk-field select {padding:9px;border:1px solid #617993;border-radius:5px;background:#0d1a2c;color:white;font-size:16px;min-width:0;}
+.desk-sign input {flex:1;}
+.desk-field {display:flex;flex-direction:column;gap:3px;}
+.desk-field span {font-weight:700;}
+.desk-button {min-height:40px;background:#f47e25;color:#101c2d;border:none;border-radius:6px;padding:8px 12px;font-weight:800;cursor:pointer;}
+.desk-button:focus-visible {outline:3px solid white;outline-offset:2px;}
+.desk-row {padding:6px;background:#213955;margin:4px 0;border-radius:5px;}
+.desk-row span {flex:1;}
+.desk-row .desk-button {min-height:32px;font-size:.8rem;}
+.desk-message {font-size:.8rem;color:#d6e0ec;}

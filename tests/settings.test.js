@@ -20,10 +20,10 @@ describe("loadSettings", () => {
     expect(document.getElementById("autoHideTopBar").checked).toBe(false);
     expect(document.getElementById("autoHideTopBarDelay").value).toBe("5");
     expect(document.getElementById("autoHideTopBarDelay").disabled).toBe(true);
-    expect(document.getElementById("motionEffects").checked).toBe(true);
+    expect(document.getElementById("motionEffects").checked).toBe(false);
     expect(
       document.documentElement.classList.contains("motion-effects-disabled"),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("restores auto-hide top bar settings", () => {

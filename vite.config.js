@@ -34,8 +34,8 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       manifest: {
-        name: "PitBeacon",
-        short_name: "PitBeacon",
+        name: "Jiggawattz Pit Command",
+        short_name: "Jiggawattz Pit Command",
         description: "FRC pit display: match alerts, rankings, pit notes and a 3D robot viewer.",
         start_url: "./",
         scope: "./",

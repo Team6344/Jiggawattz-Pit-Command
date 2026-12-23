@@ -1,5 +1,5 @@
 {
-  "name": "pitbeacon",
+  "name": "jiggawattz-pit-command",
   "version": "27.0.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.15.0",

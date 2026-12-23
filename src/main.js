@@ -16,6 +16,8 @@ import "@fontsource-variable/quicksand";
 import { config, registry, renderer, stateManager, dataSources, sdk, devCardRuntime, renderLayout } from "./app/context.js";
 import { FallbackCard } from "./cards/fallbackCard.js";
 import { createWebcastCard } from "./cards/builtin/webcastCard.js";
+import { createEventDeskCard, installBackupApi } from "./cards/builtin/eventDeskCard.js";
+import "./styles/pitCommand.css";
 import { createMatchCard } from "./cards/builtin/matchCard.js";
 import { createLeaderboardCard } from "./cards/builtin/leaderboardCard.js";
 import { createPitNotesCard } from "./cards/builtin/pitNotesCard.js";
@@ -47,6 +49,7 @@ window.pitbeaconGlobal = sdk;
 
 registry.register("webcast-card", createWebcastCard());
 registry.register("match-card", createMatchCard());
+registry.register("event-desk-card", createEventDeskCard());
 registry.register("leaderboard-card", createLeaderboardCard());
 registry.register("pit-notes-card", createPitNotesCard());
 registry.register("robot-viewer-card", createRobotViewerCard());
@@ -95,7 +98,8 @@ function start() {
 
   registerServiceWorker();
   requestPersistentStorage();
-  startOnboarding();
+  installBackupApi();
+  if (!window.location.hostname.includes("appassets.androidplatform.net")) startOnboarding();
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

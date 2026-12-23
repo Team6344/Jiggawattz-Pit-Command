@@ -1,0 +1,116 @@
+package org.team6344.pitcommand;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.WindowManager;
+import android.webkit.*;
+import android.widget.*;
+import android.graphics.Color;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import org.json.*;
+
+public class MainActivity extends Activity {
+    private static final String HOST="appassets.androidplatform.net";
+    private static final String ROOT="https://"+HOST+"/app/";
+    private static final int EXPORT=100, IMPORT=101, PICK=102;
+    private static final int MAX_FILE=8*1024*1024;
+    private WebView web;
+    private String pendingExport;
+    private ValueCallback<Uri[]> chooser;
+
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        LinearLayout base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(16,40,69));
+        Button exp=new Button(this); exp.setText("Export backup"); exp.setOnClickListener(v->exportBackup());
+        Button imp=new Button(this); imp.setText("Import backup"); imp.setOnClickListener(v->importBackup());
+        TextView note=new TextView(this); note.setText("   LOCAL DEVICE · TEAM 6344"); note.setTextColor(Color.WHITE);
+        bar.addView(exp); bar.addView(imp); bar.addView(note);
+        base.addView(bar);
+        web=new WebView(this);
+        web.setBackgroundColor(Color.rgb(16,40,69));
+        WebSettings settings=web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u=request.getUrl(); return request.isForMainFrame() && !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u=request.getUrl();
+                if ("https".equals(u.getScheme()) && HOST.equals(u.getHost())) {
+                    String path=u.getPath();
+                    if(path==null || !path.startsWith("/app/") || path.contains("..") || path.contains("\\")) return blocked(404);
+                    String asset=path.substring(5); if(asset.isEmpty()) asset="index.html";
+                    try {String mime=guess(asset); return new WebResourceResponse(mime, mime.startsWith("text/")||mime.contains("javascript")?"UTF-8":null,getAssets().open("www/"+asset));}
+                    catch(IOException e){return blocked(404);}
+                }
+                // All third-party services are blocked. Only the optional Blue Alliance data API can be reached.
+                if ("https".equals(u.getScheme()) && "www.thebluealliance.com".equals(u.getHost()) && u.getPath()!=null && u.getPath().startsWith("/api/v3/") && "GET".equals(request.getMethod())) return null;
+                if ("https".equals(u.getScheme()) && "www.thebluealliance.com".equals(u.getHost()) && "OPTIONS".equals(request.getMethod())) return null;
+                return blocked(403);
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params){
+                if(chooser!=null) chooser.onReceiveValue(null); chooser=callback;
+                try {startActivityForResult(params.createIntent(),PICK); return true;}
+                catch(Exception ex){chooser.onReceiveValue(null); chooser=null; return false;}
+            }
+        });
+        base.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(base); web.loadUrl(ROOT+"index.html");
+    }
+    private static WebResourceResponse blocked(int status){
+        return new WebResourceResponse("text/plain","UTF-8",status,status==404?"Not Found":"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+    }
+    private static String guess(String path){
+        String p=path.toLowerCase(java.util.Locale.ROOT);
+        if(p.endsWith(".js")||p.endsWith(".mjs"))return "text/javascript";
+        if(p.endsWith(".css"))return "text/css";
+        if(p.endsWith(".html"))return "text/html";
+        if(p.endsWith(".json")||p.endsWith(".gltf")||p.endsWith(".webmanifest"))return "application/json";
+        if(p.endsWith(".svg"))return "image/svg+xml";
+        if(p.endsWith(".wasm"))return "application/wasm";
+        if(p.endsWith(".woff2"))return "font/woff2";
+        if(p.endsWith(".glb"))return "model/gltf-binary";
+        String mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(p));
+        return mime==null?"application/octet-stream":mime;
+    }
+    private void toast(String m){Toast.makeText(this,m,Toast.LENGTH_LONG).show();}
+    private void exportBackup(){
+        web.evaluateJavascript("window.PitCommandBackup ? JSON.stringify(window.PitCommandBackup()) : null", value->{
+            try {Object parsed=new JSONTokener(value).nextValue(); if(!(parsed instanceof String))throw new Exception(); pendingExport=(String)parsed;
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/json"); i.putExtra(Intent.EXTRA_TITLE,"pit-command-backup.json"); startActivityForResult(i,EXPORT);
+            } catch(Exception e){toast("App not ready for export");}
+        });
+    }
+    private void importBackup(){
+        new android.app.AlertDialog.Builder(this).setTitle("Restore backup").setMessage("The chosen backup replaces the current event and pit notes. Export your current records first if you need them.")
+        .setNegativeButton("Cancel",null).setPositiveButton("Choose backup",(d,w)->{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/json"); startActivityForResult(i,IMPORT);
+        }).show();
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==PICK && chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data)); chooser=null; return;}
+        if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
+        Uri uri=data.getData();
+        try{
+            if(request==EXPORT && pendingExport!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast("Backup saved");
+            } else if(request==IMPORT) {
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_FILE)throw new IOException("Backup too large");bytes.write(buf,0,n);}}
+                String json=bytes.toString("UTF-8");
+                new JSONObject(json); // validate before invoking the app, and quote as a JS string
+                web.evaluateJavascript("window.PitCommandRestore ? window.PitCommandRestore(JSON.parse("+JSONObject.quote(json)+")) : false", response->{if("true".equals(response)){toast("Backup restored");web.reload();}else toast("Invalid or incompatible backup");});
+            }
+        } catch(Exception e){pendingExport=null;toast("Could not read or write backup");}
+    }
+    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
+}

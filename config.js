@@ -1,16 +1,14 @@
 /** The focused 3x3 layout a fresh install starts with and what "Reset layout" restores. */
 export const DEFAULT_LAYOUT = {
-  "webcast-card": { x: 0, y: 0, width: 1, height: 1 },
-  "match-card": { x: 2, y: 0, width: 1, height: 3 },
-  "robot-viewer-card": { x: 0, y: 1, width: 1, height: 2 },
-  "leaderboard-card": { x: 1, y: 0, width: 1, height: 3 },
+  "event-desk-card": { x: 0, y: 0, width: 2, height: 3 },
+  "pit-notes-card": { x: 2, y: 0, width: 1, height: 3 },
 };
 
 export const config = {
-  teamNumber: 7250,
-  tbaapikey: "YOUR_AUTH_KEY",
+  teamNumber: 6344,
+  tbaapikey: "",
   match13apikey: "",
-  match13ProxyUrl: "https://pitbeacon.rodriguezalvaradonathan.workers.dev",
+  match13ProxyUrl: "",
   noteAlarmToggle: false,
   noteAlarmThreshold: 8,
   noteAlarmSound: "alarm1",
@@ -18,7 +16,7 @@ export const config = {
   matchAlertThreshold: 300,
   showNextMatchBanner: true,
   showCardStatusDots: true,
-  motionEffects: true,
+  motionEffects: false,
   autoHideTopBar: false,
   autoHideTopBarDelay: 5,
   matchAlarmSound: "alarm1",
@@ -31,12 +29,12 @@ export const config = {
   layoutProfiles: {},
   autoSwapEnabled: false,
   autoSwapInterval: 30,
-  supabaseUrl: "https://mbojqtezmtngsehtyzpa.supabase.co",
-  supabaseAnonKey:
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ib2pxdGV6bXRuZ3NlaHR5enBhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNzcxNjAsImV4cCI6MjEwMzk1MzE2MH0.5PArCN5Nz9Aubc2t5iPas4qlo9oLDWxyJ8tMC_e7h90",
-  cardSubmitFunctionUrl: "https://mbojqtezmtngsehtyzpa.supabase.co/functions/v1/index",
+  supabaseUrl: "",
+  supabaseAnonKey: "",
+  cardSubmitFunctionUrl: "",
 
   defaultCards: [
+    { id: "event-desk-card", label: "Event Desk", icon: "tool", selfRefresh: false, builtin: true },
     {
       id: "webcast-card",
       label: "Webcasts",

@@ -160,7 +160,7 @@ export function openSetupWizard() {
   wizardOpen = true;
 
   const draft = {
-    team: readString("teamNumber", "") || "",
+    team: readString("teamNumber", "6344") || "6344",
     key: hasRealTbaKey(config) ? config.tbaapikey : "",
     match13key: readString("match13apikey", "") || "",
     testMode: readString("testMode") === "true",
@@ -263,7 +263,7 @@ export function openSetupWizard() {
   }
 
   function stepTeam() {
-    const team = h("input", { type: "text", inputmode: "numeric", maxlength: "5", placeholder: "e.g. 7250", value: draft.team, autocomplete: "off" });
+    const team = h("input", { type: "text", inputmode: "numeric", maxlength: "5", placeholder: "e.g. 6344", value: draft.team, autocomplete: "off" });
     const key = h("input", { type: "password", placeholder: "Paste your TBA read key", value: draft.key, autocomplete: "off" });
     const match13key = h("input", { type: "password", placeholder: "Paste your Match13 read key", value: draft.match13key, autocomplete: "off" });
     const tbaResult = h("p", { class: "wizard-result", role: "status", "aria-live": "polite" });
@@ -335,7 +335,7 @@ export function openSetupWizard() {
     return h(
       "div",
       { class: "wizard-body" },
-      h("p", { class: "wizard-lead", text: "PitBeacon pulls your matches and rankings from The Blue Alliance." }),
+      h("p", { class: "wizard-lead", text: "Team 6344 is ready for offline use. Live TBA data is optional." }),
       field("Team number", team),
       field("TBA read API key", key, "Create one at thebluealliance.com/account under Read API Keys. Stored only in this browser."),
       field("Match13 read API key", match13key, "Optional (for stats card). Create one at match13.com/account under Read API Keys. Stored only in the browser, goes through a Cloudflare worker."),
@@ -379,7 +379,7 @@ export function openSetupWizard() {
       type: "text",
       inputmode: "numeric",
       maxlength: "5",
-      placeholder: "e.g. 7250",
+      placeholder: "e.g. 6344",
       value: draft.team,
       autocomplete: "off",
     });
