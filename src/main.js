@@ -6,6 +6,7 @@
 
 import "./styles/main.css";
 import { installLegalNotices } from "./app/legalNotices.js";
+import { installPitSyncApi } from "./core/pitSync.js";
 import "./styles/editorBar.css";
 import "./styles/themes/shared.css";
 import "./styles/themes/classic.css";
@@ -79,6 +80,8 @@ function setupHeader() {
 
 function start() {
   const easterEggsOn = loadEasterEggPreference();
+  installBackupApi();
+  if (window.location.hostname === "appassets.androidplatform.net" && !installPitSyncApi()) return;
   loadSettings();
   setupSettingsListeners();
   setupHeader();
@@ -103,7 +106,6 @@ function start() {
 
   registerServiceWorker();
   requestPersistentStorage();
-  installBackupApi();
   if (!window.location.hostname.includes("appassets.androidplatform.net")) startOnboarding();
 }
 

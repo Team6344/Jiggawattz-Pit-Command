@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private LinearLayout bar;
     private boolean keyboardVisible=false;
+    private BluetoothSync bluetoothSync;
     private String pendingExport;
     private ValueCallback<Uri[]> chooser;
 
@@ -58,13 +59,17 @@ public class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(10),dp(4),dp(10),dp(4));
         Button exp=backupButton("Export backup"); exp.setOnClickListener(v->exportBackup());
         Button imp=backupButton("Import backup"); imp.setOnClickListener(v->importBackup());
-        TextView note=new TextView(this); note.setText("Offline-first · 6344"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams exportParams=new LinearLayout.LayoutParams(-2,dp(48)); exportParams.rightMargin=dp(6);
         LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
-        bar.addView(exp,exportParams); bar.addView(imp,importParams); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
+        bar.addView(exp,exportParams); bar.addView(imp,importParams);
+        Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
+        LinearLayout.LayoutParams syncParams=new LinearLayout.LayoutParams(-2,dp(48)); syncParams.rightMargin=dp(8);
+        bar.addView(sync,syncParams); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
         base.addView(bar);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(16,19,36));
+        bluetoothSync=new BluetoothSync(this,web,note);
         WebSettings settings=web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -188,5 +193,10 @@ public class MainActivity extends Activity {
             }
         } catch(Exception e){pendingExport=null;toast("Could not read or write backup");}
     }
-    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==BluetoothSync.REQUEST&&bluetoothSync!=null)bluetoothSync.permissionResult();
+    }
+    @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.cancel();super.onStop();}
+    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
 }
