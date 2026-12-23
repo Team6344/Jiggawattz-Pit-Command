@@ -26,9 +26,11 @@ The separately licensed libraries, fonts, and build/runtime components
 retain their original licenses. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 Team-identifying artwork is used with the team’s supplied branding; this
 license is not a grant of trademark rights or an assertion of endorsement.
-Inherited media assets remain attributed to their upstream source; separate
-original author information for the four inherited audio alerts was not
-present in the upstream source tree.
+The four inherited alarm MP3s were removed because their recording origin
+and separate redistribution rights could not be verified. All replacement
+alert tones are generated from original GPL-3.0-only code in
+`src/core/alertTones.js`; no recordings, samples, or film sounds are used.
+See [audio provenance and audit](AUDIO_PROVENANCE.md).
 
 ## Modification notice
 
@@ -41,6 +43,7 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 | 2026-12-22 | Yale Jiggawattz team logo, navy and orange palette, and launcher artwork. |
 | 2026-12-22 | Keyboard-aware layout, and full-width named battery fields. |
 | 2026-12-22 | Prominent fork attribution, GPL notice, third-party license inventory, offline About & licenses, and release-source instructions. |
+| 2026-12-22 | Replaced four inherited recordings with original synthesized WAV alerts after researching their unverified provenance; kept preset IDs stable. |
 
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.
