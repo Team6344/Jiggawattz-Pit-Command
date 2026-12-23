@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.graphics.Insets;
 import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.*;
@@ -25,11 +28,23 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
+        base.setBackgroundColor(Color.rgb(16,40,69));
+        // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
+        // to the native shell, so the toolbar is not behind the status bar.
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            base.setOnApplyWindowInsetsListener((v, insets) -> {
+                Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets ime=insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(safe.left,safe.top,safe.right,Math.max(safe.bottom,ime.bottom));
+                return WindowInsets.CONSUMED;
+            });
+        }
         LinearLayout bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(16,40,69));
-        Button exp=new Button(this); exp.setText("Export backup"); exp.setOnClickListener(v->exportBackup());
-        Button imp=new Button(this); imp.setText("Import backup"); imp.setOnClickListener(v->importBackup());
+        Button exp=new Button(this); exp.setText("Export backup"); exp.setMinHeight(dp(48)); exp.setOnClickListener(v->exportBackup());
+        Button imp=new Button(this); imp.setText("Import backup"); imp.setMinHeight(dp(48)); imp.setOnClickListener(v->importBackup());
         TextView note=new TextView(this); note.setText("   LOCAL DEVICE · TEAM 6344"); note.setTextColor(Color.WHITE);
-        bar.addView(exp); bar.addView(imp); bar.addView(note);
+        bar.addView(exp); bar.addView(imp); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
         base.addView(bar);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(16,40,69));
@@ -63,8 +78,9 @@ public class MainActivity extends Activity {
             }
         });
         base.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        setContentView(base); web.loadUrl(ROOT+"index.html");
+        setContentView(base); base.requestApplyInsets(); web.loadUrl(ROOT+"index.html");
     }
+    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private static WebResourceResponse blocked(int status){
         return new WebResourceResponse("text/plain","UTF-8",status,status==404?"Not Found":"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }

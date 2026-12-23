@@ -148,3 +148,24 @@ describe("LayoutRenderer card edit controls", () => {
     expect(container.querySelector("#card-no-settings .card-edit-settings")).toBeNull();
   });
 });
+
+it("marks native portrait cards for full-width stacking without affecting web layouts", () => {
+  const root = document.documentElement;
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const renderer = new LayoutRenderer(
+    { get: () => ({ builtin: true }) },
+    { validate: (layout) => ({ layout, errors: [], warnings: [] }) },
+    { getState: () => ({}) }, {}, {},
+  );
+  const layout = { "event-desk-card": { x: 0, y: 0, width: 2, height: 3 } };
+  root.classList.add("native-shell");
+  renderer.render({ layout, portraitLayout: true }, container);
+  expect(container.dataset.nativeStack).toBe("true");
+  renderer.render({ layout, portraitLayout: false }, container);
+  expect(container.dataset.nativeStack).toBe("false");
+  root.classList.remove("native-shell");
+  renderer.render({ layout, portraitLayout: true }, container);
+  expect(container.dataset.nativeStack).toBe("false");
+  container.remove();
+});

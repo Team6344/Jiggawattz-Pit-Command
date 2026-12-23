@@ -24,3 +24,49 @@
 .desk-row span {flex:1;}
 .desk-row .desk-button {min-height:32px;font-size:.8rem;}
 .desk-message {font-size:.8rem;color:#d6e0ec;}
+
+/* Native Android uses the WebView's actual available height; the Android
+   system bars and backup toolbar are outside this viewport. */
+html.native-shell, html.native-shell body {
+  margin: 0; padding: 0; width: 100%; height: 100%; min-height: 0;
+  overflow: hidden;
+}
+html.native-shell body { display: flex; flex-direction: column; }
+html.native-shell #header {
+  flex: 0 0 auto; min-height: 64px; height: auto; padding: 8px 12px;
+  gap: 10px; flex-wrap: wrap;
+}
+html.native-shell .logo-img { width: 44px; height: 44px; max-height: 44px; margin: 0; flex: 0 0 44px; }
+html.native-shell .logo { flex: 1 1 155px; min-width: 0; }
+html.native-shell .logo .frc7250 { font-size: 14px; white-space: normal; line-height: 1.15; }
+html.native-shell .time-display { font-size: 17px; flex: 0 0 auto; }
+html.native-shell .buttons { flex-wrap: nowrap; }
+html.native-shell .mheader-btn { min-width: 44px; min-height: 44px; }
+html.native-shell #portraitBtn, html.native-shell [hidden] { display: none !important; }
+html.native-shell #nextMatchBanner { flex: 0 0 auto; }
+html.native-shell #container {
+  flex: 1 1 0; height: 0 !important; min-height: 0;
+  max-height: none !important; margin: 0; width: 100%;
+  transition: none; overflow: auto !important;
+}
+html.native-shell #container .card-container { min-width: 0; min-height: 0; }
+html.native-shell #container[data-native-stack="true"]:not(.layout-editing) {
+  display: flex !important; flex-direction: column; gap: 12px !important;
+  align-items: stretch; padding: 12px !important;
+}
+html.native-shell #container[data-native-stack="true"]:not(.layout-editing) .card-container {
+  flex: 1 0 280px; min-height: 280px !important; width: 100%; max-width: 100%;
+}
+html.native-shell #container[data-native-stack="true"]:not(.layout-editing) #card-event-desk-card {
+  flex: 2 0 440px; min-height: 440px !important;
+}
+html.native-shell .event-desk { font-size: 18px; padding: 16px; }
+html.native-shell .event-desk input, html.native-shell .event-desk select { min-height: 48px; font-size: 18px; }
+html.native-shell .desk-button { min-height: 48px; padding: 10px 14px; font-size: 16px; }
+html.native-shell .desk-row .desk-button { min-height: 44px; font-size: 15px; }
+html.native-shell .desk-checks label { min-height: 52px; font-size: 17px; }
+html.native-shell .desk-checks input { min-height: 24px; width: 24px; }
+html.native-shell .desk-message { font-size: 14px; }
+html.native-shell #container .pit-notes-tab { min-height: 44px; font-size: 15px; }
+html.native-shell #container .pit-notes :is(button,input,select) { min-height: 44px; font-size: 15px; }
+html.native-shell #container .pit-notes .pit-title { font-size: 16px; }
