@@ -19,6 +19,8 @@ import android.view.WindowManager;
 import android.webkit.*;
 import android.widget.*;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import org.json.*;
@@ -38,7 +40,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
-        base.setBackgroundColor(Color.rgb(27,20,100));
+        base.setBackgroundColor(Color.rgb(16,19,36));
         // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
         // to the native shell, so the toolbar is not behind the status bar.
         if (Build.VERSION.SDK_INT >= 30) {
@@ -52,14 +54,17 @@ public class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(27,20,100));
-        Button exp=new Button(this); exp.setText("Export backup"); exp.setMinHeight(dp(48)); exp.setOnClickListener(v->exportBackup());
-        Button imp=new Button(this); imp.setText("Import backup"); imp.setMinHeight(dp(48)); imp.setOnClickListener(v->importBackup());
-        TextView note=new TextView(this); note.setText("   LOCAL DEVICE · TEAM 6344"); note.setTextColor(Color.rgb(255,195,147));
-        bar.addView(exp); bar.addView(imp); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
+        bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(24,29,50));
+        bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(10),dp(4),dp(10),dp(4));
+        Button exp=backupButton("Export backup"); exp.setOnClickListener(v->exportBackup());
+        Button imp=backupButton("Import backup"); imp.setOnClickListener(v->importBackup());
+        TextView note=new TextView(this); note.setText("Offline-first · 6344"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams exportParams=new LinearLayout.LayoutParams(-2,dp(48)); exportParams.rightMargin=dp(6);
+        LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
+        bar.addView(exp,exportParams); bar.addView(imp,importParams); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
         base.addView(bar);
         web=new WebView(this);
-        web.setBackgroundColor(Color.rgb(27,20,100));
+        web.setBackgroundColor(Color.rgb(16,19,36));
         WebSettings settings=web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -125,6 +130,16 @@ public class MainActivity extends Activity {
         web.post(() -> { if(web!=null) web.evaluateJavascript(script,null); });
     }
 
+    private Button backupButton(String label) {
+        Button button=new Button(this); button.setText(label); button.setAllCaps(false);
+        button.setTextSize(14); button.setTextColor(Color.rgb(239,242,250));
+        button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(12),0,dp(12),0);
+        GradientDrawable shape=new GradientDrawable(); shape.setColor(Color.rgb(36,43,69));
+        shape.setCornerRadius(dp(8)); shape.setStroke(dp(1),Color.rgb(55,65,93));
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.argb(44,255,255,255)),shape,null));
+        button.setElevation(0); return button;
+    }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private static WebResourceResponse blocked(int status){
         return new WebResourceResponse("text/plain","UTF-8",status,status==404?"Not Found":"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));

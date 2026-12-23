@@ -1,32 +1,81 @@
-/* Team 6344 palette: navy and orange sampled from the supplied logo. */
-.header { border-bottom: 2px solid var(--brand-orange); }
-.logo .frc7250 { color: var(--text-primary); font-weight: 800; }
+/* Team 6344 palette: navy and orange sampled from the supplied logo.
+   Flat surfaces, hierarchy and unambiguous check states for pit use. */
+.header { border-bottom: 1px solid var(--border); }
+.logo .frc7250 { color: var(--text-primary); font-weight: 750; }
 .logo .version { color: var(--text-muted); font-size: .75rem; }
-.event-desk { height:100%;overflow:auto;padding:16px;color:#f8fafc;background:#17123e;display:flex;flex-direction:column;gap:10px;font:16px/1.4 system-ui,sans-serif;border-radius:8px; }
-.desk-heading {display:flex;justify-content:space-between;gap:10px;color:#ff9e5b;font-weight:800;letter-spacing:.04em;}
-.desk-heading span {font-size:.8rem;color:#9ee6b8;}
-.event-desk h2,.event-desk h3,.event-desk p {margin:0;}
-.desk-status {padding:10px;border-radius:6px;font-weight:900;letter-spacing:.025em;text-align:center;margin:7px 0;}
-.desk-status.not-ready {background:#6b2630;color:#fff;}
-.desk-status.good {background:#136a3d;color:#fff;}
-.desk-current {display:flex;flex-direction:column;gap:8px;}
-.desk-current h2 {font-size:1.5rem;}
-.desk-alliance {font-weight:800;color:#ffc393;}
-.desk-checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;}
-.desk-checks label {padding:8px;background:#302950;border-radius:6px;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;}
-.desk-checks input {width:21px;height:21px;accent-color:#f47721;}
-.desk-signed {color:#dadee9;font-size:.9rem;}
-.desk-sign,.desk-actions,.desk-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-.desk-sign input,.desk-field input,.desk-field select {padding:9px;border:1px solid #8177ab;border-radius:5px;background:#100d32;color:white;font-size:16px;min-width:0;}
-.desk-sign input {flex:1;}
-.desk-field {display:flex;flex-direction:column;gap:3px;}
-.desk-field span {font-weight:700;}
-.desk-button {min-height:40px;background:#f47721;color:#100d32;border:none;border-radius:6px;padding:8px 12px;font-weight:800;cursor:pointer;}
-.desk-button:focus-visible {outline:3px solid white;outline-offset:2px;}
-.desk-row {padding:6px;background:#302950;margin:4px 0;border-radius:5px;}
-.desk-row span {flex:1;}
-.desk-row .desk-button {min-height:32px;font-size:.8rem;}
-.desk-message {font-size:.8rem;color:#d6e0ec;}
+.event-desk {
+  height: 100%; min-height: 0; min-width: 0; overflow: auto;
+  padding: 16px; color: var(--text-primary); background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: 14px;
+  display: flex; flex-direction: column; gap: 14px; font: 16px/1.4 system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+.event-desk > * { flex: 0 0 auto; min-width: 0; }
+.event-desk h2,.event-desk h3,.event-desk p { margin: 0; }
+.desk-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.desk-heading strong { font-size: 20px; font-weight: 650; letter-spacing:-.02em; }
+.desk-offline { display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#a7edc1; white-space:nowrap; }
+.desk-offline::before { content:""; width:8px; height:8px; border-radius:50%; background:#58d58c; }
+.desk-current { display:flex; flex-direction:column; gap:12px; padding:14px; background:var(--bg-base); border:1px solid var(--border); border-radius:12px; }
+.desk-match-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.desk-match-title { display:flex; flex-direction:column; gap:1px; }
+.desk-match-title > span { color:var(--text-muted); font-size:12px; letter-spacing:.09em; font-weight:600; }
+.desk-current h2 { font-size:clamp(26px, 4vw, 42px); font-weight:750; line-height:1.05; letter-spacing:-.035em; }
+.desk-status { display:flex; align-items:center; gap:7px; padding:8px 11px; border-radius:8px; font-size:13px; font-weight:700; line-height:1.2; }
+.desk-status::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:currentColor; }
+.desk-status.not-ready { background:#49222a; color:#ffc0bc; border:1px solid #79414a; }
+.desk-status.good { background:#123a2c; color:#a6efc2; border:1px solid #2f7952; }
+.desk-match-meta { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.desk-alliance { font-weight:700; font-size:12px; padding:5px 8px; border-radius:6px; background:var(--bg-raised); color:var(--text-primary); }
+.desk-alliance.red { background:#51262d; color:#ffbfc0; }
+.desk-alliance.blue { background:#203e69; color:#c4dcff; }
+.desk-match-time { font-weight:650; font-variant-numeric:tabular-nums; }
+.desk-teams { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding-bottom:12px; border-bottom:1px solid var(--border); }
+.desk-teams > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.desk-teams span,.desk-field span { color:var(--text-muted); font-size:13px; font-weight:500; }
+.desk-teams strong { font-size:17px; overflow-wrap:anywhere; font-weight:650; }
+.desk-readiness { display:flex; flex-direction:column; gap:10px; }
+.desk-section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.desk-section-heading h3,.desk-list h3 { font-size:17px; font-weight:650; }
+.desk-check-count { color:var(--text-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.desk-progress { width:100%; height:5px; appearance:none; border:0; border-radius:5px; overflow:hidden; background:var(--bg-raised); }
+.desk-progress::-webkit-progress-bar { background:var(--bg-raised); border-radius:5px; }
+.desk-progress::-webkit-progress-value { background:#57d589; border-radius:5px; }
+.desk-progress::-moz-progress-bar { background:#57d589; border-radius:5px; }
+.desk-checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 198px),1fr)); gap:8px; }
+.desk-checks label { padding:10px 12px; background:var(--bg-raised); border:1px solid var(--border); border-radius:9px; display:flex; align-items:center; gap:12px; cursor:pointer; min-height:52px; min-width:0; }
+.desk-checks label span { min-width:0; overflow-wrap:anywhere; font-size:15px; font-weight:550; line-height:1.25; }
+.desk-checks label:has(input:checked) { background:#15352b; border-color:#31744e; color:#e4f9e9; }
+/* The inherited global checkbox is a sliding switch. Give readiness a
+   dedicated fixed-size checkmark, explicitly removing the switch knob. */
+.desk-checks input.desk-checkbox[type="checkbox"] {
+  appearance:none; -webkit-appearance:none; flex:0 0 24px; width:24px; min-width:24px; max-width:24px;
+  height:24px; min-height:24px; max-height:24px; margin:0; padding:0;
+  border:2px solid #8791ab; border-radius:6px; background:transparent; transition:none;
+}
+.desk-checks input.desk-checkbox[type="checkbox"]::before,
+.desk-checks input.desk-checkbox[type="checkbox"]::after { content:none; }
+.desk-checks input.desk-checkbox[type="checkbox"]:checked {
+  border-color:#63da91; background:#63da91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4 10-10' fill='none' stroke='%230a2b1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px 20px no-repeat;
+}
+.desk-signoff { display:flex; flex-direction:column; gap:7px; }
+.desk-signed { color:var(--text-muted); font-size:14px; }
+.desk-sign,.desk-actions,.desk-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.desk-sign input,.desk-field input,.desk-field select { padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text-primary); font-size:16px; min-width:0; }
+.desk-sign input { flex:1 1 150px; }
+.desk-field { display:flex; flex-direction:column; gap:5px; }
+.desk-button { min-height:44px; background:var(--bg-raised); color:var(--text-primary); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; }
+.desk-button.primary { background:var(--brand-orange); color:#181224; border-color:transparent; font-weight:750; }
+.desk-button.next { background:#211b51; border-color:#6559ad; color:#fff; }
+.desk-button.danger { color:#ffc0bc; background:#36242c; border-color:#68404a; }
+.desk-button:focus-visible,.desk-checks input:focus-visible,.desk-field input:focus-visible,.desk-sign input:focus-visible { outline:2px solid var(--brand-orange); outline-offset:3px; }
+.desk-list { display:flex; flex-direction:column; gap:6px; }
+.desk-row { padding:8px; background:var(--bg-raised); border:1px solid var(--border); border-radius:8px; }
+.desk-row.current { border-left:3px solid var(--brand-orange); }
+.desk-row.finished { color:var(--text-muted); }
+.desk-row span { flex:1 1 90px; overflow-wrap:anywhere; }
+.desk-row .desk-button { min-height:40px; font-size:14px; }
+.desk-message { font-size:13px; color:var(--text-muted); }
 
 /* Native Android uses the WebView's actual available height; the Android
    system bars and backup toolbar are outside this viewport. */
@@ -64,11 +113,11 @@ html.native-shell #container[data-native-stack="true"]:not(.layout-editing) #car
   flex: 2 0 440px; min-height: 440px !important;
 }
 html.native-shell .event-desk { font-size: 18px; padding: 16px; }
-html.native-shell .event-desk input, html.native-shell .event-desk select { min-height: 48px; font-size: 18px; }
+html.native-shell .event-desk input:not([type="checkbox"]), html.native-shell .event-desk select { min-height: 48px; font-size: 18px; }
 html.native-shell .desk-button { min-height: 48px; padding: 10px 14px; font-size: 16px; }
 html.native-shell .desk-row .desk-button { min-height: 44px; font-size: 15px; }
 html.native-shell .desk-checks label { min-height: 52px; font-size: 17px; }
-html.native-shell .desk-checks input { min-height: 24px; width: 24px; }
+html.native-shell .desk-checks label span { font-size: 16px; }
 html.native-shell .desk-message { font-size: 14px; }
 html.native-shell #container .pit-notes-tab { min-height: 44px; font-size: 15px; }
 html.native-shell #container .pit-notes :is(button,input,select) { min-height: 44px; font-size: 15px; }
@@ -128,3 +177,38 @@ html.native-shell.ime-visible #container #card-pit-notes-card .pit-body {
 .legal-detail pre { max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--bg-base); border: 1px solid var(--border); padding: 12px;
   font: 14px/1.5 system-ui, sans-serif; user-select: text; }
+
+/* Tablet shell: restrained team navy, crisp edges and a consistent visual
+   hierarchy without introducing extra images, scripts or animation. */
+html.native-shell:not([data-theme]), html.native-shell[data-theme="dark"] {
+  --bg-base: #101324;
+  --bg-surface: #181d32;
+  --bg-raised: #242b45;
+  --bg-input: #20273d;
+  --border: #37415d;
+  --text-muted: #c1cbe0;
+  --text-dim: #aab5ce;
+  --accent: #a94400;
+  --accent-hover: #bf5200;
+  --border-accent: #f47721;
+}
+html.native-shell #header { background:var(--bg-surface); border-bottom:1px solid var(--border); box-shadow:none; }
+html.native-shell .logo-img { padding:4px; border-radius:8px; width:108px; height:52px; max-height:52px; flex-basis:108px; }
+html.native-shell .logo .frc7250 { font-weight:700; letter-spacing:-.015em; }
+html.native-shell #container:not(.layout-editing) { padding:10px !important; gap:10px !important; }
+html.native-shell #container #card-pit-notes-card .pit-notes {
+  background:var(--bg-surface); border:1px solid var(--border); border-radius:14px;
+  padding:14px; box-shadow:none; backdrop-filter:none;
+}
+html.native-shell #container .pit-notes-tabs {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+  margin-bottom:14px; padding:4px; border-radius:10px; background:var(--bg-base);
+}
+html.native-shell #container .pit-notes-tab { justify-content:flex-start; padding:8px; min-width:0; font-weight:600; white-space:normal; }
+html.native-shell #container .pit-notes-tab.active { border-color:var(--border-accent); background:var(--bg-raised); color:var(--text-primary); }
+html.native-shell #container .pit-card { background:var(--bg-raised); border-radius:10px; padding:12px; gap:10px; }
+html.native-shell #container .pit-notes .pit-input { border:1px solid var(--border) !important; border-radius:8px; padding:8px !important; }
+html.native-shell #container .pit-notes .pit-input:focus { border-color:var(--brand-orange) !important; }
+html.native-shell #container .pit-notes .pit-add-btn { background:var(--brand-orange); color:#181224; border-radius:8px; font-weight:700; padding:8px 12px; }
+html.native-shell #container .pit-notes .pit-title { font-size:16px; text-transform:none; letter-spacing:0; color:var(--text-primary); font-weight:650; }
+html.native-shell #container .pit-notes .pit-empty { font-size:15px; line-height:1.5; font-style:normal; color:var(--text-muted); }

@@ -87,22 +87,27 @@ export function createEventDeskCard() {
     const draw=()=>{
       const current=desk.matches.find(m=>!m.finished);
       const ready=isReady(current);
-      const status=h("div",{class:"desk-status "+(ready?"good":"not-ready"),text:current?(ready?"SIGNED OFF · ROBOT READY":"ROBOT NOT READY"):"NO UPCOMING MATCH"});
+      const status=h("div",{class:"desk-status "+(ready?"good":"not-ready"),role:"status",text:current?(ready?"SIGNED OFF · ROBOT READY":"ROBOT NOT READY"):"NO UPCOMING MATCH"});
       const eventName=input("Event",desk.name,(v)=>{desk.name=v;persist();},"Competition name");
-      const heading=h("div",{class:"desk-heading"},h("strong",{text:"⚡ JIGGAWATTZ · EVENT DESK"}),h("span",{text:"OFFLINE"}));
-      const main=h("div",{class:"desk-current"},h("h2",{text:current?current.label:"Add or import a match"}),status);
+      const heading=h("div",{class:"desk-heading"},h("strong",{text:"Event desk"}),h("span",{class:"desk-offline",text:"Offline"}));
+      const matchTitle=h("div",{class:"desk-match-title"},h("span",{text:current?"NEXT MATCH":"MATCH QUEUE"}),h("h2",{text:current?current.label:"Add or import a match"}));
+      const main=h("div",{class:"desk-current"},h("div",{class:"desk-match-top"},matchTitle,status));
       if(current) {
         const signed=h("span",{class:"desk-signed",text:current.signedBy?"Signed by "+current.signedBy:"Not signed off"});
-        const invalidate=()=>{current.signedBy="";current.signedAt="";persist(); status.className="desk-status not-ready";status.textContent="ROBOT NOT READY";signed.textContent="Not signed off";};
-        main.append(h("div",{class:"desk-alliance",text:(current.alliance?current.alliance.toUpperCase()+" ALLIANCE · ":"")+(current.time||"Time TBD")}),h("p",{text:"Partners: "+(current.partners||"TBD")+"  |  Opponents: "+(current.opponents||"TBD")}));
-        const checks=h("div",{class:"desk-checks"});
-        CHECKS.forEach((label,index)=>checks.append(h("label",{},h("input",{type:"checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
+        const progress=h("progress",{class:"desk-progress",max:CHECKS.length,value:current.checks.filter(Boolean).length,"aria-label":"Readiness checks complete"});
+        const count=h("span",{class:"desk-check-count","aria-live":"polite",text:current.checks.filter(Boolean).length+" / "+CHECKS.length+" complete"});
         const sign=h("input",{placeholder:"Student initials / name","aria-label":"Sign-off initials",value:current.signedBy});
-        main.append(checks,signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();})),button("Match complete → next",()=>{if(!window.confirm("Mark "+current.label+" completed and advance to the next match?"))return;current.finished=true;persist();draw();}));
+        const invalidate=()=>{if(current.signedBy)sign.value="";current.signedBy="";current.signedAt="";persist();status.className="desk-status not-ready";status.textContent="ROBOT NOT READY";signed.textContent="Not signed off";progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";};
+        const alliance=h("span",{class:"desk-alliance "+(current.alliance||"unassigned"),text:current.alliance?current.alliance.toUpperCase()+" ALLIANCE":"ALLIANCE TBD"});
+        main.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})),h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
+        const checks=h("div",{class:"desk-checks"});
+        CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
+        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,checks);
+        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>{if(!window.confirm("Mark "+current.label+" completed and advance to the next match?"))return;current.finished=true;persist();draw();},"desk-button next"));
       }
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
-        const row=h("div",{class:"desk-row"},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}}));list.append(row);
+        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger"));list.append(row);
       });
       const file=h("input",{type:"file",accept:".csv,.json,text/csv,application/json",style:"display:none",onchange:async(e)=>{
         try{const f=e.target.files?.[0];if(!f)return;if(f.size>2*1024*1024)throw Error("Schedule file too large");let incoming;const data=await f.text();if(f.name.toLowerCase().endsWith(".json"))incoming=normalizeDesk(JSON.parse(data)).matches;else incoming=parseCsv(data);
@@ -110,12 +115,12 @@ export function createEventDeskCard() {
           desk.matches.push(...incoming.map(m=>({...m,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false})));desk=normalizeDesk(desk);persist();message="Imported "+incoming.length+" matches.";draw();
         }catch(err){message=err.message;draw();}
       }});
-      root.replaceChildren(heading,eventName,main,h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null)),button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),h("p",{class:"desk-message",text:message||"CSV columns: match,time,alliance,partners,opponents"}),list);
+      root.replaceChildren(heading,eventName,main,h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),h("p",{class:"desk-message",text:message||"CSV columns: match,time,alliance,partners,opponents"}),list);
     };
     const editor=(existing)=>{
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
-      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();}),button("Cancel",draw)));
+      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
     };
     draw();
   }};

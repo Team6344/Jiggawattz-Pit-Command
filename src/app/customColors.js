@@ -173,6 +173,20 @@ export function setupCustomColorsEditor(modal) {
       displayMessage(`Reset ${variable} to default`, "message");
       return;
     }
+    // The tablet dark palette uses quieter midnight surfaces while keeping
+    // the same team orange accent. Reset to the actual tablet defaults.
+    if (document.documentElement.classList.contains("native-shell")) {
+      Object.assign(defaultColors.dark, {
+        "--bg-base": "#101324",
+        "--bg-surface": "#181d32",
+        "--bg-raised": "#242b45",
+        "--bg-input": "#20273d",
+        "--border": "#37415d",
+        "--text-muted": "#c1cbe0",
+        "--text-dim": "#aab5ce",
+        "--accent-hover": "#bf5200",
+      });
+    }
     const defaultValue = defaultColors[config.theme || "dark"]?.[variable];
     if (!defaultValue) return;
 

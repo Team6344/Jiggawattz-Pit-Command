@@ -35,3 +35,27 @@ describe("offline event desk",()=>{
    expect(window.PitCommandRestore({format:"wrong"})).toBe(false);
  });
 });
+
+it("renders dedicated readiness checkboxes and updates progress and sign-off",()=>{
+  localStorage.clear();
+  const el=document.createElement("div");document.body.append(el);
+  localStorage.setItem("team6344-event-desk-v1",JSON.stringify({matches:[{id:"demo",label:"Q3"},{id:"next",label:"Q12"}]}));
+  createEventDeskCard().render(el);
+  const checks=()=>[...el.querySelectorAll(".desk-checks input.desk-checkbox")];
+  const change=(input,on)=>{input.checked=on;input.dispatchEvent(new Event("change",{bubbles:true}));};
+  expect(checks()).toHaveLength(5);
+  expect(el.querySelector(".desk-check-count").textContent).toBe("0 / 5 complete");
+  expect(el.querySelector("progress").value).toBe(0);
+  checks().forEach(box=>change(box,true));
+  expect(el.querySelector("progress").value).toBe(5);
+  expect(el.querySelector(".desk-check-count").textContent).toBe("5 / 5 complete");
+  expect(el.querySelector(".desk-status").textContent).toBe("ROBOT NOT READY");
+  el.querySelector(".desk-sign input").value="MR";
+  el.querySelector(".desk-sign button").click();
+  expect(el.querySelector(".desk-status").textContent).toBe("SIGNED OFF · ROBOT READY");
+  change(checks()[0],false);
+  expect(el.querySelector(".desk-status").textContent).toBe("ROBOT NOT READY");
+  expect(el.querySelector(".desk-check-count").textContent).toBe("4 / 5 complete");
+  expect(el.querySelector(".desk-sign input").value).toBe("");
+  el.remove();
+});
