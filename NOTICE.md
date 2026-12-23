@@ -46,6 +46,7 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 | 2026-12-22 | Replaced four inherited recordings with original synthesized WAV alerts after researching their unverified provenance; kept preset IDs stable. |
 | 2026-12-23 | Refreshed the Android dashboard visual hierarchy and pit-note panels, replaced readiness switches with accessible fixed-size checkboxes, added readiness progress, and refined the native backup toolbar. |
 | 2026-12-23 | Added experimental direct, user-initiated two-tablet Bluetooth sync, causal per-record revisions, explicit conflict choices, tombstones and recoverable local writes. |
+| 2026-12-23 | Simplified peer setup to a remembered partner and role, retry connection in either tap order, and automatic conflict-free merges after both devices explicitly start sync. |
 
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.

@@ -15,8 +15,10 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.webkit.WebView;
 import android.widget.TextView;
+import android.widget.Toast;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -34,16 +36,22 @@ final class BluetoothSync {
     private final TextView status;
     private final Handler main=new Handler(Looper.getMainLooper());
     private volatile Session running;
+    private boolean configureAfterPermission;
     BluetoothSync(Activity activity,WebView web,TextView status){
         this.activity=activity;this.web=web;this.status=status;updateStatus();
     }
     private void updateStatus(){
         long time=activity.getPreferences(Context.MODE_PRIVATE).getLong("lastPeerSync",0);
-        status.setText(time==0?"Not synced":"Last sync "+DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(time)));
+        boolean configured=activity.getPreferences(Context.MODE_PRIVATE).contains("peerAddress");
+        status.setText(time==0?(configured?"Ready to sync":"Set up sync"):"Last sync "+DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(time)));
+        status.setContentDescription("Sync setup. "+status.getText());
     }
-    void open(){
+    void open(){open(false);}
+    void configure(){open(true);}
+    private void open(boolean configure){
         if(running!=null)return;
         if(Build.VERSION.SDK_INT>=31 && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){
+            configureAfterPermission=configure;
             activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},REQUEST);return;
         }
         try {
@@ -53,22 +61,38 @@ final class BluetoothSync {
             ArrayList<BluetoothDevice> paired=new ArrayList<>(adapter.getBondedDevices());
             paired.sort(Comparator.comparing(BluetoothSync::label));
             if(paired.isEmpty()){message("Pair a tablet first","Use Android Bluetooth settings to pair both tablets. Return here and tap Sync. Do not create a Wi-Fi hotspot.");return;}
+            String saved=activity.getPreferences(Context.MODE_PRIVATE).getString("peerAddress","");
+            if(!configure){
+                for(BluetoothDevice device:paired){
+                    if(saved.equals(device.getAddress())){
+                        start(adapter,device,activity.getPreferences(Context.MODE_PRIVATE).getBoolean("peerListens",false));
+                        return;
+                    }
+                }
+            }
+            // One-time setup. Never silently choose an unrelated paired device;
+            // the setup dialog identifies the proposed partner explicitly.
+            if(paired.size()==1){chooseRole(adapter,paired.get(0));return;}
             CharSequence[] names=new CharSequence[paired.size()];
             for(int i=0;i<names.length;i++)names[i]=label(paired.get(i));
-            new AlertDialog.Builder(activity).setTitle("Choose paired tablet")
+            new AlertDialog.Builder(activity).setTitle("Choose sync partner")
                 .setItems(names,(d,i)->chooseRole(adapter,paired.get(i))).setNegativeButton("Cancel",null).show();
         }catch(SecurityException e){message("Bluetooth permission","Allow Nearby devices access for Pit Command in Android settings.");}
     }
-    void permissionResult(){if(Build.VERSION.SDK_INT<31||activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED)open();else message("Sync not enabled","Nearby devices permission was not granted. Your local records are unchanged.");}
+    void permissionResult(){if(Build.VERSION.SDK_INT<31||activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED)open(configureAfterPermission);else message("Sync not enabled","Nearby devices permission was not granted. Your local records are unchanged.");}
     private static String label(BluetoothDevice device){
         String name=device.getName();
         return (name==null||name.trim().isEmpty()?"Paired device":name)+" · "+device.getAddress();
     }
     private void chooseRole(BluetoothAdapter adapter,BluetoothDevice peer){
-        new AlertDialog.Builder(activity).setTitle("Sync with "+label(peer))
-            .setMessage("Both tablets can edit. Use Listen on one tablet, then Connect on the other. Conflicting edits must be resolved; no other devices are accepted.")
-            .setPositiveButton("Connect",(d,w)->start(adapter,peer,false))
-            .setNeutralButton("Listen",(d,w)->start(adapter,peer,true)).setNegativeButton("Cancel",null).show();
+        new AlertDialog.Builder(activity).setTitle("One-time sync setup")
+            .setMessage("Partner: "+label(peer)+"\n\nChoose Tablet A on one device and Tablet B on the other. Both can edit. After setup, students just tap Sync on both tablets. Hold Sync to change the setup.")
+            .setPositiveButton("Tablet B",(d,w)->rememberAndStart(adapter,peer,false))
+            .setNeutralButton("Tablet A",(d,w)->rememberAndStart(adapter,peer,true)).setNegativeButton("Cancel",null).show();
+    }
+    private void rememberAndStart(BluetoothAdapter adapter,BluetoothDevice peer,boolean listen){
+        activity.getPreferences(Context.MODE_PRIVATE).edit().putString("peerAddress",peer.getAddress()).putBoolean("peerListens",listen).apply();
+        updateStatus();start(adapter,peer,listen);
     }
     private void message(String title,String body){
         if(!activity.isFinishing())new AlertDialog.Builder(activity).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();
@@ -77,7 +101,7 @@ final class BluetoothSync {
     private void start(BluetoothAdapter adapter,BluetoothDevice peer,boolean listen){
         if(running!=null)return;
         Session session=new Session(adapter,peer,listen);running=session;
-        session.progress=ProgressDialog.show(activity,"Pit Command sync",listen?"Waiting for selected tablet…":"Connecting to selected tablet…",true,true,d->session.cancel());
+        session.progress=ProgressDialog.show(activity,"Pit Command sync","Tap Sync on the other tablet…",true,true,d->session.cancel());
         session.progress.setCanceledOnTouchOutside(false);
         session.watchdog=()->session.cancel();
         main.postDelayed(session.watchdog,180000);
@@ -111,7 +135,22 @@ final class BluetoothSync {
                 if(!peer.getAddress().equals(incoming.getRemoteDevice().getAddress()))throw new IOException("Rejected a different paired device");
                 server.close();server=null;
             }else{
-                socket=peer.createRfcommSocketToServiceRecord(SERVICE);check();socket.connect();check();
+                // Students may press either tablet first. Retry while the
+                // other tablet opens its paired listener, but never scan or
+                // connect to any other device.
+                long deadline=SystemClock.elapsedRealtime()+45000;
+                while(true){
+                    check();
+                    socket=peer.createRfcommSocketToServiceRecord(SERVICE);
+                    try{check();socket.connect();check();break;}
+                    catch(IOException error){
+                        try{socket.close();}catch(IOException ignored){}
+                        socket=null;check();
+                        if(SystemClock.elapsedRealtime()>=deadline)throw new IOException("Other tablet did not respond. Tap Sync on both tablets, or hold Sync to check setup.",error);
+                        progress("Waiting for the other tablet to tap Sync…");
+                        Thread.sleep(1500);
+                    }
+                }
             }
             return socket;
         }
@@ -190,21 +229,21 @@ final class BluetoothSync {
                 }
                 result=plan(local,remote,choices,resolver);
                 if(result.getJSONArray("conflicts").length()>0)throw new IOException("Unresolved record conflict");
-                choose("Review two-way sync",summary(result),"Apply");
+                if(result.getJSONArray("resolved").length()>0)choose("Review conflict choices",summary(result),"Apply");
                 send(out,packet("proposal").put("choices",choices));
-                progress("Waiting for the other tablet to approve…");
+                progress("Waiting for the other tablet…");
                 expect(in,"ready");
                 apply(local,result);send(out,packet("applied"));
                 expect(in,"done");
             }else{
-                progress("Waiting for the other tablet to review changes…");
+                progress("Checking for changes…");
                 choices=expect(in,"proposal").getJSONObject("choices");
                 result=plan(local,remote,choices,resolver);
                 if(result.getJSONArray("conflicts").length()>0)throw new IOException("Unresolved record conflict");
                 StringBuilder details=new StringBuilder(summary(result));
                 JSONArray resolved=result.getJSONArray("resolved");
                 for(int i=0;i<resolved.length();i++)details.append("\n\nChosen: ").append(resolved.getJSONObject(i).getString("chosen"));
-                choose("Approve incoming sync",details.toString(),"Apply");
+                if(resolved.length()>0)choose("Approve conflict resolution",details.toString(),"Apply");
                 send(out,packet("ready"));
                 expect(in,"applied");
                 apply(local,result);send(out,packet("done"));
@@ -225,7 +264,7 @@ final class BluetoothSync {
                 main.post(()->{
                     if(progress!=null)progress.dismiss();if(question!=null)question.dismiss();running=null;
                     if(activity.isFinishing()||activity.isDestroyed())return;
-                    if(completed){activity.getPreferences(Context.MODE_PRIVATE).edit().putLong("lastPeerSync",System.currentTimeMillis()).apply();updateStatus();message("Sync complete","Both tablets have the merged records.");}
+                    if(completed){activity.getPreferences(Context.MODE_PRIVATE).edit().putLong("lastPeerSync",System.currentTimeMillis()).apply();updateStatus();Toast.makeText(activity,"Sync complete · both tablets up to date",Toast.LENGTH_LONG).show();}
                     else {message("Sync not confirmed",reason+(saved?"\n\nThis tablet saved the records. Run sync again to finish.":"\n\nThis tablet did not confirm a saved merge. Run sync again or review records."));}
                     if(attemptedApply)web.reload();
                 });

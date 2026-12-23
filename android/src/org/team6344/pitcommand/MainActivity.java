@@ -64,6 +64,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
         bar.addView(exp,exportParams); bar.addView(imp,importParams);
         Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
+        sync.setTooltipText("Tap Sync on both tablets. Hold to change partner.");
+        sync.setOnLongClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();return true;});
+        note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
         LinearLayout.LayoutParams syncParams=new LinearLayout.LayoutParams(-2,dp(48)); syncParams.rightMargin=dp(8);
         bar.addView(sync,syncParams); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
         base.addView(bar);

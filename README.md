@@ -9,7 +9,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Android prototype (0.1.7)
+## Android prototype (0.1.8)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
@@ -43,10 +43,13 @@ third-party catalog and proxy services are disabled.
   records and Pit Notes as JSON. Import replaces those records; export first.
   Backups intentionally omit credentials, custom cards, settings and CAD files.
 - Experimental two-way Bluetooth sync: pair two tablets in Android Bluetooth
-  settings; in Pit Command choose Sync on both and select the other tablet.
-  Tap Listen on one, then Connect on the other. Each tablet can edit while
-  disconnected; sync is an explicit exchange, not a continuous link. Both
-  tablets review the proposed exchange before applying. Do not use dedicated
+  settings; on the first Pit Command Sync, confirm the partner and choose
+  Tablet A on one device and Tablet B on the other. After that, students tap
+  Sync on both in either order; the partner and role are remembered and
+  ordinary changes merge without extra dialogs. Long-press Sync or tap the
+  last-sync label to change setup. Each tablet can edit while disconnected;
+  sync is an explicit exchange, not a continuous link. Conflicting changes
+  still require explicit review and approval. Do not use dedicated
   Wi-Fi networks at FRC events; only use Bluetooth if the event rules allow it.
   Prefer starting with one populated tablet and one empty tablet. Edits to
   separate records merge; competing edits to the same record require a choice.
