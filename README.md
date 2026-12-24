@@ -9,12 +9,12 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Experimental branch (0.2.0-dev.2)
+## Experimental branch (0.2.0-dev.3)
 
 The native sync status shows a persistent tablet ID, role, remembered partner,
 listener or auto-sync state, and last completed exchange. Tap the status to
 inspect Bluetooth permissions, approved peers, latest attempt and error.
-Hold Sync for setup. The demonstrated stable 1.0.0 release is separate.
+Open the visible **Sync Settings** button for setup. The demonstrated stable 1.0.0 release is separate.
 
 This branch develops issues #1 and #2 without changing the stable 1.0.0
 release or publishing a Lab release. The **Pit Command Lab** build
@@ -23,62 +23,61 @@ uses a distinct Android package, local app data and Bluetooth service UUID (Lab 
 Use only fictional data until physical tests and the applicable event rules
 are verified.
 
-### Quick start: Hub + one spoke, with automatic sync
+### Quick start: Central Junction + Energy Conduit Tablets
 
-Install the same **Pit Command Lab** APK on both tablets. The regular Pit
-Command 1.0.0 app cannot sync with Lab. Use test data only.
+A **Central Junction Tablet** stays at the pit table. Up to **three Energy
+Conduit Tablets** can edit and exchange records with it over Bluetooth.
+Install the same **Pit Command Lab** APK on every tablet. The regular 1.0.0
+app cannot sync with Lab. Use fictional data while testing.
 
-1. On both tablets, pair them to each other in Android Settings → Bluetooth.
-   Open Pit Command Lab on both and allow Nearby devices permission if asked.
-2. **Tablet A (hub):** Press and hold the Sync button. In **Sync settings**,
-   select **Set up a hub · approve tablets**. Check Tablet B in the list and
-   tap **Save**. Dismiss the confirmation, then tap **Start hub**.
-   The button changes to **Stop hub**, and the status reads **HUB** and
-   **Hub ready · 1 approved** after the listener is ready.
-3. **Tablet B (spoke):** Press and hold Sync. Select
-   **Set up this tablet as a spoke**, choose Tablet A, then tap **Save** in
-   the **Remember this hub** dialog. This saves the partner but does not
-   enable automatic sync.
-4. On B, press and hold Sync again. Select **Turn automatic sync on (spoke)**,
-   then tap **Enable**. The status now shows **SPOKE**, **Auto ON** and the
-   remembered hub. Keep both Lab apps open and both screens awake.
-5. Add a fictional battery or task on B; save it and finish editing.
-   A sync attempt should follow after a short quiet period. Then add a
-   fictional match on A; B should retrieve it on its next periodic pull
-   (nominally within 60 seconds when connected and not editing).
-6. Confirm both tablets have all records and updated Last sync times.
-   To test manual fallback, tap Sync on B only while A is listening.
+1. Pair all Energy Conduit Tablets to the Central Junction through Android
+   Settings → Bluetooth. Open Lab on each and allow Nearby devices access.
+2. **Central Junction:** Tap **Sync Settings** → **Set up Central Junction
+   Tablet**. Check up to three paired tablets in **Approve Energy Conduit
+   Tablets (max 3)** and tap **Save**. Dismiss the confirmation, then tap
+   **Start Junction**. The button changes to **Stop Junction**, and the
+   status reads **CENTRAL JUNCTION TABLET** and **Junction ready · 1/3 approved**
+   (if one Energy Conduit is approved).
+3. **Energy Conduit:** Tap **Sync Settings** → **Set up Energy Conduit Tablet**,
+   choose the Central Junction, and tap **Save**.
+4. Tap **Enable** in the automatic sync confirmation. The status now reads
+   **ENERGY CONDUIT TABLET**, **Auto ON** and the remembered Junction.
+   To enable later, tap **Sync Settings** → **Turn auto-sync on**.
+   Keep Lab open and screens awake.
+5. Add and save a fictional battery or task on an Energy Conduit and finish
+   editing. A sync attempt should follow after a short quiet period.
+   Add a fictional match on the Central Junction; the Energy Conduit should
+   retrieve it on its next periodic pull (nominally within 60 seconds when
+   connected and not editing).
+6. Confirm all records and updated Last sync times. For manual fallback, tap
+   Sync on the Energy Conduit only while the Central Junction is running.
 
-**Troubleshooting:** Tap the status row to see **Bluetooth sync details**,
-including the local role and ID, remembered partner/approved list,
-automatic sync switch, listener/scheduler state, last attempt and last error.
-If either tablet says **TABLET A** or **TABLET B**, it is in manual pair mode
-rather than hub/spoke mode; repeat steps 2–4. If B says **Auto OFF**, enable
-it as in step 4. If B says **Waiting for editing to finish**, save the record
-and leave the input field. If A says **Hub paused**, tap **Start hub** again.
-The hub stops when the app leaves the foreground; it must be restarted.
-If **Conflict: tap Sync** appears, review the conflict using manual Sync.
+**Troubleshooting:** Tap the status row for Bluetooth sync details including
+role and unique local ID, Bluetooth availability, remembered partner,
+approved tablets, scheduler state, last attempt and error. If either tablet
+says TABLET A or TABLET B, it is in manual two-tablet mode; select the correct
+role in Sync Settings. If **Auto OFF**, enable it as in step 4.
+If **Waiting for editing to finish**, save and leave the input field.
+If **Junction paused**, tap **Start Junction**. The Junction stops when Lab
+leaves the foreground and must be restarted. If **Conflict: tap Sync**,
+review the conflict manually.
 
 ### Behavior and limits
 
-- Pair spokes to a designated hub through Android system Bluetooth settings.
-  On the hub, hold Sync, select hub setup, and approve specific paired
-  tablets. Tap Start hub; it accepts just one authenticated connection at a
-  time (up to 15 approved spokes). Retiring a spoke removes its approval, not its causal history; the existing hard limit of 16 device identifiers per record is deliberately never silently pruned. Stop hub suspends its listener; it also stops when the application
-  goes into the background. Tap the sync status to view settings and hub
-  sync history, including last successful exchange per approved tablet.
-- On each spoke, hold Sync, choose spoke setup and remember the hub. Manual
-  Sync works when the hub is running. Optionally enable foreground-only
-  automatic sync in settings: successful local edits change a revision token,
-  and sync is attempted after a short quiet period. An occasional pull gets
-  changes made by the hub or other spokes. In-flight edits are not overwritten;
-  retries back off, and an automatic conflict pauses until manual review.
-  There is no discovery scanning, Wi-Fi hotspot or background service.
-- Physical acceptance tests: three independent devices, reverse/overlapping
-  connection attempts, offline changes converging through the hub, same-record
-  conflict review, stale peers, app restart, Bluetooth denied or unavailable,
-  backup/export/recovery, and a full shift without unacceptable battery or
-  memory use. No guarantee of multi-device hardware behavior until tested.
+- One Central Junction and up to three approved Energy Conduit Tablets can
+  sync. The Central Junction accepts one authenticated connection at a time.
+  Stop Junction pauses syncing; leaving the foreground also stops it.
+  Sync history shows the last successful exchange per approved tablet.
+- Each Energy Conduit can edit offline. When auto-sync is enabled, saved
+  edits trigger a short-delayed exchange while Lab is open, and periodic
+  pulls fetch edits from other tablets. Retries back off. Conflicts pause
+  until manually reviewed. No Wi-Fi hotspot, scanning, or background service.
+- Retiring a tablet removes its approval, not its causal record history.
+  The hard limit of 16 device identifiers per record is not silently pruned.
+- Physical acceptance tests: two devices first, then up to four including
+  reverse/overlapping connection attempts, offline changes, conflicts,
+  stale peers, restarts, permissions, backup/restore and full-shift resource
+  usage. Multi-device hardware behavior remains unverified.
 
 ## Android prototype (0.1.8 baseline)
 
@@ -117,8 +116,7 @@ third-party catalog and proxy services are disabled.
   settings; on the first Pit Command Sync, confirm the partner and choose
   Tablet A on one device and Tablet B on the other. After that, students tap
   Sync on both in either order; the partner and role are remembered and
-  ordinary changes merge without extra dialogs. Long-press Sync or tap the
-  last-sync label to change setup. Each tablet can edit while disconnected;
+  ordinary changes merge without extra dialogs. Tap Sync Settings to change setup. Each tablet can edit while disconnected;
   sync is an explicit exchange, not a continuous link. Conflicting changes
   still require explicit review and approval. Do not use dedicated
   Wi-Fi networks at FRC events; only use Bluetooth if the event rules allow it.

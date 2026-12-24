@@ -65,11 +65,15 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
         actions.addView(exp,exportParams); actions.addView(imp,importParams);
         Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
-        sync.setTooltipText("Hold for sync settings; tap the status for details.");
+        sync.setTooltipText("Sync now or start/stop the Central Junction.");
         sync.setOnLongClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();return true;});
         note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.diagnostics();});
         LinearLayout.LayoutParams syncParams=new LinearLayout.LayoutParams(-2,dp(48)); syncParams.rightMargin=dp(8);
-        actions.addView(sync,syncParams); bar.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        actions.addView(sync,syncParams);
+        Button syncSettings=backupButton("Sync Settings");
+        syncSettings.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
+        actions.addView(syncSettings,new LinearLayout.LayoutParams(-2,dp(48)));
+        bar.addView(actions,new LinearLayout.LayoutParams(-1,-2));
         bar.addView(note,new LinearLayout.LayoutParams(-1,-2));
         base.addView(bar);
         web=new WebView(this);

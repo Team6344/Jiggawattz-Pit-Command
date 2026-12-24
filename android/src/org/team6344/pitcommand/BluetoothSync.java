@@ -64,8 +64,8 @@ final class BluetoothSync {
     private Set<String> approved(){return new HashSet<>(prefs().getStringSet("peerHubApproved",Collections.emptySet()));}
     private String syncTime(long time){return time==0?"Never synced":DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(time));}
     private String role(){
-        if(hubMode())return "HUB";
-        if(prefs().getBoolean("peerSpoke",false))return "SPOKE";
+        if(hubMode())return "CENTRAL JUNCTION TABLET";
+        if(prefs().getBoolean("peerSpoke",false))return "ENERGY CONDUIT TABLET";
         if(prefs().contains("peerAddress"))return prefs().getBoolean("peerListens",false)?"TABLET A":"TABLET B";
         return "UNCONFIGURED";
     }
@@ -88,13 +88,13 @@ final class BluetoothSync {
     private void updateStatus(){
         String text;
         if(hubMode()){
-            syncButton.setText(hub==null?"Start hub":hub.stopped?"Stopping hub…":"Stop hub");
-            text=hub==null?"Hub paused":hub.stopped?"Hub stopping":hub.active!=null?"Hub syncing":hub.listener==null?"Hub starting":"Hub ready";
-            text+=" · "+approved().size()+" approved";
+            syncButton.setText(hub==null?"Start Junction":hub.stopped?"Stopping Junction…":"Stop Junction");
+            text=hub==null?"Junction paused":hub.stopped?"Junction stopping":hub.active!=null?"Junction syncing":hub.listener==null?"Junction starting":"Junction ready";
+            text+=" · "+approved().size()+"/3 approved";
             if(!stateHint.isEmpty())text+=" · "+stateHint;
         }else{
             syncButton.setText(running!=null&&running.automatic?"Cancel sync":"Sync");
-            text=role().equals("SPOKE")?(autoMode()?"Auto ON":"Auto OFF")+" · Hub: "+peerName():"Partner: "+peerName();
+            text=prefs().getBoolean("peerSpoke",false)?(autoMode()?"Auto ON":"Auto OFF")+" · Junction: "+peerName():"Partner: "+peerName();
             if(running!=null)text+=" · Syncing…";
             else if(autoPausedForConflict)text+=" · Conflict: tap Sync";
             else if(autoMode())text+=" · "+pollHint;
@@ -149,10 +149,10 @@ final class BluetoothSync {
             if(a==null||!a.isEnabled()){message("Bluetooth unavailable","Turn on Bluetooth in Android settings, then pair the tablets. No Wi-Fi is required.");return;}
             if(configure){
                 if(hub!=null){
-                    new AlertDialog.Builder(activity).setTitle("Hub running")
-                        .setMessage("The hub remains available while viewing sync history. Pause it to change approved tablets.")
+                    new AlertDialog.Builder(activity).setTitle("Central Junction running")
+                        .setMessage("The Central Junction remains available while viewing sync history. Stop it to change approved Energy Conduit Tablets.")
                         .setPositiveButton("Sync history",(d,w)->showHistory(a))
-                        .setNeutralButton("Stop hub",(d,w)->stopHub()).setNegativeButton("Close",null).show();
+                        .setNeutralButton("Stop Junction",(d,w)->stopHub()).setNegativeButton("Close",null).show();
                     return;
                 }
                 setup(a);return;
@@ -169,8 +169,8 @@ final class BluetoothSync {
         return (name==null||name.trim().isEmpty()?"Paired device":name)+" · "+device.getAddress();
     }
     private void setup(BluetoothAdapter a){
-        String auto=autoMode()?"Turn automatic sync off":"Turn automatic sync on (spoke)";
-        CharSequence[] choices={"Two-tablet manual setup","Set up a hub · approve tablets","Set up this tablet as a spoke",auto,"View hub sync history"};
+        String auto=autoMode()?"Turn auto-sync off":"Turn auto-sync on";
+        CharSequence[] choices={"Manual two-tablet sync","Set up Central Junction Tablet","Set up Energy Conduit Tablet",auto,"View Junction sync history"};
         new AlertDialog.Builder(activity).setTitle("Sync settings").setItems(choices,(d,i)->{
             if(i==0)choosePeer(a,false);
             else if(i==1)configureHub(a);
@@ -178,7 +178,7 @@ final class BluetoothSync {
             else if(i==3){
                 if(autoMode()){prefs().edit().putBoolean("peerAuto",false).apply();stateHint="Automatic sync paused";updateStatus();}
                 else if(!hubMode()&&selected(a)!=null&&prefs().getBoolean("peerSpoke",false))confirmAuto();
-                else message("Spoke setup needed","Configure this tablet as a spoke connected to an approved hub, then enable automatic sync.");
+                else message("Set up Energy Conduit first","Choose Set up Energy Conduit Tablet in Sync Settings, then enable auto-sync.");
             }else showHistory(a);
         }).setNegativeButton("Close",null).show();
     }
@@ -187,13 +187,13 @@ final class BluetoothSync {
         if(paired.isEmpty()){message("Pair a tablet first","Pair both tablets in Android Bluetooth settings, then return to Sync settings.");return;}
         if(paired.size()==1){chooseRole(a,paired.get(0),spoke);return;}
         CharSequence[] names=new CharSequence[paired.size()];for(int i=0;i<names.length;i++)names[i]=label(paired.get(i));
-        new AlertDialog.Builder(activity).setTitle(spoke?"Choose the pit hub":"Choose sync partner")
+        new AlertDialog.Builder(activity).setTitle(spoke?"Choose Central Junction Tablet":"Choose sync partner")
             .setItems(names,(d,i)->chooseRole(a,paired.get(i),spoke)).setNegativeButton("Cancel",null).show();
     }
     private void chooseRole(BluetoothAdapter adapter,BluetoothDevice peer,boolean spoke){
         if(spoke){
-            new AlertDialog.Builder(activity).setTitle("Remember this hub").setMessage("Hub: "+label(peer)+"\n\nTap Sync whenever the hub is ready. You can enable automatic sync separately.")
-                .setPositiveButton("Save",(d,w)->remember(adapter,peer,false,false)).setNegativeButton("Cancel",null).show();return;
+            new AlertDialog.Builder(activity).setTitle("Set up Energy Conduit Tablet").setMessage("Central Junction: "+label(peer)+"\n\nTap Sync whenever the Central Junction is ready. Next, choose whether to enable automatic sync.")
+                .setPositiveButton("Save",(d,w)->{remember(adapter,peer,false,false);confirmAuto();}).setNegativeButton("Cancel",null).show();return;
         }
         new AlertDialog.Builder(activity).setTitle("One-time sync setup")
             .setMessage("Partner: "+label(peer)+"\n\nChoose Tablet A on one device and Tablet B on the other. Both can edit. After setup, tap Sync on both tablets.")
@@ -208,7 +208,7 @@ final class BluetoothSync {
     }
     private void confirmAuto(){
         new AlertDialog.Builder(activity).setTitle("Enable automatic sync?")
-            .setMessage("Only while Pit Command is open. Saved edits trigger a short delayed Bluetooth exchange with the remembered hub; occasional refreshes fetch changes from other tablets. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
+            .setMessage("Only while Pit Command is open. Saved edits trigger a short delayed Bluetooth exchange with the Central Junction; occasional refreshes fetch changes from other tablets. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
             .setPositiveButton("Enable",(d,w)->{
                 prefs().edit().putBoolean("peerAuto",true).putBoolean("peerConflictPending",false).apply();
                 cadence.reset(prefs().getString("peerAckRevision",""),SystemClock.elapsedRealtime());autoPausedForConflict=false;stateHint="Auto sync on";pollHint="Waiting for app";updateStatus();
@@ -216,16 +216,16 @@ final class BluetoothSync {
     }
     private void configureHub(BluetoothAdapter a){
         ArrayList<BluetoothDevice> devices=bonded(a);
-        if(devices.isEmpty()){message("Pair spokes first","Pair student tablets with this hub in Android Bluetooth settings.");return;}
+        if(devices.isEmpty()){message("Pair Energy Conduit Tablets first","Pair Energy Conduit Tablets with the Central Junction in Android Bluetooth settings.");return;}
         Set<String> chosen=approved();boolean[] checked=new boolean[devices.size()];CharSequence[] labels=new CharSequence[devices.size()];
         for(int i=0;i<devices.size();i++){BluetoothDevice d=devices.get(i);labels[i]=label(d);checked[i]=chosen.contains(d.getAddress());}
-        new AlertDialog.Builder(activity).setTitle("Approve hub tablets").setMultiChoiceItems(labels,checked,(d,i,selected)->checked[i]=selected)
+        new AlertDialog.Builder(activity).setTitle("Approve Energy Conduit Tablets (max 3)").setMultiChoiceItems(labels,checked,(d,i,selected)->checked[i]=selected)
             .setPositiveButton("Save",(d,w)->{
                 Set<String> addresses=new HashSet<>();for(int i=0;i<devices.size();i++)if(checked[i])addresses.add(devices.get(i).getAddress());
                 if(addresses.isEmpty()){message("No approved tablets","Select one or more paired tablets, then save.");return;}
-                if(addresses.size()>15){message("Too many spokes","This experimental version supports at most 15 approved spokes plus the hub.");return;}
+                if(addresses.size()>3){message("Too many tablets","Choose up to three Energy Conduit Tablets for this Central Junction.");return;}
                 prefs().edit().putStringSet("peerHubApproved",addresses).putBoolean("peerHubMode",true).putBoolean("peerAuto",false).apply();
-                stateHint="";updateStatus();message("Hub configured","Tap Start hub at the pit. Tap Stop hub to pause the listener. The hub stops when Pit Command leaves the foreground.");
+                stateHint="";updateStatus();message("Central Junction configured","Tap Start Junction. Tap Stop Junction to pause syncing. The Junction stops when Pit Command leaves the foreground.");
             }).setNegativeButton("Cancel",null).show();
     }
     private void showHistory(BluetoothAdapter a){
@@ -238,7 +238,7 @@ final class BluetoothSync {
             if(!error.isEmpty())history.append("\n").append(error);
             history.append("\n\n");
         }
-        message("Hub sync history",history.length()==0?"No approved hub tablets.":history.toString().trim());
+        message("Junction sync history",history.length()==0?"No approved Energy Conduit Tablets.":history.toString().trim());
     }
     private void message(String title,String body){
         if(foreground&&!activity.isFinishing())new AlertDialog.Builder(activity).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();
@@ -286,7 +286,8 @@ final class BluetoothSync {
     private void startHub(BluetoothAdapter a){
         if(hub!=null||running!=null||!foreground)return;
         Set<String> allowed=approved();
-        if(allowed.isEmpty()){message("Set up hub first","Hold Sync and approve paired spoke tablets.");return;}
+        if(allowed.isEmpty()){message("Set up Central Junction first","Open Sync Settings and approve paired Energy Conduit Tablets.");return;}
+        if(allowed.size()>3){message("Too many tablets","Open Sync Settings and approve no more than three Energy Conduit Tablets.");return;}
         stateHint="";HubLoop loop=new HubLoop(a,allowed);hub=loop;updateStatus();new Thread(loop,"pit-bluetooth-hub").start();
     }
     private void stopHub(){
@@ -318,7 +319,7 @@ final class BluetoothSync {
             }catch(Exception e){if(!stopped)problem=e.getMessage()==null?"Bluetooth listener stopped":e.getMessage();}
             finally{
                 stop();final String reason=problem;
-                main.post(()->{if(hub==this){hub=null;stateHint=reason.isEmpty()?"":"Hub unavailable";if(!reason.isEmpty())lastError=reason;updateStatus();if(!reason.isEmpty()&&foreground)message("Hub unavailable",reason);}});
+                main.post(()->{if(hub==this){hub=null;stateHint=reason.isEmpty()?"":"Junction unavailable";if(!reason.isEmpty())lastError=reason;updateStatus();if(!reason.isEmpty()&&foreground)message("Junction unavailable",reason);}});
             }
         }
     }
@@ -363,7 +364,7 @@ final class BluetoothSync {
                     catch(IOException error){
                         try{socket.close();}catch(IOException ignored){}
                         socket=null;check();
-                        if(SystemClock.elapsedRealtime()>=deadline)throw new IOException("Other tablet did not respond. Tap Sync on both tablets, or hold Sync to check setup.",error);
+                        if(SystemClock.elapsedRealtime()>=deadline)throw new IOException("Other tablet did not respond. Check that the Central Junction is running or, in manual two-tablet mode, tap Sync on both tablets. Open Sync Settings to check setup.",error);
                         progress("Waiting for the other tablet to tap Sync…");
                         Thread.sleep(1500);
                     }
