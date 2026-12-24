@@ -9,17 +9,17 @@ cd "$(dirname "$0")/.."
 : "${PIT_KEYSTORE_PASS:?Set PIT_KEYSTORE_PASS}"
 : "${PIT_KEY_ALIAS:=pitcommand}"
 export PIT_KEYSTORE_PASS
-APP_VERSION=0.2.0-dev.1 npm run build
+APP_VERSION=0.2.0-dev.2 npm run build
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/dex" "$work/assets/www" android/output
 manifest=android/AndroidManifest.xml
-output=android/output/Jiggawattz-Pit-Command-0.2.0-dev.1.apk
+output=android/output/Jiggawattz-Pit-Command-0.2.0-dev.2.apk
 if [[ "${PIT_LAB_BUILD:-0}" == 1 ]]; then
   # Separate package, launcher and local data for experimental device tests.
   sed 's/package="org.team6344.pitcommand"/package="org.team6344.pitcommand.lab"/; s/android:label="Jiggawattz Pit Command"/android:label="Pit Command Lab"/; s/android:name=".MainActivity"/android:name="org.team6344.pitcommand.MainActivity"/' "$manifest" > "$work/lab-manifest.xml"
   manifest="$work/lab-manifest.xml"
-  output=android/output/Jiggawattz-Pit-Command-Lab-0.2.0-dev.1.apk
+  output=android/output/Jiggawattz-Pit-Command-Lab-0.2.0-dev.2.apk
 fi
 cp -a dist/. "$work/assets/www/"
 cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.txt AUDIO_PROVENANCE.md "$work/assets/www/"

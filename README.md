@@ -9,7 +9,12 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Experimental branch (0.2.0-dev.1)
+## Experimental branch (0.2.0-dev.2)
+
+The native sync status shows a persistent tablet ID, role, remembered partner,
+listener or auto-sync state, and last completed exchange. Tap the status to
+inspect Bluetooth permissions, approved peers, latest attempt and error.
+Hold Sync for setup. The demonstrated stable 1.0.0 release is separate.
 
 This branch develops issues #1 and #2 without changing the two-tablet 0.1.8
 development branch or publishing a release. The **Pit Command Lab** build

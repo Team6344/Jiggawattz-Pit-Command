@@ -44,10 +44,15 @@ final class BluetoothSync {
     private volatile HubLoop hub;
     private boolean configureAfterPermission,foreground=false,pollInFlight=false,autoPausedForConflict=false;
     private int generation=0;
-    private String lastRevision="", stateHint="";
+    private String lastRevision="", stateHint="", lastError="", pollHint="Waiting for app";
+    private long lastAttempt=0;
+    private final String localId;
     private final Runnable pollTask=this::poll;
     BluetoothSync(Activity activity,WebView web,TextView status,Button syncButton){
         this.activity=activity;this.web=web;this.status=status;this.syncButton=syncButton;
+        String savedId=prefs().getString("peerDisplayId","");
+        if(savedId.isEmpty()){savedId=UUID.randomUUID().toString().substring(0,4).toUpperCase(Locale.ROOT);prefs().edit().putString("peerDisplayId",savedId).apply();}
+        localId=savedId;
         cadence.reset(prefs().getString("peerAckRevision",""),SystemClock.elapsedRealtime());
         autoPausedForConflict=prefs().getBoolean("peerConflictPending",false);
         updateStatus();
@@ -58,24 +63,57 @@ final class BluetoothSync {
     private boolean autoMode(){return !hubMode()&&prefs().getBoolean("peerSpoke",false)&&prefs().getBoolean("peerAuto",false);}
     private Set<String> approved(){return new HashSet<>(prefs().getStringSet("peerHubApproved",Collections.emptySet()));}
     private String syncTime(long time){return time==0?"Never synced":DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(new Date(time));}
+    private String role(){
+        if(hubMode())return "HUB";
+        if(prefs().getBoolean("peerSpoke",false))return "SPOKE";
+        if(prefs().contains("peerAddress"))return prefs().getBoolean("peerListens",false)?"TABLET A":"TABLET B";
+        return "UNCONFIGURED";
+    }
+    private String localName(){
+        try{BluetoothAdapter a=adapter();String name=a!=null&&permitted()?a.getName():null;
+            if(name!=null&&!name.trim().isEmpty())return name;
+        }catch(SecurityException ignored){}
+        return Build.MODEL;
+    }
+    private String peerName(){
+        String address=prefs().getString("peerAddress","");
+        if(address.isEmpty())return "None";
+        String suffix=address.length()>=5?address.substring(address.length()-5):address;
+        try{BluetoothAdapter a=adapter();BluetoothDevice d=a!=null&&permitted()?selected(a):null;
+            if(d!=null){String name=d.getName();return (name==null||name.trim().isEmpty()?"Paired tablet":name)+" ["+suffix+"]";}
+        }catch(SecurityException ignored){}
+        return "Remembered tablet ["+suffix+"]";
+    }
+    private String lastSync(){return syncTime(prefs().getLong("lastPeerSync",0));}
     private void updateStatus(){
-        long time=prefs().getLong("lastPeerSync",0);
-        boolean configured=prefs().contains("peerAddress");
         String text;
         if(hubMode()){
             syncButton.setText(hub==null?"Start hub":hub.stopped?"Stopping hub…":"Stop hub");
-            text=hub==null?"Hub paused":hub.stopped?"Hub stopping":hub.active==null?"Hub ready · "+approved().size()+" tablets":"Hub syncing";
+            text=hub==null?"Hub paused":hub.stopped?"Hub stopping":hub.active!=null?"Hub syncing":hub.listener==null?"Hub starting":"Hub ready";
+            text+=" · "+approved().size()+" approved";
             if(!stateHint.isEmpty())text+=" · "+stateHint;
         }else{
             syncButton.setText(running!=null&&running.automatic?"Cancel sync":"Sync");
-            if(running!=null)text="Syncing…";
-            else if(autoPausedForConflict)text="Conflict · tap Sync";
-            else if(!stateHint.isEmpty())text=stateHint;
-            else if(autoMode()&&cadence.pending(lastRevision)&&!lastRevision.isEmpty())text="Changes pending";
-            else text=time==0?(configured?"Ready to sync":"Set up sync"):"Last sync "+syncTime(time);
-            if(time!=0&&(!stateHint.isEmpty()||autoPausedForConflict))text+=" · "+DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(time));
+            text=role().equals("SPOKE")?(autoMode()?"Auto ON":"Auto OFF")+" · Hub: "+peerName():"Partner: "+peerName();
+            if(running!=null)text+=" · Syncing…";
+            else if(autoPausedForConflict)text+=" · Conflict: tap Sync";
+            else if(autoMode())text+=" · "+pollHint;
+            else if(!stateHint.isEmpty())text+=" · "+stateHint;
         }
-        status.setText(text);status.setContentDescription("Sync setup. "+text);
+        String full=role()+" · "+localName()+" #"+localId+"\n"+text+" · Last: "+lastSync();
+        status.setText(full);status.setContentDescription("Sync details. "+full);
+    }
+    void diagnostics(){
+        String bluetooth="Unavailable";
+        try{BluetoothAdapter a=adapter();if(a!=null)bluetooth=!permitted()?"Permission needed":a.isEnabled()?"On":"Off";}catch(SecurityException ignored){}
+        String details="This tablet: "+localName()+" #"+localId+"\nRole: "+role()+"\nBluetooth: "+bluetooth+"\n";
+        if(hubMode()){
+            details+="Listener: "+(hub==null?"Stopped":hub.stopped?"Stopping":hub.listener==null?"Starting":"Ready")+"\nApproved: "+approved().size()+"\n";
+            try{BluetoothAdapter a=adapter();if(a!=null&&permitted())for(BluetoothDevice d:bonded(a))if(approved().contains(d.getAddress()))details+=label(d)+" · "+syncTime(prefs().getLong("peerLast:"+d.getAddress(),0))+"\n";}catch(SecurityException ignored){}
+        }else details+="Partner: "+peerName()+"\nAutomatic sync: "+(autoMode()?"Enabled":"Disabled")+"\nScheduler: "+pollHint+"\n";
+        details+="Last sync: "+lastSync()+"\nLast attempt: "+(lastAttempt==0?"None since opening":syncTime(lastAttempt))+"\nLast error: "+(lastError.isEmpty()?"None since opening":lastError);
+        new AlertDialog.Builder(activity).setTitle("Bluetooth sync details").setMessage(details)
+            .setPositiveButton("Settings",(d,w)->configure()).setNegativeButton("Close",null).show();
     }
     private BluetoothAdapter adapter(){
         BluetoothManager manager=(BluetoothManager)activity.getSystemService(Context.BLUETOOTH_SERVICE);
@@ -97,7 +135,7 @@ final class BluetoothSync {
         if(!configure&&hubMode()&&hub!=null){stopHub();return;}
         if(running!=null){
             if(running.automatic){
-                if(configure){prefs().edit().putBoolean("peerAuto",false).apply();message("Auto sync paused","Hold Sync again to change setup after the current exchange stops.");}
+                if(configure){message("Sync in progress","Wait for the current exchange to finish, then open Sync settings again.");return;}
                 running.cancel();
             }
             return;
@@ -173,7 +211,7 @@ final class BluetoothSync {
             .setMessage("Only while Pit Command is open. Saved edits trigger a short delayed Bluetooth exchange with the remembered hub; occasional refreshes fetch changes from other tablets. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
             .setPositiveButton("Enable",(d,w)->{
                 prefs().edit().putBoolean("peerAuto",true).putBoolean("peerConflictPending",false).apply();
-                cadence.reset(prefs().getString("peerAckRevision",""),SystemClock.elapsedRealtime());autoPausedForConflict=false;stateHint="Auto sync on";updateStatus();
+                cadence.reset(prefs().getString("peerAckRevision",""),SystemClock.elapsedRealtime());autoPausedForConflict=false;stateHint="Auto sync on";pollHint="Waiting for app";updateStatus();
             }).setNegativeButton("Cancel",null).show();
     }
     private void configureHub(BluetoothAdapter a){
@@ -213,27 +251,31 @@ final class BluetoothSync {
     private void poll(){
         if(!foreground)return;
         main.postDelayed(pollTask,2000);
-        if(!autoMode()||running!=null||hub!=null||!permitted()||pollInFlight)return;
+        if(!autoMode()||running!=null||hub!=null||pollInFlight)return;
+        if(!permitted()){pollHint="Nearby devices permission missing";updateStatus();return;}
         final int pollGeneration=generation;pollInFlight=true;
         web.evaluateJavascript("window.PitCommandPeerInfo ? JSON.stringify(window.PitCommandPeerInfo()) : null",raw->{
             if(pollGeneration!=generation)return;pollInFlight=false;
             if(!foreground||!autoMode()||running!=null||hub!=null)return;
             try{
-                Object value=new JSONTokener(raw==null?"null":raw).nextValue();if(!(value instanceof String))return;
-                JSONObject info=new JSONObject((String)value);if(!info.optBoolean("ok"))return;
+                Object value=new JSONTokener(raw==null?"null":raw).nextValue();if(!(value instanceof String)){pollHint="Waiting for app";updateStatus();return;}
+                JSONObject info=new JSONObject((String)value);if(!info.optBoolean("ok")){pollHint="App sync data unavailable";lastError=info.optString("error","App sync data unavailable");updateStatus();return;}
                 JSONObject data=info.getJSONObject("value");lastRevision=data.getString("revision");
-                long now=SystemClock.elapsedRealtime();boolean due=cadence.observe(lastRevision,data.getBoolean("editing"),now);
+                long now=SystemClock.elapsedRealtime();boolean editing=data.getBoolean("editing");boolean due=cadence.observe(lastRevision,editing,now);
                 if(!autoPausedForConflict&&due){
                     BluetoothAdapter a=adapter();BluetoothDevice d=a!=null&&a.isEnabled()?selected(a):null;
-                    if(d==null){stateHint="Bluetooth unavailable";cadence.failure(false,now);updateStatus();return;}
+                    if(d==null){pollHint="Bluetooth unavailable";lastError="Bluetooth off or remembered partner not paired";cadence.failure(false,now);updateStatus();return;}
                     stateHint="";start(a,d,false,true);
-                }else if(!autoPausedForConflict&&cadence.pending(lastRevision)){stateHint="Changes pending";updateStatus();}
-            }catch(Exception ignored){/* The app may still be loading. Wait for next foreground tick. */}
+                }else {
+                    pollHint=autoPausedForConflict?"Review conflict":editing?"Waiting for editing to finish":cadence.pending(lastRevision)?"Changes pending / retry":"Watching for changes";
+                    updateStatus();
+                }
+            }catch(Exception e){pollHint="App not ready";lastError=e.getClass().getSimpleName();updateStatus();}
         });
     }
     private void start(BluetoothAdapter adapter,BluetoothDevice peer,boolean listen,boolean automatic){
         if(running!=null||hub!=null||!foreground)return;
-        Session session=new Session(adapter,peer,listen,automatic,false,null);running=session;updateStatus();
+        lastAttempt=System.currentTimeMillis();pollHint="Connecting";Session session=new Session(adapter,peer,listen,automatic,false,null);running=session;updateStatus();
         if(!automatic){
             session.progress=ProgressDialog.show(activity,"Pit Command sync","Connecting to paired tablet…",true,true,d->session.cancel());
             session.progress.setCanceledOnTouchOutside(false);
@@ -260,14 +302,15 @@ final class BluetoothSync {
             try{
                 listener=adapter.listenUsingRfcommWithServiceRecord("Pit Command Sync",service());
                 if(stopped){listener.close();return;}
+                main.post(()->{if(hub==this)updateStatus();});
                 while(!stopped){
                     BluetoothSocket incoming=listener.accept();
                     if(stopped){incoming.close();break;}
                     BluetoothDevice peer=incoming.getRemoteDevice();
-                    if(!allowed.contains(peer.getAddress())||peer.getBondState()!=BluetoothDevice.BOND_BONDED){incoming.close();continue;}
+                    if(!allowed.contains(peer.getAddress())||peer.getBondState()!=BluetoothDevice.BOND_BONDED){incoming.close();main.post(()->{if(hub==this){lastError="Unapproved or unpaired tablet rejected";stateHint="Unapproved tablet rejected";updateStatus();}});continue;}
                     Session session=new Session(adapter,peer,true,false,true,incoming);active=session;
                     if(stopped){session.cancel();break;}
-                    main.post(()->{if(hub==this){stateHint="";updateStatus();}});
+                    main.post(()->{if(hub==this){lastAttempt=System.currentTimeMillis();stateHint="";updateStatus();}});
                     session.watchdog=()->session.cancel();main.postDelayed(session.watchdog,180000);
                     session.run();active=null;
                     main.post(()->{if(hub==this)updateStatus();});
@@ -275,7 +318,7 @@ final class BluetoothSync {
             }catch(Exception e){if(!stopped)problem=e.getMessage()==null?"Bluetooth listener stopped":e.getMessage();}
             finally{
                 stop();final String reason=problem;
-                main.post(()->{if(hub==this){hub=null;stateHint=reason.isEmpty()?"":"Hub unavailable";updateStatus();if(!reason.isEmpty()&&foreground)message("Hub unavailable",reason);}});
+                main.post(()->{if(hub==this){hub=null;stateHint=reason.isEmpty()?"":"Hub unavailable";if(!reason.isEmpty())lastError=reason;updateStatus();if(!reason.isEmpty()&&foreground)message("Hub unavailable",reason);}});
             }
         }
     }
@@ -455,11 +498,11 @@ final class BluetoothSync {
                     if(completed){
                         SharedPreferences.Editor edit=prefs().edit().putLong("lastPeerSync",System.currentTimeMillis()).putLong("peerLast:"+peer.getAddress(),System.currentTimeMillis()).remove("peerError:"+peer.getAddress());
                         if(!hubSession){edit.putString("peerAckRevision",committedRevision).putBoolean("peerConflictPending",false);cadence.success(committedRevision,now);autoPausedForConflict=false;lastRevision=committedRevision;}
-                        edit.apply();stateHint="";
+                        edit.apply();stateHint="";lastError="";pollHint="Watching for changes";
                         if(!automatic&&!hubSession&&foreground)Toast.makeText(activity,"Sync complete · both tablets up to date",Toast.LENGTH_LONG).show();
                     }else{
                         if(!hubSession){cadence.failure(needsReview,now);if(needsReview){autoPausedForConflict=true;prefs().edit().putBoolean("peerConflictPending",true).apply();}}
-                        stateHint=needsReview?"Conflict · review":saved?"Sync incomplete · retry":"Sync pending";
+                        stateHint=needsReview?"Conflict · review":saved?"Sync incomplete · retry":"Sync pending";lastError=reason;pollHint=needsReview?"Review conflict":"Retry waiting";
                         if(hubSession)prefs().edit().putString("peerError:"+peer.getAddress(),stateHint).apply();
                         if(!automatic&&!remoteAuto&&!hubSession&&foreground)message("Sync not confirmed",reason+(saved?"\n\nThis tablet saved the records. Run sync again to finish.":"\n\nThis tablet did not confirm a saved merge. Run sync again or review records."));
                     }
