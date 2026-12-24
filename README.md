@@ -93,3 +93,13 @@ for reference.
 
 Made by FRC Team 6344, Yale Jiggawattz, for teams that want to spend less
 time managing their pit and more time building robots.
+
+## See JiggaGrid in action
+
+Actual screenshots of JiggaGrid 1.1.0 running on a Fire HD 10 tablet with
+example pit records. The Energy Conduit status bar shows automatic Bluetooth
+sync while the app operates offline. Click any screenshot for a larger view.
+
+| Next match & readiness | Student sign-off & match queue | Battery tracking |
+| :---: | :---: | :---: |
+| <a href="docs/media/jiggagrid-match-readiness.png"><img src="docs/media/jiggagrid-match-readiness.png" alt="Next match Q12, alliance details, and robot readiness progress" width="290"></a> | <a href="docs/media/jiggagrid-signoff-queue.png"><img src="docs/media/jiggagrid-signoff-queue.png" alt="Robot readiness checklist, sign-off and match queue" width="290"></a> | <a href="docs/media/jiggagrid-batteries.png"><img src="docs/media/jiggagrid-batteries.png" alt="Battery manager with voltage, cycle count and battery status" width="290"></a> |
