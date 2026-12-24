@@ -539,26 +539,6 @@ html {
   min-width: 0;
   max-width: 220px;
 }
-.match13-key-field {
-  flex-wrap: wrap;
-}
-.match13-key-field input {
-  flex: 1;
-}
-.match13-key-field small {
-  flex-basis: 100%;
-  margin-top: 0;
-  color: var(--text-dim);
-  font-size: 0.68rem;
-}
-.match13-key-field .match13-proxy-notice {
-  padding: 8px 9px;
-  color: var(--text-muted);
-  background: var(--bg-raised);
-  border-left: 3px solid var(--accent);
-  border-radius: 4px;
-  line-height: 1.4;
-}
 .settings-appearance-btn {
   display: flex;
   align-items: center;

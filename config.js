@@ -7,8 +7,6 @@ export const DEFAULT_LAYOUT = {
 export const config = {
   teamNumber: 6344,
   tbaapikey: "",
-  match13apikey: "",
-  match13ProxyUrl: "",
   noteAlarmToggle: false,
   noteAlarmThreshold: 8,
   noteAlarmSound: "alarm1",

@@ -54,8 +54,10 @@ The original four alert recordings have been replaced with original,
 reproducible tones synthesized by GPL-3.0-only code; see
 [AUDIO_PROVENANCE.md](AUDIO_PROVENANCE.md).
 
-Only optional TBA API requests are allowed to contact the internet; upstream
-third-party catalog and proxy services are disabled.
+Optional TBA API requests and explicitly requested read-only Statbotics
+analytics may contact the internet; upstream third-party catalog and proxy
+services are disabled. All core pit functions and Bluetooth sync are local.
+See [optional analytics development notes](docs/OPTIONAL-STATS.md).
 
 - Enter match assignments manually; complete the pre-match readiness checks
   and student sign-off for each match. Advancing to the next match presents

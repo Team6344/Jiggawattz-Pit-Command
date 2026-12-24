@@ -1,308 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Replaces inherited Match13 integration; optional TBA/Statbotics independent of pit sync.
+import { config } from "../../../config.js";
 import { setCardAutoScroll } from "./autoScroll.js";
-import { renderEmptyInfo } from "../../ui/emptyState.js";
 import { computeEventStats } from "../../core/teamStats.js";
+import { readString,writeString } from "../../core/storage.js";
+import { statsSelection,statsClient,readStats,statsAge,STALE_MS } from "../../data/optionalStats.js";
 
-function formatValue(value, digits = 1) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "–";
-  return value.toFixed(digits).replace(/\.?0+$/, "");
+const dash="–";
+const format=(v,d=1)=>typeof v==="number"&&Number.isFinite(v)?v.toFixed(d).replace(/\.?0+$/,""):dash;
+const record=v=>v?`${v.wins}-${v.losses}-${v.ties}`:dash;
+const rank=(v,count)=>v?`#${v}${count?` of ${count}`:""}`:dash;
+function h(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;}
+function section(body,title,rows){
+  const block=h("section","stats-section");block.append(h("h3","stats-section-title",title));
+  for(const [name,value,accent] of rows){const row=h("div","stats-row");row.append(h("span","stats-label",name),h("span",accent?"stats-value stats-accent":"stats-value",String(value??dash)));block.append(row);}
+  body.append(block);return block;
 }
-
-function appendRow(container, label, value, accent = false) {
-  const row = document.createElement("div");
-  row.className = "stats-row";
-
-  const labelElement = document.createElement("span");
-  labelElement.className = "stats-label";
-  labelElement.textContent = label;
-
-  const valueElement = document.createElement("span");
-  valueElement.className = accent ? "stats-value stats-accent" : "stats-value";
-  valueElement.textContent = value;
-
-  row.append(labelElement, valueElement);
-  container.appendChild(row);
+function sourceStatus(block,item,error){
+  const old=item&&(navigator.onLine===false||Date.now()-item.savedAt>STALE_MS||Boolean(error));
+  block.append(h("p",error?"stats-error":"stats-message",item?`${old?"Saved snapshot":"Fetched"} ${statsAge(item)} · ${new Date(item.savedAt).toLocaleString()}${error?" · "+error:""}`:error||"Not loaded. Refresh when connected."));
 }
-
-// Each section is its own box so themes can arrange them in rows or columns.
-function appendSection(container, title) {
-  const section = document.createElement("section");
-  section.className = "stats-section";
-  const heading = document.createElement("h3");
-  heading.className = "stats-section-title";
-  heading.textContent = title;
-  section.appendChild(heading);
-  container.appendChild(section);
-  return section;
-}
-
-function setMessage(container, message, isError = false) {
-  setCardAutoScroll(container, false);
-  container.replaceChildren();
-  const text = document.createElement("p");
-  text.className = isError ? "stats-error" : "stats-message";
-  text.textContent = message;
-  container.appendChild(text);
-}
-
-function setEmpty(container, info) {
-  setCardAutoScroll(container, false);
-  renderEmptyInfo(container, info);
-}
-
-// Team Stats fetches its own data, so it reports its own freshness to the status dot.
-function reportStatus(element, state, lastUpdate = null) {
-  const colors = { fresh: "green", failed: "red", offline: "red", none: "grey" };
-  element._cardStatus = { state, color: colors[state], lastUpdate };
+function reportStatus(element,items,errors){
+  const times=items.filter(Boolean).map(x=>x.savedAt),lastUpdate=times.length?Math.max(...times):null;
+  const state=navigator.onLine===false?"offline":errors.some(Boolean)?(times.length?"stale":"failed"):lastUpdate===null?"none":Date.now()-lastUpdate>STALE_MS?"stale":"fresh";
+  element._cardStatus={state,color:{fresh:"green",stale:"yellow",offline:"red",failed:"red",none:"grey"}[state],lastUpdate};
   window.dispatchEvent(new CustomEvent("pitbeacon:card-status"));
 }
-
-function renderSeason(container, data, teamNumber, year, eventSections = []) {
-  container.replaceChildren();
-
-  const heading = document.createElement("div");
-  heading.className = "stats-team-heading";
-  const team = document.createElement("strong");
-  team.textContent = `Team ${teamNumber}`;
-  const season = document.createElement("span");
-  season.className = "stats-year";
-  season.textContent = String(data.year || year);
-  heading.append(team, season);
-  const hero = document.createElement("div");
-  hero.className = "stats-hero";
-  hero.appendChild(heading);
-  container.appendChild(hero);
-
-  const primary = document.createElement("div");
-  primary.className = "stats-primary";
-  const primaryLabel = document.createElement("span");
-  primaryLabel.className = "stats-label";
-  primaryLabel.textContent = "Match13 expected points (xP)";
-  const primaryValue = document.createElement("strong");
-  primaryValue.className = "stats-primary-value";
-  primaryValue.textContent = formatValue(data.xp);
-  primary.append(primaryLabel, primaryValue);
-  hero.appendChild(primary);
-
-  for (const section of eventSections) {
-    const box = appendSection(container, section.title);
-    for (const entry of section.rows) {
-      appendRow(box, entry.label, entry.value, entry.accent);
-    }
-  }
-
-  const ranking = appendSection(container, "Season ranking");
-  appendRow(ranking, "Normalized xP", formatValue(data.normXp));
-  appendRow(ranking, "Match13 rank", data.rank ? `#${data.rank}` : "–", true);
-  appendRow(
-    ranking,
-    "Percentile",
-    typeof data.percentile === "number"
-      ? `${formatValue(data.percentile)}%`
-      : "–",
-    true,
-  );
-
-  const scoring = appendSection(container, "Expected scoring");
-  appendRow(scoring, "Autonomous", formatValue(data.xAuto));
-  appendRow(scoring, "Teleoperated", formatValue(data.xTele));
-  appendRow(scoring, "Endgame", formatValue(data.xEnd));
-
-  const ratings = appendSection(container, "Comparison ratings");
-  appendRow(ratings, "EPA", formatValue(data.epa));
-  appendRow(ratings, "OPR", formatValue(data.opr));
-  appendRow(ratings, "DPR", formatValue(data.dpr));
-
-  const components = Object.entries(data.components || {});
-  if (components.length) {
-    const pieces = appendSection(container, "Estimated game pieces");
-    for (const [name, value] of components) {
-      appendRow(pieces, name, formatValue(value));
-    }
-  }
-
-  const footer = document.createElement("div");
-  footer.className = "stats-footer";
-  const link = document.createElement("a");
-  link.className = "stats-link";
-  link.href = "https://www.match13.com/docs/api";
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = "About Match13 ratings ↗";
-  footer.appendChild(link);
-  container.appendChild(footer);
+function epaRows(data){
+  if(!data)return [];
+  const e=data.epa;
+  return [["Expected points added (EPA)",format(e.total),true],["Autonomous EPA",format(e.auto)],["Teleop EPA",format(e.teleop)],["Endgame EPA",format(e.endgame)],["Normalized EPA",format(e.normalized)],["Peak EPA",format(e.max)]];
 }
-
-export function createStatsCard() {
-  return {
-    id: "stats-card",
-    label: "Team Stats",
-    icon: "chart-bar",
-    builtin: true,
-    statusSource: "match13",
-    settings: {
-      autoScroll: {
-        type: "checkbox",
-        label: "Auto-scroll team stats",
-        default: false,
-      },
-      autoScrollSpeed: {
-        type: "number",
-        label: "Scroll speed",
-        default: 30,
-        min: 5,
-        max: 120,
-        step: 1,
-      },
-      showEventStats: {
-        type: "checkbox",
-        label: "Show event standing and scoring",
-        default: true,
-      },
-    },
-    render: async (element, state, sdk) => {
-      if (!element._statsCardInitialized) {
-        element.innerHTML = `
-          <div class="stats-shell">
-            <div class="stats-body"></div>
-          </div>
-        `;
-        element._statsCardInitialized = true;
+export function createStatsCard(){
+  return {id:"stats-card",label:"Team Stats",icon:"chart-bar",builtin:true,statusSource:"statbotics",
+    settings:{autoScroll:{type:"checkbox",label:"Auto-scroll team stats",default:false},autoScrollSpeed:{type:"number",label:"Scroll speed",default:30,min:5,max:120,step:1},showEventStats:{type:"checkbox",label:"Show event standing and scoring",default:true}},
+    render(element,state,sdk){
+      const team=String(sdk.getConfig("teamNumber")||"").trim();
+      const settings=sdk.getCardSettings("stats-card",{autoScroll:false,autoScrollSpeed:30,showEventStats:true});
+      const currentEvent=state.currentEventData?.key||"";
+      const season=state.fullDate instanceof Date?state.fullDate.getFullYear():new Date().getFullYear();
+      if(!element._statsContext||element._statsContext.team!==team){
+        const root=h("div","stats-shell"),body=h("div","stats-body"),controls=h("div","stats-hero");
+        const heading=h("div","stats-team-heading");heading.append(h("strong",null,`Team ${team||"–"}`),h("span","stats-year","Optional online stats"));controls.append(heading);
+        const yearEl=h("input",null);yearEl.type="number";yearEl.min="2000";yearEl.max="2099";yearEl.value=readString("jiggagrid.stats.year",String(currentEvent?.slice(0,4)||season));yearEl.setAttribute("aria-label","Stats season");
+        const eventEl=h("input",null);eventEl.placeholder="Event key (optional)";eventEl.value=readString("jiggagrid.stats.event",currentEvent);eventEl.setAttribute("aria-label","Stats event key");
+        const yearLabel=h("label","desk-field");yearLabel.append(h("span",null,"Season"),yearEl);
+        const eventLabel=h("label","desk-field");eventLabel.append(h("span",null,"Event key"),eventEl);
+        const refresh=h("button","desk-button primary","Refresh online stats");refresh.type="button";
+        const help=h("p","stats-message","Optional internet only; pit records and Bluetooth work offline.");
+        controls.append(yearLabel,eventLabel,refresh,help);body.append(controls);const results=h("div");body.append(results);root.append(body);element.replaceChildren(root);
+        const ctx={team,yearEl,eventEl,refresh,results,body,errors:{},busy:false,state,settings,lastKey:"",autoEvent:readString("jiggagrid.stats.event")===null};
+        element._statsContext=ctx;
+        const select=()=>statsSelection(ctx.team,ctx.yearEl.value,ctx.eventEl.value);
+        const changed=()=>{ctx.autoEvent=false;ctx.errors={};ctx.lastKey="";writeString("jiggagrid.stats.year",ctx.yearEl.value);writeString("jiggagrid.stats.event",ctx.eventEl.value);draw(ctx,element);};
+        yearEl.addEventListener("change",changed);eventEl.addEventListener("change",()=>{if(/^20\d{2}[a-z0-9]+$/i.test(eventEl.value.trim()))yearEl.value=eventEl.value.trim().slice(0,4);changed();});
+        refresh.addEventListener("click",async()=>{
+          let selection;try{selection=select();}catch(e){ctx.errors={selection:e.message};draw(ctx,element);return;}
+          if(ctx.busy)return;ctx.busy=true;ctx.errors={};refresh.disabled=true;refresh.textContent="Refreshing…";yearEl.disabled=true;eventEl.disabled=true;draw(ctx,element);
+          const kinds=selection.event?["season","event","standings"]:["season"];
+          try{
+            const outcomes=await Promise.all(kinds.map(k=>statsClient.refresh(k,selection,k==="standings"?config.tbaapikey:"")));
+            ctx.errors=Object.fromEntries(kinds.map((k,i)=>[k,outcomes[i].error]));
+          }finally{
+            ctx.busy=false;refresh.disabled=false;refresh.textContent="Refresh online stats";yearEl.disabled=false;eventEl.disabled=false;
+            if(element._statsContext===ctx){ctx.lastKey="";draw(ctx,element);}
+          }
+        });
       }
-
-      const body = element.querySelector(".stats-body");
-      const teamNumber = String(sdk.getConfig("teamNumber") || "").trim();
-      const cardSettings = sdk.getCardSettings("stats-card", {
-        autoScroll: false,
-        autoScrollSpeed: 30,
-        showEventStats: true,
-      });
-      const eventSections = () =>
-        cardSettings.showEventStats === false
-          ? []
-          : computeEventStats({
-              matches: state.currentMatches,
-              rankings: state.currentRankings,
-              summary: state.currentTeamSummaryData?.teamSummary,
-              teamNumber,
-            });
-      setCardAutoScroll(
-        body,
-        cardSettings.autoScroll,
-        cardSettings.autoScrollSpeed,
-      );
-      const match13ApiKey = String(sdk.getConfig("match13apikey") || "")
-        .trim()
-        .replace(/^Bearer\s+/i, "");
-      const match13ProxyUrl = String(sdk.getConfig("match13ProxyUrl") || "")
-        .trim()
-        .replace(/\/+$/, "");
-      const year = state.fullDate instanceof Date
-        ? state.fullDate.getFullYear()
-        : new Date().getFullYear();
-
-      const loadData = async () => {
-        if (!/^\d+$/.test(teamNumber)) {
-          setEmpty(body, { reason: "no-team", title: "Enter your team number", body: "Team stats need a valid team number. Set it in Settings.", action: "settings" });
-          reportStatus(element, "none");
-          return;
-        }
-        if (!match13ApiKey) {
-          setEmpty(body, { reason: "no-key", title: "Add your Match13 key", body: "Team stats come from Match13. Create an API key at match13.com/account and paste it in Settings.", action: "settings" });
-          reportStatus(element, "none");
-          return;
-        }
-        if (navigator.onLine === false) {
-          setEmpty(body, { reason: "offline", title: "You're offline", body: "Team stats need a connection. Press Refresh once you're back online.", action: null });
-          reportStatus(element, "offline", element._cardStatus?.lastUpdate ?? null);
-          return;
-        }
-        if (!match13ApiKey.startsWith("m13_live_")) {
-          setMessage(body, "Match13 API keys should start with m13_live_. Check that the complete key was copied into Settings.", true);
-          return;
-        }
-        if (!match13ProxyUrl) {
-          setMessage(body, "PitBeacon's Match13 proxy has not been configured yet. Please try again later.", true);
-          return;
-        }
-
-        setMessage(body, "Loading Match13 team stats…");
-        try {
-          const response = await fetch(
-            `${match13ProxyUrl}/v1/teams/${teamNumber}/years/${year}`,
-            { headers: { Authorization: `Bearer ${match13ApiKey}` } },
-          );
-          const responseText = await response.text();
-          let responseData = null;
-          if (responseText) {
-            try {
-              responseData = JSON.parse(responseText);
-            } catch {
-              if (response.ok) {
-                throw new Error("Match13 returned an invalid response.");
-              }
-            }
-          }
-          const apiDetail =
-            responseData?.detail || responseData?.title || responseData?.message;
-
-          if (response.status === 404) {
-            throw new Error(`Match13 has no season data for team ${teamNumber} in ${year}.`);
-          }
-          if (response.status === 401 || response.status === 403) {
-            throw new Error(
-              `Match13 rejected the API key (HTTP ${response.status}). The request uses the required Bearer authorization format. Verify the complete, active Match13 key from match13.com/account and save Settings.${apiDetail ? ` API detail: ${apiDetail}` : ""}`,
-            );
-          }
-          if (response.status === 429) {
-            throw new Error("Match13 rate limit reached. Try again later.");
-          }
-          if (!response.ok) {
-            throw new Error(
-              `Match13 request failed (HTTP ${response.status}).${apiDetail ? ` ${apiDetail}` : ""}`,
-            );
-          }
-
-          if (!responseData || typeof responseData !== "object" || Array.isArray(responseData)) {
-            throw new Error("Match13 returned an invalid team stats response.");
-          }
-          element._statsSeason = responseData;
-          const sections = eventSections();
-          element._statsSectionsKey = JSON.stringify(sections);
-          renderSeason(body, responseData, teamNumber, year, sections);
-          reportStatus(element, "fresh", Date.now());
-          setCardAutoScroll(
-            body,
-            cardSettings.autoScroll,
-            cardSettings.autoScrollSpeed,
-          );
-        } catch (error) {
-          const message = error instanceof TypeError
-            ? `Could not reach Match13 through PitBeacon's proxy. Please try again later. ${error.message}`
-            : error.message || "An unexpected error occurred.";
-          setMessage(body, message, true);
-          reportStatus(element, "failed", element._cardStatus?.lastUpdate ?? null);
-        }
-      };
-
-      const loadKey = `${teamNumber}:${year}:${match13ApiKey}:${match13ProxyUrl}`;
-      if (element._statsLoadKey !== loadKey) {
-        element._statsLoadKey = loadKey;
-        element._statsSeason = null;
-        await loadData();
-        return;
-      }
-
-      // Event standing and scoring change as matches finish, so redraw the card
-      // from the loaded season data when they do (and only then, so a scrolling
-      // card is not disturbed).
-      if (element._statsSeason) {
-        const sections = eventSections();
-        const sectionsKey = JSON.stringify(sections);
-        if (sectionsKey !== element._statsSectionsKey) {
-          element._statsSectionsKey = sectionsKey;
-          renderSeason(body, element._statsSeason, teamNumber, year, sections);
-        }
-      }
-    },
-  };
+      const ctx=element._statsContext;ctx.state=state;ctx.settings=settings;
+      if(ctx.autoEvent&&!ctx.busy&&currentEvent&&!ctx.eventEl.value){ctx.eventEl.value=currentEvent;ctx.yearEl.value=currentEvent.slice(0,4);}
+      const key=JSON.stringify([ctx.yearEl.value,ctx.eventEl.value,state.currentEventData?.key,state.dataStatus?.lastUpdate,navigator.onLine,settings.showEventStats,Math.floor(Date.now()/60000)]);
+      if(key!==ctx.lastKey){ctx.lastKey=key;draw(ctx,element);}
+      setCardAutoScroll(ctx.body,settings.autoScroll,settings.autoScrollSpeed);
+    }};
+}
+function draw(ctx,element){
+  const body=ctx.results;body.replaceChildren();
+  let s;try{s=statsSelection(ctx.team,ctx.yearEl.value,ctx.eventEl.value);}catch(e){body.append(h("p","stats-error",e.message));reportStatus(element,[],[e.message]);return;}
+  const season=readStats("season",s),event=s.event?readStats("event",s):null,standing=s.event?readStats("standings",s):null;
+  if(ctx.settings.showEventStats!==false&&s.event){
+    const v=standing?.data;
+    const block=section(body,"Event standings · The Blue Alliance",v?[["Qualification rank",rank(v.rank,v.count),true],["Qualification record",record(v.record)],...v.scores.map(x=>[x.name,format(x.value)]),...(v.rankingPoints!==null?[["Ranking points",format(v.rankingPoints)]]:[])]:[]);
+    // Existing TBA event snapshot still works if explicit optional rankings haven't been fetched.
+    const state=ctx.state;
+    if(state.currentEventData?.key===s.event&&!v){
+      const rows=computeEventStats({matches:null,rankings:state.currentRankings,summary:null,teamNumber:s.team}).flatMap(x=>x.rows.map(r=>[r.label,r.value,r.accent]));
+      if(rows.length){const fallback=section(body,"Current TBA dashboard snapshot",rows);sourceStatus(fallback,state.dataStatus?.lastUpdate?{savedAt:state.dataStatus.lastUpdate}:null,state.dataStatus?.stale?"Saved or stale TBA data.":"");}
+    }
+    sourceStatus(block,standing,ctx.errors.standings);
+  }
+  const seasonData=season?.data;
+  const ranks=seasonData?[["Season record",record(seasonData.record)],["Global EPA rank",rank(seasonData.world.rank,seasonData.world.count),true],["Global EPA percentile",seasonData.world.percentile===null?dash:format(seasonData.world.percentile*100)+"%"],["District EPA rank",rank(seasonData.district.rank,seasonData.district.count)]]:[];
+  const seasonSection=section(body,`Season ${s.year} · Statbotics estimates`,[...epaRows(seasonData),...ranks]);sourceStatus(seasonSection,season,ctx.errors.season);
+  if(s.event){
+    const e=event?.data;
+    const reported=e&&!standing?[["Statbotics-reported qual rank",rank(e.rank,e.count)],["Reported qual record",record(e.record)],["Reported ranking points",format(e.rankingPoints)]]:[];
+    const eventSection=section(body,`${s.event} · Statbotics event EPA`,[...epaRows(e),...reported]);sourceStatus(eventSection,event,ctx.errors.event);
+  }
+  if(!s.event)body.append(h("p","stats-message","Enter an event key to look up official event standings and event EPA."));
+  body.append(h("p","stats-message","EPA estimates scoring contribution; it is not an official qualification rank. Data is stored locally."));
+  reportStatus(element,[season,event,standing],Object.values(ctx.errors));
 }

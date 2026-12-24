@@ -98,7 +98,11 @@ public class MainActivity extends Activity {
                     try {String mime=guess(asset); return new WebResourceResponse(mime, mime.startsWith("text/")||mime.contains("javascript")?"UTF-8":null,getAssets().open("www/"+asset));}
                     catch(IOException e){return blocked(404);}
                 }
-                // All third-party services are blocked. Only the optional Blue Alliance data API can be reached.
+                // Permit only the optional, read-only statistics endpoints.
+                if ("https".equals(u.getScheme()) && "api.statbotics.io".equals(u.getHost()) &&
+                    (u.getPort()==-1||u.getPort()==443) && u.getUserInfo()==null && u.getQuery()==null && u.getPath()!=null &&
+                    u.getPath().matches("/v3/(team_year/[1-9][0-9]{0,4}/20[0-9]{2}|team_event/[1-9][0-9]{0,4}/20[0-9]{2}[a-z0-9]{1,24})") &&
+                    "GET".equals(request.getMethod())) return null;
                 if ("https".equals(u.getScheme()) && "www.thebluealliance.com".equals(u.getHost()) && u.getPath()!=null && u.getPath().startsWith("/api/v3/") && "GET".equals(request.getMethod())) return null;
                 if ("https".equals(u.getScheme()) && "www.thebluealliance.com".equals(u.getHost()) && "OPTIONS".equals(request.getMethod())) return null;
                 return blocked(403);

@@ -69,11 +69,8 @@ export function loadSettings() {
     config.tbaapikey = tbaKey;
     $("tbaapikey").value = tbaKey;
   }
-  const match13Key = readString("match13apikey");
-  if (match13Key) {
-    config.match13apikey = match13Key;
-    $("match13apikey").value = match13Key;
-  }
+  // Retire the unused inherited credential; it is never sent to any provider.
+  removeKey("match13apikey");
 
   config.theme = readString("theme", "dark");
   document.documentElement.setAttribute("data-theme", config.theme);
@@ -155,7 +152,6 @@ function saveSettings() {
   const previousShowCardStatusDots = config.showCardStatusDots;
   config.teamNumber = $("teamNumber").value.trim();
   config.tbaapikey = $("tbaapikey").value.trim();
-  config.match13apikey = $("match13apikey").value.trim();
   config.noteAlarmToggle = $("noteAlarmToggle").checked;
   config.noteAlarmSound = $("noteAlarmSound").value;
   config.matchAlarmToggle = $("matchAlarmToggle").checked;
@@ -186,7 +182,6 @@ function saveSettings() {
 
   writeString("teamNumber", config.teamNumber);
   writeString("tbaapikey", config.tbaapikey);
-  writeString("match13apikey", config.match13apikey);
   writeString("theme", config.theme);
   writeString("noteAlarmToggle", config.noteAlarmToggle);
   writeString("noteAlarmSound", config.noteAlarmSound);
@@ -399,11 +394,10 @@ export function setupSettingsListeners() {
 export function applyBasicSettings({
   teamNumber = null,
   tbaKey = null,
-  match13Key = null,
   testMode = null,
   testDate = null,
 } = {}) {
-  let shouldRefresh = Boolean(teamNumber || tbaKey || match13Key !== null);
+  let shouldRefresh = Boolean(teamNumber || tbaKey);
   if (teamNumber) {
     config.teamNumber = String(teamNumber);
     $("teamNumber").value = config.teamNumber;
@@ -414,11 +408,6 @@ export function applyBasicSettings({
     config.tbaapikey = tbaKey;
     $("tbaapikey").value = tbaKey;
     writeString("tbaapikey", tbaKey);
-  }
-  if (match13Key !== null) {
-    config.match13apikey = match13Key;
-    $("match13apikey").value = match13Key;
-    writeString("match13apikey", match13Key);
   }
   if (testMode !== null) {
     config.testMode = testMode;

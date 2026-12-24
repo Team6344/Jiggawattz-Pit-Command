@@ -7,7 +7,7 @@ import { saveCustomColors } from "./customColors.js";
 import { applySiteStyle, getSiteStyle } from "./siteStyles.js";
 import { hasRealTbaKey } from "../data/tba.js";
 import { readModelFiles, saveRobotModel, MODEL_EXTENSIONS } from "../data/robotModel.js";
-import { getNow, parseTestDate } from "../core/clock.js";
+import { parseTestDate } from "../core/clock.js";
 import { readString, writeString } from "../core/storage.js";
 
 export const RUN_WIZARD_EVENT = "pitbeacon:run-wizard";
@@ -162,7 +162,6 @@ export function openSetupWizard() {
   const draft = {
     team: readString("teamNumber", "6344") || "6344",
     key: hasRealTbaKey(config) ? config.tbaapikey : "",
-    match13key: readString("match13apikey", "") || "",
     testMode: readString("testMode") === "true",
     testDate: readString("testDate", "") || "",
     testEvents: [],
@@ -198,11 +197,9 @@ export function openSetupWizard() {
   async function apply() {
     const team = draft.team.trim();
     const key = draft.key.trim();
-    const match13key = draft.match13key.trim();
     applyBasicSettings({
       teamNumber: /^\d{1,5}$/.test(team) ? team : null,
       tbaKey: key || null,
-      match13Key: match13key,
       testMode: draft.testMode,
       testDate: draft.testDate,
     });
@@ -265,9 +262,7 @@ export function openSetupWizard() {
   function stepTeam() {
     const team = h("input", { type: "text", inputmode: "numeric", maxlength: "5", placeholder: "e.g. 6344", value: draft.team, autocomplete: "off" });
     const key = h("input", { type: "password", placeholder: "Paste your TBA read key", value: draft.key, autocomplete: "off" });
-    const match13key = h("input", { type: "password", placeholder: "Paste your Match13 read key", value: draft.match13key, autocomplete: "off" });
     const tbaResult = h("p", { class: "wizard-result", role: "status", "aria-live": "polite" });
-    const match13Result = h("p", { class: "wizard-result", role: "status", "aria-live": "polite" });
     team.addEventListener("input", () => {
       if (draft.team !== team.value) {
         draft.testDate = "";
@@ -275,10 +270,8 @@ export function openSetupWizard() {
         draft.testEventKey = "";
       }
       draft.team = team.value;
-      match13Result.textContent = "";
     });
     key.addEventListener("input", () => { draft.key = key.value; tbaResult.textContent = ""; });
-    match13key.addEventListener("input", () => { draft.match13key = match13key.value; match13Result.textContent = ""; });
     const testTba = h("button", { type: "button", class: "pb-btn", text: "Test TBA key" });
     testTba.addEventListener("click", async () => {
       const value = key.value.trim();
@@ -293,54 +286,13 @@ export function openSetupWizard() {
         tbaResult.textContent = "Couldn't reach TBA. You can still continue and check later.";
       }
     });
-    const testMatch13 = h("button", { type: "button", class: "pb-btn", text: "Test Match13 key" });
-    testMatch13.addEventListener("click", async () => {
-      const value = match13key.value.trim().replace(/^Bearer\s+/i, "");
-      match13Result.dataset.ok = "false";
-      if (!value) { match13Result.textContent = "Paste a key first."; return; }
-      if (!value.startsWith("m13_live_")) {
-        match13Result.textContent = "Match13 keys should start with m13_live_. Check that the complete key was copied.";
-        return;
-      }
-      const teamNumber = team.value.trim();
-      if (!/^\d{1,5}$/.test(teamNumber)) {
-        match13Result.textContent = "Enter a valid team number to test this key.";
-        return;
-      }
-      const proxyUrl = String(config.match13ProxyUrl || "").trim().replace(/\/+$/, "");
-      if (!proxyUrl) {
-        match13Result.textContent = "PitBeacon's Match13 proxy is not configured. You can still continue and check later.";
-        return;
-      }
-      const year = getNow(config).getFullYear();
-      match13Result.textContent = "Checking…";
-      try {
-        const response = await fetch(`${proxyUrl}/v1/teams/${teamNumber}/years/${year}`, {
-          headers: { Authorization: `Bearer ${value}` },
-        });
-        match13Result.dataset.ok = String(response.ok);
-        if (response.ok) {
-          match13Result.textContent = "Key works.";
-        } else if (response.status === 401 || response.status === 403) {
-          match13Result.textContent = "Match13 rejected that key. Check that it was copied completely.";
-        } else if (response.status === 404) {
-          match13Result.textContent = "Match13 returned no data for this team and season. Check the team number and season.";
-        } else {
-          match13Result.textContent = `Match13 answered with HTTP ${response.status}.`;
-        }
-      } catch {
-        match13Result.textContent = "Couldn't reach Match13 through PitBeacon's proxy. You can still continue and check later.";
-      }
-    });
     return h(
       "div",
       { class: "wizard-body" },
       h("p", { class: "wizard-lead", text: "Team 6344 is ready for offline use. Live TBA data is optional." }),
       field("Team number", team),
       field("TBA read API key", key, "Create one at thebluealliance.com/account under Read API Keys. Stored only in this browser."),
-      field("Match13 read API key", match13key, "Optional (for stats card). Create one at match13.com/account under Read API Keys. Stored only in the browser, goes through a Cloudflare worker."),
       h("div", { class: "wizard-inline" }, testTba, tbaResult),
-      h("div", { class: "wizard-inline" }, testMatch13, match13Result),
     );
   }
 
