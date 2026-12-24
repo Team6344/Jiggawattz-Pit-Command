@@ -24,8 +24,20 @@ public final class SyncCadenceTest {
         expect(!s.conflict(),"manual success resumes");
         expect(!s.pending("r2"),"acknowledged local revision");
         expect(s.pending("r3"),"later local edit remains pending");
-        expect(!s.observe("r2",false,139999),"quiet until pull interval");
-        expect(s.observe("r2",false,140001),"periodic pull fetches hub updates");
+        expect(!s.observe("r2",false,84000),"quiet until four-second check");
+        expect(s.observe("r2",false,84001),"four-second change check");
+        expect(s.canProbe("r2",84001),"no local edits; may probe");
+        s.checked(84001);
+        expect(!s.observe("r2",false,88000),"no repeated probe before interval");
+        expect(s.observe("r2",false,88001),"next lightweight check");
+        expect(!s.canProbe("r3",88001),"local edits require full merge");
+        expect(!s.canProbe("r2",140001),"full reconciliation at minute even if probes succeed");
+        expect(SyncCadence.probeMatches("r0","r0"),"matching revision skips record transfer");
+        expect(!SyncCadence.probeMatches("r0","r1"),"changed revision requests full transfer");
+        expect(!SyncCadence.probeMatches("","r0"),"unknown revision requires full transfer");
+        expect(!SyncCadence.probeMatches("r0",null),"missing remote revision requires full transfer");
+        s.success("r2",140001);
+        expect(s.canProbe("r2",144001),"successful merge resets full reconciliation deadline");
         System.out.println("Sync cadence: "+checks+" assertions passed");
     }
 }

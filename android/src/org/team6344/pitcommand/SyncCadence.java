@@ -3,23 +3,28 @@ package org.team6344.pitcommand;
 
 /** Foreground-only scheduler; timestamps use elapsed realtime, not wall time. */
 final class SyncCadence {
-    static final long DEBOUNCE=2000, PULL_INTERVAL=60000, MAX_BACKOFF=60000;
+    static final long DEBOUNCE=2000, CHECK_INTERVAL=4000, FULL_INTERVAL=60000, MAX_BACKOFF=60000;
     private String observed="", confirmed="";
-    private long stableSince, lastSuccess=-PULL_INTERVAL, retryAfter;
+    private long stableSince, lastSuccess=-FULL_INTERVAL, lastCheck=-CHECK_INTERVAL, retryAfter;
     private int failures;
     private boolean conflict;
     void reset(String acknowledged,long now){
         confirmed=acknowledged==null?"":acknowledged;observed="";stableSince=now;
-        lastSuccess=now-PULL_INTERVAL;retryAfter=now;failures=0;conflict=false;
+        lastSuccess=now-FULL_INTERVAL;lastCheck=now-CHECK_INTERVAL;retryAfter=now;failures=0;conflict=false;
     }
     boolean observe(String revision,boolean editing,long now){
         if(!revision.equals(observed)){observed=revision;stableSince=now;}
         if(conflict||editing||now<retryAfter||now-stableSince<DEBOUNCE)return false;
-        return !observed.equals(confirmed)||now-lastSuccess>=PULL_INTERVAL;
+        return !observed.equals(confirmed)||now-lastCheck>=CHECK_INTERVAL;
     }
     void success(String revision,long now){
-        confirmed=revision;lastSuccess=now;retryAfter=now;failures=0;conflict=false;
+        confirmed=revision;lastSuccess=now;checked(now);conflict=false;
     }
+    // Only a confirmed local revision may use a lightweight remote check.
+    // Periodic full reconciliation is retained as a safety net.
+    boolean canProbe(String revision,long now){return !conflict&&!pending(revision)&&now-lastSuccess<FULL_INTERVAL;}
+    void checked(long now){lastCheck=now;retryAfter=now;failures=0;}
+    static boolean probeMatches(String known,String actual){return known!=null&&!known.isEmpty()&&known.equals(actual);}
     void failure(boolean needsReview,long now){
         conflict=needsReview;
         failures=Math.min(failures+1,5);

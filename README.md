@@ -9,7 +9,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Experimental branch (0.2.0-dev.3)
+## Experimental branch (0.2.0-dev.4)
 
 The native sync status shows a persistent tablet ID, role, remembered partner,
 listener or auto-sync state, and last completed exchange. Tap the status to
@@ -47,9 +47,10 @@ app cannot sync with Lab. Use fictional data while testing.
 5. Add and save a fictional battery or task on an Energy Conduit and finish
    editing. A sync attempt should follow after a short quiet period.
    Add a fictional match on the Central Junction; the Energy Conduit should
-   retrieve it on its next periodic pull (nominally within 60 seconds when
-   connected and not editing).
-6. Confirm all records and updated Last sync times. For manual fallback, tap
+   retrieve it on its next lightweight revision check (nominally every four
+   seconds, plus Bluetooth connection and transfer time).
+6. Confirm all records and updated Check/Sync times; unchanged checks update
+   Check, not Sync. For manual fallback, tap
    Sync on the Energy Conduit only while the Central Junction is running.
 
 **Troubleshooting:** Tap the status row for Bluetooth sync details including
@@ -69,8 +70,11 @@ review the conflict manually.
   Stop Junction pauses syncing; leaving the foreground also stops it.
   Sync history shows the last successful exchange per approved tablet.
 - Each Energy Conduit can edit offline. When auto-sync is enabled, saved
-  edits trigger a short-delayed exchange while Lab is open, and periodic
-  pulls fetch edits from other tablets. Retries back off. Conflicts pause
+  edits trigger a short-delayed exchange while Lab is open. Every four seconds,
+  a lightweight revision query checks whether the Junction changed. If not,
+  the check completes without record transfer; a changed/unknown revision
+  triggers the normal full merge. A full reconciliation runs at least once
+  per minute when awake, connected, and not editing. Retries back off. Conflicts pause
   until manually reviewed. No Wi-Fi hotspot, scanning, or background service.
 - Retiring a tablet removes its approval, not its causal record history.
   The hard limit of 16 device identifiers per record is not silently pruned.
