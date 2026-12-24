@@ -16,12 +16,50 @@ listener or auto-sync state, and last completed exchange. Tap the status to
 inspect Bluetooth permissions, approved peers, latest attempt and error.
 Hold Sync for setup. The demonstrated stable 1.0.0 release is separate.
 
-This branch develops issues #1 and #2 without changing the two-tablet 0.1.8
-development branch or publishing a release. The **Pit Command Lab** build
+This branch develops issues #1 and #2 without changing the stable 1.0.0
+release or publishing a Lab release. The **Pit Command Lab** build
 uses a distinct Android package, local app data and Bluetooth service UUID (Lab only connects to Lab). Build it with
 `PIT_LAB_BUILD=1 ./android/build.sh`; install alongside the normal app.
 Use only fictional data until physical tests and the applicable event rules
 are verified.
+
+### Quick start: Hub + one spoke, with automatic sync
+
+Install the same **Pit Command Lab** APK on both tablets. The regular Pit
+Command 1.0.0 app cannot sync with Lab. Use test data only.
+
+1. On both tablets, pair them to each other in Android Settings → Bluetooth.
+   Open Pit Command Lab on both and allow Nearby devices permission if asked.
+2. **Tablet A (hub):** Press and hold the Sync button. In **Sync settings**,
+   select **Set up a hub · approve tablets**. Check Tablet B in the list and
+   tap **Save**. Dismiss the confirmation, then tap **Start hub**.
+   The button changes to **Stop hub**, and the status reads **HUB** and
+   **Hub ready · 1 approved** after the listener is ready.
+3. **Tablet B (spoke):** Press and hold Sync. Select
+   **Set up this tablet as a spoke**, choose Tablet A, then tap **Save** in
+   the **Remember this hub** dialog. This saves the partner but does not
+   enable automatic sync.
+4. On B, press and hold Sync again. Select **Turn automatic sync on (spoke)**,
+   then tap **Enable**. The status now shows **SPOKE**, **Auto ON** and the
+   remembered hub. Keep both Lab apps open and both screens awake.
+5. Add a fictional battery or task on B; save it and finish editing.
+   A sync attempt should follow after a short quiet period. Then add a
+   fictional match on A; B should retrieve it on its next periodic pull
+   (nominally within 60 seconds when connected and not editing).
+6. Confirm both tablets have all records and updated Last sync times.
+   To test manual fallback, tap Sync on B only while A is listening.
+
+**Troubleshooting:** Tap the status row to see **Bluetooth sync details**,
+including the local role and ID, remembered partner/approved list,
+automatic sync switch, listener/scheduler state, last attempt and last error.
+If either tablet says **TABLET A** or **TABLET B**, it is in manual pair mode
+rather than hub/spoke mode; repeat steps 2–4. If B says **Auto OFF**, enable
+it as in step 4. If B says **Waiting for editing to finish**, save the record
+and leave the input field. If A says **Hub paused**, tap **Start hub** again.
+The hub stops when the app leaves the foreground; it must be restarted.
+If **Conflict: tap Sync** appears, review the conflict using manual Sync.
+
+### Behavior and limits
 
 - Pair spokes to a designated hub through Android system Bluetooth settings.
   On the hub, hold Sync, select hub setup, and approve specific paired
