@@ -1,0 +1,67 @@
+# JiggaGrid — developer and testing guide
+
+This guide is for contributors testing new versions. For installation and
+competition use, see [Bluetooth setup and operations](SYNC.md).
+
+## Isolated test build: JiggaGrid Lab
+
+Normal production builds use Android package `org.team6344.pitcommand`.
+The optional Lab build uses `org.team6344.pitcommand.lab`, a different
+Bluetooth service UUID, separate settings, and separate local app data.
+This is deliberate: developers can test new features without overwriting
+competition data or exchanging test records with production tablets.
+Lab and production do not sync with one another. For a normal event,
+install the same official release on every device.
+
+Build an isolated Lab APK after configuring the Android SDK and a private
+signing key as described in the [build instructions](../README.md):
+
+```sh
+PIT_LAB_BUILD=1 ./android/build.sh
+```
+
+Use the same Lab signing certificate for updates. Install the resulting APK
+on each test device, one at a time. Fictional records are recommended for
+all development tests. If moving test records to production is intentional,
+export a JSON backup and import it only after protecting existing production
+records; import replaces the included local records, not a silent merge.
+
+## Fresh-setup test
+
+Back up any Lab test records you intend to retain. To clear only Lab data and
+settings on a connected Android device, use:
+
+```sh
+adb shell pm clear org.team6344.pitcommand.lab
+```
+
+This is destructive to Lab data only. It does not delete the production
+app, Android Bluetooth pairings, or the operating system. For an original
+system-pairing test, manually forget the other test tablet in Android Settings
+and pair it again. Follow the public setup guide and swap CJ/EC roles to
+verify both tablets can serve either role.
+
+## Validation checklist
+
+- Clean setup, permissions, visible Sync Settings and remembered roles.
+- Manual and automatic two-way exchanges, separate check/sync timestamps.
+- Disconnected edits on both EC and CJ, automatic reconnect and convergence.
+- Same-record conflict review, cleared readiness sign-off, deleted records
+  against stale peers, interrupted exchange and recovery, export/restore.
+- Third and fourth tablet test: one CJ, up to three approved ECs, overlapping
+  connection attempts, propagation between ECs, rejection of unapproved
+  devices, and endurance over a full competition-length shift.
+- Review current event rules before enabling the radio.
+
+One CJ + one EC has been physically validated on two Fire HD 10 tablets.
+The expanded 1 CJ + 3 EC configuration remains untested on hardware.
+`npm test` and `./android/test-sync-cadence.sh` exercise the merge logic
+and scheduler independently of real Bluetooth hardware.
+
+## Release responsibility
+
+Keep production releases on an approved release commit, with matching signed
+APK, full source and licenses. Do not publish Lab builds as production or
+rewrite previous release tags to change documentation. A documentation-only
+correction can be made on the development branch and linked from the release
+page while its original corresponding-source archive remains unchanged.

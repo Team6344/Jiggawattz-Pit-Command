@@ -32,10 +32,8 @@ setup, roles, data flow, timing, troubleshooting, and physical validation.
 - Manual two-tablet sync remains available; no Wi-Fi or internet is required
   for Bluetooth sync. Follow the applicable FIRST event rules before using it.
 
-Development builds can still be installed separately as **JiggaGrid Lab**
-using `PIT_LAB_BUILD=1 ./android/build.sh`. Lab and production use separate
-Android packages, local data and Bluetooth service UUIDs; they do not sync
-with one another.
+For contributors and test builds, see the separate [developer and testing
+guide](docs/DEVELOPMENT.md).
 
 ## Android features (1.0.0 baseline)
 

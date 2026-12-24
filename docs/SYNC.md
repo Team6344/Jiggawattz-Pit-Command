@@ -49,10 +49,8 @@ on that configuration at an event.
    With two devices connected at once, use `adb -s <serial> install -r ...`
    to select each. Android Settings → Install unknown apps is another
    option if sideloading directly. No rooting or Google account is needed.
-4. Open **JiggaGrid** on every tablet. They must all have the production app.
-   JiggaGrid Lab uses a separate package, local data and Bluetooth UUID;
-   Lab cannot sync with production. Lab test records do not automatically
-   transfer to production.
+4. Open **JiggaGrid** on every tablet. Install the same released version
+   on each tablet before setting up Bluetooth sync.
 
 ## 3. Set up Bluetooth once
 
@@ -183,7 +181,7 @@ records before making significant changes.
 | Check updates but Sync is old | The tablets are communicating; no records changed since the full exchange. |
 | Conflict: tap Sync | Resolve it manually using the steps above. |
 | Device picker shows duplicate names | Use distinct Android Bluetooth names or compare the address suffix shown in JiggaGrid. |
-| Lab and production cannot connect | Install the same production build on both; Lab is deliberately isolated. |
+| Other tablet has incompatible software | Make sure every tablet has the same released JiggaGrid version. |
 
 Tap the sync status text for diagnostics: tablet name/ID, role, Bluetooth
 availability, remembered partner/approved devices, listener/scheduler state,
@@ -213,7 +211,7 @@ mode; both remain editable.
 
 **Physical validation:** On 2026-12-23 Team 6344 tested two Fire HD 10
 (2019) tablets running LineageOS 24.0 with independent edits, rapid CJ→EC
-updates, clean Lab configuration with reversed roles, two minutes of
+updates, clean configuration with reversed roles, two minutes of
 Bluetooth disconnection, automatic reconnect merging separate edits and
 manual resolution of same-record conflicts. 159 JavaScript tests and 26
 native scheduler assertions pass. Other Android models and full-shift
