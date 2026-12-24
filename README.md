@@ -9,7 +9,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Android prototype (0.1.8)
+## Android release (1.0.0)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
@@ -42,7 +42,7 @@ third-party catalog and proxy services are disabled.
 - Use the Android toolbar's Export backup / Import backup to transfer event
   records and Pit Notes as JSON. Import replaces those records; export first.
   Backups intentionally omit credentials, custom cards, settings and CAD files.
-- Experimental two-way Bluetooth sync: pair two tablets in Android Bluetooth
+- Two-way manual Bluetooth sync: pair two tablets in Android Bluetooth
   settings; on the first Pit Command Sync, confirm the partner and choose
   Tablet A on one device and Tablet B on the other. After that, students tap
   Sync on both in either order; the partner and role are remembered and
@@ -61,7 +61,10 @@ third-party catalog and proxy services are disabled.
   If transfer is interrupted, repeat sync; the surviving merge history makes
   retry safe. A manual backup restore is a local edit and may affect the next
   peer exchange; review it before applying. Use fictional data for testing.
-  Physical Bluetooth connection and two-tablet interchange must be tested before use.
+  Two-way record interchange and first-time A/B setup were confirmed on two Fire
+  HD 10 tablets. Verify each new pair and conflict/recovery behavior with
+  fictional data before relying on them at competition. Automatic sync and
+  multi-tablet hub support are experimental, and are not included in 1.0.0.
 - Basic app launch, real touch behavior and Storage Access Framework on the
   target Fire HD 10 must be validated on physical hardware before competition.
 
