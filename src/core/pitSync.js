@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Team 6344, 2026-12-23. Offline record-level synchronization with causal clocks.
 // No wall-clock ordering or automatic last-writer-wins for competing edits.
-import { readJson, writeJson, removeKey, readString } from "./storage.js";
+import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
 import { SECTIONS, normalizeItem } from "../data/pitNotes.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
@@ -203,7 +203,7 @@ export function installPitSyncApi(){
     // can be completed. Freeing storage and reloading can recover it.
     const warning=document.createElement("div");
     warning.style.cssText="position:fixed;inset:0;background:#101324;color:white;padding:24px;z-index:2147483647;font:18px/1.5 system-ui";
-    const text=document.createElement("p");text.textContent="Pit sync recovery is incomplete. Do not edit records. "+e.message+"; free storage if needed, then reopen Pit Command.";
+    const text=document.createElement("p");text.textContent="Pit sync recovery is incomplete. Do not edit records. "+e.message+"; free storage if needed, then reopen JiggaGrid.";
     const reload=document.createElement("button");reload.textContent="Retry recovery";reload.onclick=()=>window.location.reload();
     warning.append(text,reload);document.body.append(warning);return false;
   }
@@ -221,6 +221,28 @@ export function installPitSyncApi(){
     materializePeer(next);
     if(!writeJson(PENDING,next))fail("Not enough free storage to safely apply sync");
     return finishJournal(next);
+  });
+  // Only the native shell calls these functions. No JavascriptInterface or
+  // new privileged web bridge is introduced.
+  const editing=()=>Boolean(document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
+  window.PitCommandPeerInfo=safe(()=>({revision:pitRevision(),editing:editing()}));
+  window.PitCommandPeerApplyLive=safe((expected,proposed,background)=>{
+    if(background&&editing())fail("Local entry in progress; retry when finished");
+    const before=liveBackup();
+    const next=materializePeer(proposed);
+    const changed=!eq(before,next);
+    const previousPointer=document.body.style.pointerEvents;
+    if(changed)document.body.style.pointerEvents="none";
+    const answer=window.PitCommandPeerApply(expected,proposed);
+    if(!answer.ok){
+      if(readString(PENDING)!==null)window.setTimeout(()=>window.location.reload(),0);
+      else document.body.style.pointerEvents=previousPointer;
+      fail(answer.error);
+    }
+    if(!changed)document.body.style.pointerEvents=previousPointer;
+    // Native reloads the dashboard immediately if visible data changed; until
+    // then block taps so stale card closures cannot overwrite the merge.
+    return {revision:pitRevision(),dataChanged:changed};
   });
   return true;
 }

@@ -1,4 +1,4 @@
-# Jiggawattz Pit Command — copyright, provenance and license
+# JiggaGrid (formerly Jiggawattz Pit Command) — copyright, provenance and license
 
 **Modified version of PitBeacon, distributed under GNU GPL version 3 only
 (SPDX: GPL-3.0-only).** This is not the original PitBeacon application.
@@ -47,6 +47,7 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 | 2026-12-23 | Refreshed the Android dashboard visual hierarchy and pit-note panels, replaced readiness switches with accessible fixed-size checkboxes, added readiness progress, and refined the native backup toolbar. |
 | 2026-12-23 | Added experimental direct, user-initiated two-tablet Bluetooth sync, causal per-record revisions, explicit conflict choices, tombstones and recoverable local writes. |
 | 2026-12-23 | Simplified peer setup to a remembered partner and role, retry connection in either tap order, and automatic conflict-free merges after both devices explicitly start sync. |
+| 2026-12-23 | Experimental branch: opt-in approved-device hub listener, foreground automatic sync with debounced local revision trigger and bounded backoff, conflict pause, per-device sync history, and isolated Lab APK packaging. |
 
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.

@@ -55,24 +55,30 @@ public class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        bar=new LinearLayout(this); bar.setBackgroundColor(Color.rgb(24,29,50));
-        bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(10),dp(4),dp(10),dp(4));
+        bar=new LinearLayout(this); bar.setOrientation(LinearLayout.VERTICAL); bar.setBackgroundColor(Color.rgb(24,29,50));
+        bar.setPadding(dp(10),dp(4),dp(10),dp(4));
+        LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
         Button exp=backupButton("Export backup"); exp.setOnClickListener(v->exportBackup());
         Button imp=backupButton("Import backup"); imp.setOnClickListener(v->importBackup());
-        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); note.setPadding(dp(2),dp(3),dp(2),dp(3));
         LinearLayout.LayoutParams exportParams=new LinearLayout.LayoutParams(-2,dp(48)); exportParams.rightMargin=dp(6);
         LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
-        bar.addView(exp,exportParams); bar.addView(imp,importParams);
+        actions.addView(exp,exportParams); actions.addView(imp,importParams);
         Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
-        sync.setTooltipText("Tap Sync on both tablets. Hold to change partner.");
+        sync.setTooltipText("Sync now or start/stop the Central Junction.");
         sync.setOnLongClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();return true;});
-        note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
+        note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.diagnostics();});
         LinearLayout.LayoutParams syncParams=new LinearLayout.LayoutParams(-2,dp(48)); syncParams.rightMargin=dp(8);
-        bar.addView(sync,syncParams); bar.addView(note,new LinearLayout.LayoutParams(0,-2,1));
+        actions.addView(sync,syncParams);
+        Button syncSettings=backupButton("Sync Settings");
+        syncSettings.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
+        actions.addView(syncSettings,new LinearLayout.LayoutParams(-2,dp(48)));
+        bar.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        bar.addView(note,new LinearLayout.LayoutParams(-1,-2));
         base.addView(bar);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(16,19,36));
-        bluetoothSync=new BluetoothSync(this,web,note);
+        bluetoothSync=new BluetoothSync(this,web,note,sync);
         WebSettings settings=web.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -200,6 +206,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==BluetoothSync.REQUEST&&bluetoothSync!=null)bluetoothSync.permissionResult();
     }
-    @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.cancel();super.onStop();}
+    @Override protected void onResume(){super.onResume();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.pause();super.onStop();}
     @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
 }

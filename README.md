@@ -1,4 +1,4 @@
-# Jiggawattz Pit Command
+# JiggaGrid (formerly Jiggawattz Pit Command)
 
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
@@ -9,7 +9,35 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Android release (1.0.0)
+## JiggaGrid 1.1.0 — stable for two tablets
+
+The first JiggaGrid-branded release builds on Jiggawattz Pit Command 1.0.0.
+Download the signed production APK and corresponding GPL source from
+[Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.1.0).
+Android 9 or newer is required. The production package ID and signing
+certificate are unchanged, so 1.0.0 can be updated in place; export a JSON
+backup before upgrading.
+
+**Read the [JiggaGrid sync setup and operations guide](docs/SYNC.md)** for
+setup, roles, data flow, timing, troubleshooting, and physical validation.
+
+- **Central Junction Tablet (CJ):** the stationary pit-table hub.
+- **Energy Conduit Tablet (EC):** an editable mobile tablet that sends
+  saved changes and checks for updates automatically.
+- **Validated:** one CJ plus one EC on two 2019 Fire HD 10 tablets running
+  LineageOS 24.0; clean role reversal, rapid synchronization,
+  independent disconnected edits, reconnection and manual conflict resolution.
+- **Designed, not yet physically tested:** one CJ plus up to three ECs
+  (four tablets total). Use fictional data for multi-EC testing.
+- Manual two-tablet sync remains available; no Wi-Fi or internet is required
+  for Bluetooth sync. Follow the applicable FIRST event rules before using it.
+
+Development builds can still be installed separately as **JiggaGrid Lab**
+using `PIT_LAB_BUILD=1 ./android/build.sh`. Lab and production use separate
+Android packages, local data and Bluetooth service UUIDs; they do not sync
+with one another.
+
+## Android features (1.0.0 baseline)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
@@ -42,12 +70,11 @@ third-party catalog and proxy services are disabled.
 - Use the Android toolbar's Export backup / Import backup to transfer event
   records and Pit Notes as JSON. Import replaces those records; export first.
   Backups intentionally omit credentials, custom cards, settings and CAD files.
-- Two-way manual Bluetooth sync: pair two tablets in Android Bluetooth
+- Manual two-way Bluetooth sync: pair two tablets in Android Bluetooth
   settings; on the first Pit Command Sync, confirm the partner and choose
   Tablet A on one device and Tablet B on the other. After that, students tap
   Sync on both in either order; the partner and role are remembered and
-  ordinary changes merge without extra dialogs. Long-press Sync or tap the
-  last-sync label to change setup. Each tablet can edit while disconnected;
+  ordinary changes merge without extra dialogs. Tap Sync Settings to change setup. Each tablet can edit while disconnected;
   sync is an explicit exchange, not a continuous link. Conflicting changes
   still require explicit review and approval. Do not use dedicated
   Wi-Fi networks at FRC events; only use Bluetooth if the event rules allow it.
@@ -61,10 +88,7 @@ third-party catalog and proxy services are disabled.
   If transfer is interrupted, repeat sync; the surviving merge history makes
   retry safe. A manual backup restore is a local edit and may affect the next
   peer exchange; review it before applying. Use fictional data for testing.
-  Two-way record interchange and first-time A/B setup were confirmed on two Fire
-  HD 10 tablets. Verify each new pair and conflict/recovery behavior with
-  fictional data before relying on them at competition. Automatic sync and
-  multi-tablet hub support are experimental, and are not included in 1.0.0.
+  Physical two-tablet interchange was confirmed on the Fire HD 10 test pair; verify new devices before competition.
 - Basic app launch, real touch behavior and Storage Access Framework on the
   target Fire HD 10 must be validated on physical hardware before competition.
 

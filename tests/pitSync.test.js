@@ -106,3 +106,77 @@ describe("durable local sync API",()=>{
    expect(localStorage.getItem("pitCommand.peerPending.v1")).toBeNull();
  });
 });
+
+describe("hub-and-spoke record convergence",()=>{
+  const C="cccccccc-cccc-4ccc-accc-cccccccccccc";
+  it("converges independent hub and two spoke edits through consecutive exchanges",()=>{
+    let hub=capturePeer(emptyPeer(A),backup([match()],{batteries:[battery("b1","Doc Brown")]}));
+    let b=planPeer(emptyPeer(B),hub).state,c=planPeer(emptyPeer(C),hub).state;
+    hub=planPeer(hub,b).state;hub=planPeer(hub,c).state;
+    hub=capturePeer(hub,backup([match("q3","Q3",{time:"11:45"})],{batteries:[battery("b1","Doc Brown")]}));
+    b=capturePeer(b,backup([match()],{batteries:[battery("b1","Doc Brown","charging")]}));
+    c=capturePeer(c,backup([match()],{batteries:[battery("b1","Doc Brown")],tasks:[task("repair","Intake repair")]}));
+    let p=planPeer(hub,b);hub=p.state;b=planPeer(b,hub).state;
+    p=planPeer(hub,c);hub=p.state;c=planPeer(c,hub).state;
+    b=planPeer(b,hub).state;hub=planPeer(hub,b).state;
+    c=planPeer(c,hub).state;
+    expect(hub.records).toEqual(b.records);expect(hub.records).toEqual(c.records);
+    const result=materializePeer(hub);
+    expect(result.event.matches[0].time).toBe("11:45");
+    expect(result.notes.batteries[0].status).toBe("charging");
+    expect(result.notes.tasks[0].task).toBe("Intake repair");
+  });
+  it("propagates a deletion through the hub without a stale third tablet resurrecting it",()=>{
+    let hub=capturePeer(emptyPeer(A),backup([],{batteries:[battery("b1","Marty")]}));
+    let b=planPeer(emptyPeer(B),hub).state,c=planPeer(emptyPeer(C),hub).state;
+    b=capturePeer(b,backup());hub=planPeer(hub,b).state;c=planPeer(c,hub).state;
+    expect(materializePeer(c).notes.batteries).toEqual([]);
+    expect(planPeer(hub,c).state.records["batteries:b1"].value).toBeNull();
+  });
+  it("preserves causal conflict when two spokes edit the same match independently",()=>{
+    let hub=capturePeer(emptyPeer(A),backup([match()]));
+    let b=planPeer(emptyPeer(B),hub).state,c=planPeer(emptyPeer(C),hub).state;
+    b=capturePeer(b,backup([match("q3","Q3",{time:"11:45"})]));
+    c=capturePeer(c,backup([match("q3","Q3",{checks:[true,true,true,true,true],signedBy:"C"})]));
+    hub=planPeer(hub,b).state;
+    expect(planPeer(hub,c).conflicts).toHaveLength(1);
+    hub=planPeer(hub,c,{"match:q3":C},C).state;
+    expect(materializePeer(hub).event.matches[0].signedBy).toBe("");
+    expect(planPeer(c,hub).conflicts).toEqual([]);
+  });
+});
+
+describe("foreground auto sync API",()=>{
+ beforeEach(()=>{localStorage.clear();document.body.style.pointerEvents="";installBackupApi();installPitSyncApi();});
+ it("changes local revision only for saved record changes",async()=>{
+   const {writeJson}=await import("../src/core/storage.js");
+   const initial=window.PitCommandPeerInfo().value.revision;
+   writeJson("unrelated-settings",{foo:true});expect(window.PitCommandPeerInfo().value.revision).toBe(initial);
+   window.PitCommandRestore(backup([match()]));
+   const rev=window.PitCommandPeerInfo().value.revision;
+   expect(rev).not.toBe(initial);
+   window.PitCommandRestore(backup([match()]));
+   expect(window.PitCommandPeerInfo().value.revision).toBe(rev);
+   window.PitCommandRestore(backup([match("q3","Q3",{time:"12:00"})]));
+   expect(window.PitCommandPeerInfo().value.revision).not.toBe(rev);
+ });
+ it("defers a background merge during text entry and returns the revision of applied data",()=>{
+   window.PitCommandRestore(backup([match()]));
+   const local=window.PitCommandPeerCapture().value;
+   const remote=capturePeer(emptyPeer(B),backup([],{tasks:[task("t1","Repair intake")]}));
+   const plan=planPeer(local,remote);
+   const input=document.createElement("input");document.body.append(input);input.focus();
+   expect(window.PitCommandPeerInfo().value.editing).toBe(true);
+   expect(window.PitCommandPeerApplyLive(local,plan.state,true).ok).toBe(false);
+   expect(window.PitCommandBackup().notes.tasks).toHaveLength(0);
+   input.blur();input.remove();
+   const applied=window.PitCommandPeerApplyLive(local,plan.state,true);
+   expect(applied.ok).toBe(true);
+   expect(applied.value.dataChanged).toBe(true);
+   expect(applied.value.revision).toBe(window.PitCommandPeerInfo().value.revision);
+   expect(window.PitCommandBackup().notes.tasks[0].task).toBe("Repair intake");
+   document.body.style.pointerEvents="";
+   const next=window.PitCommandPeerCapture().value;
+   expect(window.PitCommandPeerApplyLive(next,next,true).value.dataChanged).toBe(false);
+ });
+});

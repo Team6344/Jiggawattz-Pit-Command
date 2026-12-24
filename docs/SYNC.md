@@ -1,0 +1,224 @@
+# JiggaGrid 1.1.0 — Bluetooth setup and operations
+**Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
+
+## 1. What it does
+
+JiggaGrid is an Android app that stores pit information on each tablet. The
+tablets can work independently with no internet. Bluetooth keeps their
+records in sync when they are close enough to connect. There is no external
+server, team Wi-Fi hotspot, Google Play requirement, or cloud account.
+
+| Role | Purpose |
+| --- | --- |
+| **Central Junction Tablet (CJ)** | Stays at the pit table. Listens for approved Energy Conduits. Students can edit records here too. |
+| **Energy Conduit Tablet (EC)** | Mobile tablet. Students can read and edit pit records offline. Exchanges updates with the CJ when nearby. |
+
+```text
+                     CENTRAL JUNCTION (CJ)
+                         Pit table
+                     /       |       \
+                 Bluetooth Bluetooth Bluetooth
+                    /        |        \
+                  EC 1      EC 2      EC 3
+                (tested)   (planned) (planned)
+```
+
+The CJ accepts one authenticated Bluetooth connection at a time; ECs take
+turns, not a continuous mesh. **Stable and physically validated: one CJ
+plus one EC (two tablets).** The software permits up to three approved ECs
+(1 CJ + 3 ECs, four tablets total). The multi-EC configuration is expected to
+work, but simultaneous multi-EC use, capacity, range and long-shift power
+consumption have not been physically tested. Validate those before relying
+on that configuration at an event.
+
+## 2. Install or update
+
+1. On a computer, download **JiggaGrid-1.1.0.apk** from the
+   [v1.1.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.1.0).
+2. If upgrading from Jiggawattz Pit Command 1.0.0, first use **Export backup**
+   and keep the JSON somewhere safe. The package ID is unchanged, so an
+   in-place update with the official signing certificate should retain data.
+3. Enable USB debugging only as required for installation, connect each
+   Android device, accept its ADB authorization, and install the APK:
+
+   ```sh
+   adb devices
+   adb install -r ~/Downloads/JiggaGrid-1.1.0.apk
+   ```
+
+   With two devices connected at once, use `adb -s <serial> install -r ...`
+   to select each. Android Settings → Install unknown apps is another
+   option if sideloading directly. No rooting or Google account is needed.
+4. Open **JiggaGrid** on every tablet. They must all have the production app.
+   JiggaGrid Lab uses a separate package, local data and Bluetooth UUID;
+   Lab cannot sync with production. Lab test records do not automatically
+   transfer to production.
+
+## 3. Set up Bluetooth once
+
+Use fictional test data first. Starting with one populated tablet and the
+other empty avoids independently creating duplicate match labels.
+
+### Central Junction
+
+1. In Android Bluetooth settings, pair each intended EC to the CJ. Accept
+   the system pairing prompts on both devices. Give tablets distinctive
+   Android Bluetooth names if needed.
+2. Open JiggaGrid; tap **Sync Settings**; allow **Nearby devices** permission
+   when asked.
+3. Choose **Set up Central Junction Tablet**.
+4. Select the intended EC(s) in **Approve Energy Conduit Tablets (max 3)**.
+   Tap **Save**, then dismiss the confirmation.
+5. Tap **Start Junction**. It changes to **Stop Junction**. The status row
+   should show **CENTRAL JUNCTION TABLET**, the device name/ID, and
+   **Junction ready · 1/3 approved** for one approved EC.
+
+Keep the CJ powered and JiggaGrid open. Leaving the foreground stops the
+listener. Return to JiggaGrid and tap **Start Junction** again if paused.
+
+### Energy Conduit
+
+1. Open JiggaGrid on the paired EC. Tap **Sync Settings** and allow Nearby
+   devices access.
+2. Choose **Set up Energy Conduit Tablet**. Select the CJ if a list appears
+   and tap **Save**.
+3. An **Enable automatic sync?** confirmation appears. Tap **Enable** if
+   the event rules permit it. If you prefer manual sync, cancel this prompt;
+   the partner remains remembered. You can use **Sync Settings → Turn
+   auto-sync on** later.
+4. The status should show **ENERGY CONDUIT TABLET**, **Auto ON** and the
+   remembered Junction. Both apps must be open. Wait for the first full
+   exchange and check that both devices display the same records.
+
+You only need to choose roles and approved partners once. Students don't
+need to know Bluetooth connection details in routine operation.
+
+## 4. Everyday operation
+
+- Use either tablet to create and edit matches, tasks, maintenance notes,
+  batteries and other synced pit records. Save changes before leaving a form.
+- In auto mode, leave the EC open; it will check the CJ and synchronize
+  without anyone touching the Sync button.
+- **Check** is the last successful contact/revision check. **Sync** is the
+  last completed full exchange, so it may remain unchanged when nothing
+  has changed.
+- **Sync** on the EC forces a manual full exchange when the CJ is running.
+  If an automatic exchange is already underway, let it finish first; the
+  button may temporarily show **Cancel sync**.
+- Use **Sync Settings → View Junction sync history** for per-device last
+  successful exchange. When the Junction is running, use **Sync Settings →
+  Sync history**. Tap the status row for Bluetooth sync details.
+- To disable auto-sync, choose **Sync Settings → Turn auto-sync off** on the
+  EC. To stop the CJ, tap **Stop Junction**.
+
+### When does synchronization happen?
+
+| Trigger | What happens |
+| --- | --- |
+| EC saves a changed record | A small local revision token changes. The scheduler checks about every two seconds and waits for a two-second quiet period; normally the EC starts a full merge in roughly 2–4 seconds, plus Bluetooth transfer time. |
+| CJ saves a changed record | An EC checks the CJ revision approximately every four seconds when idle and connected. If different, a full merge starts on that connection. |
+| No records changed | A lightweight revision check exchanges no pit record payload; only **Check** updates. |
+| One minute since last full exchange | A full reconciliation is attempted as a safety net, even when unchanged. |
+| User enters text | Auto-sync defers while the input is active to avoid overwriting an in-progress edit. Save and leave the field. |
+| Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than four seconds. |
+| Conflicting edits | Auto-sync pauses; explicit manual review is required. |
+
+These are target intervals, not guarantees; radio connection time, retries,
+input focus, and competing ECs affect latency. The 4-second check interval
+balances responsiveness against frequent Bluetooth connections and battery
+use. No tablets receive live updates while JiggaGrid is closed or while
+outside working Bluetooth range.
+
+## 5. What is synchronized?
+
+**Included:** Local event and match records (schedule, match labels,
+alliance details, completion/readiness and sign-off), pit notes, robot tasks,
+battery inventory and status, parts records, and check-ins.
+
+**Not synchronized:** Android or JiggaGrid settings, API keys/credentials,
+custom cards, CAD files/models, browser data, or arbitrary tablet files.
+Optional The Blue Alliance data is not fetched through another tablet;
+offline match times/results remain manual. Export/import backup is a
+separate local operation and can change what is synchronized next.
+
+Records have stable IDs and revision history. Edits on different records
+merge without overwriting one another, including when both tablets were
+disconnected. Deleted records retain history so stale peers do not silently
+bring them back. Conflicting edits to the same record require a decision:
+there is no silent newest-timestamp-wins behavior. A conflicting upcoming
+match loses sign-off and must be reviewed again. Treat official match queues
+and field announcements as authoritative.
+
+## 6. Recover from a disconnect or conflict
+
+**Disconnected:** Keep working. Turn Bluetooth back on and bring the EC
+within range. Ensure the CJ is still listening and the EC is open with Auto
+ON. After its retry, it will merge independent edits from both devices. If
+needed, tap Sync on the EC for a manual exchange. Check both tablets before
+assuming every record is current.
+
+**Conflict:** When the same record was edited independently, the EC shows a
+conflict status and stops automatic exchanges. Tap **Sync** there. Compare
+the two records, choose the correct complete record (**Keep this**, **Keep
+other**), review/apply the choices, and allow the CJ to confirm if prompted.
+If duplicate independently-created match labels are reported, resolve the
+duplicates before retrying. Re-check any cleared upcoming match sign-off.
+After a successful manual resolution automatic sync resumes.
+
+If a transfer is interrupted halfway through, do not recreate records.
+Re-run sync when both tablets are available; merge history and recoverable
+local writes make retries safe. Export a fresh backup if you need to retain
+records before making significant changes.
+
+## 7. Troubleshooting
+
+| Symptom | Check or fix |
+| --- | --- |
+| Role says TABLET A/B | The original manual pair mode was selected. Open Sync Settings and choose the CJ/EC role instead. |
+| CJ says Junction paused | Tap Start Junction. Keep the app in the foreground. |
+| EC says Auto OFF | Sync Settings → Turn auto-sync on → Enable. |
+| No approved tablet | Pair in Android first, then approve it in the CJ app. |
+| Waiting for editing to finish | Save/complete the edit and leave the input field. |
+| Sync pending / retry | Check Bluetooth is on, the CJ says Junction ready, both apps remain awake, and they are within range. |
+| Check updates but Sync is old | The tablets are communicating; no records changed since the full exchange. |
+| Conflict: tap Sync | Resolve it manually using the steps above. |
+| Device picker shows duplicate names | Use distinct Android Bluetooth names or compare the address suffix shown in JiggaGrid. |
+| Lab and production cannot connect | Install the same production build on both; Lab is deliberately isolated. |
+
+Tap the sync status text for diagnostics: tablet name/ID, role, Bluetooth
+availability, remembered partner/approved devices, listener/scheduler state,
+last check, last attempt and error. For stubborn issues, record both
+status rows/error messages and app versions. Do not clear production data
+without a verified backup.
+
+## 8. Manual two-tablet mode (1.0 behavior)
+
+If you don't need CJ/EC mode, pair two tablets in Android, open **Sync
+Settings → Manual two-tablet sync** on each, remember its partner, and choose
+**Tablet A** on one and **Tablet B** on the other. After first setup the
+students tap **Sync** on both tablets in either order. No auto-sync in this
+mode; both remain editable.
+
+## 9. Competition checklist and validation
+
+- [ ] Check the current FIRST manual and event-specific instructions; only
+  enable Bluetooth if allowed, and stop if instructed by event staff.
+- [ ] Charge devices, mount and power the CJ safely; open JiggaGrid and
+  Start Junction.
+- [ ] Check the EC registration, Auto ON and recent Check time.
+- [ ] Verify both devices show the same match queue, readiness and pit records.
+- [ ] Make a JSON backup at the start/end of the day and before any updates.
+- [ ] Keep a manual checklist/backup plan so the pit can operate if sync is
+  unavailable.
+
+**Physical validation:** On 2026-12-23 Team 6344 tested two Fire HD 10
+(2019) tablets running LineageOS 24.0 with independent edits, rapid CJ→EC
+updates, clean Lab configuration with reversed roles, two minutes of
+Bluetooth disconnection, automatic reconnect merging separate edits and
+manual resolution of same-record conflicts. 159 JavaScript tests and 26
+native scheduler assertions pass. Other Android models and full-shift
+endurance are not yet validated. The 1 CJ + 3 EC configuration is supported
+by design, not a tested hardware claim.
+
+This is an offline pit aid, not official competition timing, safety or
+inspection equipment. Always follow official field instructions.

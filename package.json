@@ -1,6 +1,6 @@
 {
   "name": "jiggawattz-pit-command",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "FRC pit display: match alerts, rankings, pit notes, a 3D robot viewer and community cards.",
