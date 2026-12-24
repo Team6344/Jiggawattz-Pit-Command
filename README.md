@@ -1,4 +1,4 @@
-# Jiggawattz Pit Command
+# JiggaGrid (formerly Jiggawattz Pit Command)
 
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
@@ -9,7 +9,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## Experimental branch (0.2.0-dev.4)
+## JiggaGrid Lab (1.1.0-rc.1)
 
 The native sync status shows a persistent tablet ID, role, remembered partner,
 listener or auto-sync state, and last completed exchange. Tap the status to
@@ -17,7 +17,7 @@ inspect Bluetooth permissions, approved peers, latest attempt and error.
 Open the visible **Sync Settings** button for setup. The demonstrated stable 1.0.0 release is separate.
 
 This branch develops issues #1 and #2 without changing the stable 1.0.0
-release or publishing a Lab release. The **Pit Command Lab** build
+release or publishing a Lab release. The **JiggaGrid Lab** build
 uses a distinct Android package, local app data and Bluetooth service UUID (Lab only connects to Lab). Build it with
 `PIT_LAB_BUILD=1 ./android/build.sh`; install alongside the normal app.
 Use only fictional data until physical tests and the applicable event rules
@@ -27,8 +27,10 @@ are verified.
 
 A **Central Junction Tablet** stays at the pit table. Up to **three Energy
 Conduit Tablets** can edit and exchange records with it over Bluetooth.
-Install the same **Pit Command Lab** APK on every tablet. The regular 1.0.0
+Install the same **JiggaGrid Lab** APK on every tablet. The regular 1.0.0
 app cannot sync with Lab. Use fictional data while testing.
+
+**Clean-start test:** Back up Lab data if you need it. On each connected tablet, after installing the same Lab APK, use `adb shell pm clear org.team6344.pitcommand.lab` (this deletes only Lab records and settings, not the installed app, stable 1.0.0, LineageOS, or Android Bluetooth pairings). Open JiggaGrid Lab and follow the steps below. To test the original Android pairing flow too, manually forget the other test tablet in Android Bluetooth settings and pair again. Swap roles on the two tablets to verify either can be the Central Junction.
 
 1. Pair all Energy Conduit Tablets to the Central Junction through Android
    Settings → Bluetooth. Open Lab on each and allow Nearby devices access.
@@ -83,7 +85,7 @@ review the conflict manually.
   stale peers, restarts, permissions, backup/restore and full-shift resource
   usage. Multi-device hardware behavior remains unverified.
 
-## Android prototype (0.1.8 baseline)
+## Android features (1.0.0 baseline)
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or

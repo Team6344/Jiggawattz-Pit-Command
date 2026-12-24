@@ -203,7 +203,7 @@ export function installPitSyncApi(){
     // can be completed. Freeing storage and reloading can recover it.
     const warning=document.createElement("div");
     warning.style.cssText="position:fixed;inset:0;background:#101324;color:white;padding:24px;z-index:2147483647;font:18px/1.5 system-ui";
-    const text=document.createElement("p");text.textContent="Pit sync recovery is incomplete. Do not edit records. "+e.message+"; free storage if needed, then reopen Pit Command.";
+    const text=document.createElement("p");text.textContent="Pit sync recovery is incomplete. Do not edit records. "+e.message+"; free storage if needed, then reopen JiggaGrid.";
     const reload=document.createElement("button");reload.textContent="Retry recovery";reload.onclick=()=>window.location.reload();
     warning.append(text,reload);document.body.append(warning);return false;
   }

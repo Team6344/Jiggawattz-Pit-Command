@@ -162,7 +162,7 @@ final class BluetoothSync {
             BluetoothDevice peer=selected(a);
             if(peer!=null){start(a,peer,prefs().getBoolean("peerListens",false),false);return;}
             choosePeer(a,false);
-        }catch(SecurityException e){message("Bluetooth permission","Allow Nearby devices access for Pit Command in Android settings.");}
+        }catch(SecurityException e){message("Bluetooth permission","Allow Nearby devices access for JiggaGrid in Android settings.");}
     }
     void permissionResult(){if(permitted())open(configureAfterPermission);else message("Sync not enabled","Nearby devices permission was not granted. Your local records are unchanged.");}
     private static String label(BluetoothDevice device){
@@ -209,7 +209,7 @@ final class BluetoothSync {
     }
     private void confirmAuto(){
         new AlertDialog.Builder(activity).setTitle("Enable automatic sync?")
-            .setMessage("Only while Pit Command is open. Saved edits trigger a short delayed Bluetooth exchange with the Central Junction; occasional refreshes fetch changes from other tablets. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
+            .setMessage("Only while JiggaGrid is open. Saved edits trigger a short delayed Bluetooth exchange with the Central Junction; occasional refreshes fetch changes from other tablets. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
             .setPositiveButton("Enable",(d,w)->{
                 prefs().edit().putBoolean("peerAuto",true).putBoolean("peerConflictPending",false).apply();
                 cadence.reset(prefs().getString("peerAckRevision",""),SystemClock.elapsedRealtime());autoPausedForConflict=false;stateHint="Auto sync on";pollHint="Waiting for app";updateStatus();
@@ -226,7 +226,7 @@ final class BluetoothSync {
                 if(addresses.isEmpty()){message("No approved tablets","Select one or more paired tablets, then save.");return;}
                 if(addresses.size()>3){message("Too many tablets","Choose up to three Energy Conduit Tablets for this Central Junction.");return;}
                 prefs().edit().putStringSet("peerHubApproved",addresses).putBoolean("peerHubMode",true).putBoolean("peerAuto",false).apply();
-                stateHint="";updateStatus();message("Central Junction configured","Tap Start Junction. Tap Stop Junction to pause syncing. The Junction stops when Pit Command leaves the foreground.");
+                stateHint="";updateStatus();message("Central Junction configured","Tap Start Junction. Tap Stop Junction to pause syncing. The Junction stops when JiggaGrid leaves the foreground.");
             }).setNegativeButton("Cancel",null).show();
     }
     private void showHistory(BluetoothAdapter a){
@@ -281,7 +281,7 @@ final class BluetoothSync {
             session.knownJunctionRevision=prefs().getString("peerJunctionRevision","");
         running=session;updateStatus();
         if(!automatic){
-            session.progress=ProgressDialog.show(activity,"Pit Command sync","Connecting to paired tablet…",true,true,d->session.cancel());
+            session.progress=ProgressDialog.show(activity,"JiggaGrid sync","Connecting to paired tablet…",true,true,d->session.cancel());
             session.progress.setCanceledOnTouchOutside(false);
         }
         session.watchdog=()->session.cancel();main.postDelayed(session.watchdog,automatic?25000:180000);
@@ -305,7 +305,7 @@ final class BluetoothSync {
         public void run(){
             String problem="";
             try{
-                listener=adapter.listenUsingRfcommWithServiceRecord("Pit Command Sync",service());
+                listener=adapter.listenUsingRfcommWithServiceRecord("JiggaGrid Sync",service());
                 if(stopped){listener.close();return;}
                 main.post(()->{if(hub==this)updateStatus();});
                 while(!stopped){
@@ -351,7 +351,7 @@ final class BluetoothSync {
             check();
             if(hubSession){return socket;}
             if(listen){
-                server=adapter.listenUsingRfcommWithServiceRecord("Pit Command Sync",service());
+                server=adapter.listenUsingRfcommWithServiceRecord("JiggaGrid Sync",service());
                 check();
                 BluetoothSocket incoming=server.accept(90000);
                 socket=incoming; check();

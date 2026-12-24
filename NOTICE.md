@@ -1,4 +1,4 @@
-# Jiggawattz Pit Command — copyright, provenance and license
+# JiggaGrid (formerly Jiggawattz Pit Command) — copyright, provenance and license
 
 **Modified version of PitBeacon, distributed under GNU GPL version 3 only
 (SPDX: GPL-3.0-only).** This is not the original PitBeacon application.
