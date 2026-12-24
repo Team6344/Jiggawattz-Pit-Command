@@ -1,54 +1,95 @@
-# PitBeacon
+<div align="center">
 
-A pit display for FRC teams: match countdown and alerts, rankings, team stats,
-Pit Notes (robot tasks, batteries, parts, check-ins), a built-in 3D robot
-viewer, and community cards.
+<img src="docs/media/yale-jiggawattz.png" width="320" alt="Yale Jiggawattz — FRC Team 6344">
 
-## Using it
+# ⚡ JiggaGrid
 
-Open the site once with a good connection. After that it loads from the
-device's cache and keeps working without Wi-Fi. Settings → Offline shows what
-is saved (app, last event data, robot model). The last data from The Blue
-Alliance is kept for 14 days and shown with an "Offline" chip when the
-connection drops.
+**Your pit. Connected. No internet required.**
 
-Load your robot model in the **Robot Viewer** card (`.glb`, `.gltf` with its
-files, or a `.urdf` with all referenced STL, OBJ, or DAE mesh files selected
-together. For URDF exports, **Load URDF folder** can select the complete export
-folder and preserve mesh paths; Draco and Meshopt compression work offline for
-glTF). Until you load a model, the viewer shows a small lift-and-intake example
-with sample poses; its files are in `public/examples/`. URDF joints
-are imported as mate connectors: revolute and continuous joints rotate,
-prismatic joints slide, and fixed joints are shown without a control. Joint
-motion follows standard URDF kinematics: the child link and its descendants
-move relative to the parent link from the joint's origin frame. For other
-models, add a connector to one individual part and choose its local rotation or
-linear travel axis.
+An offline-first pit operations app for FIRST Robotics Competition, built by
+**Yale Jiggawattz · Team 6344**.
 
-Pit Notes link to individual named parts in the model, not to connectors.
-Tap a part in the viewer to open its notes, or use **locate** on a linked
-Pit Notes task to focus it. Parts with open tasks get a coloured box in the
-viewer (red flagged, yellow in progress, blue to do).
+[Download JiggaGrid](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/latest) ·
+[Setup & operations guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/9daaaa583ba400f8d51a7d41597c6d714acc70c5/docs/SYNC.md) ·
+[Report a problem](https://github.com/Team6344/Jiggawattz-Pit-Command/issues)
 
-All card management (your cards, the community catalog, and the card editor)
-lives behind the single **Cards** button.
+</div>
 
-## Development
+## First, credit where it's due
 
+JiggaGrid is a fork of **[PitBeacon](https://github.com/NateRodAlv/PitBeacon)**,
+created by **[Nathan Rodriguez-Alvarado (NateRodAlv)](https://github.com/NateRodAlv)**
+and its contributors. Nate's original pit display and open-source work made
+JiggaGrid possible. Thank you, Nate, for building and sharing such a great
+foundation with the FRC community.
+
+Team 6344 adapted it into a standalone Android app designed for the realities
+of a competition pit: crowded venues, unreliable internet, quick turnarounds,
+and students who need to know what to do next.
+
+## Everything the pit needs, in one place
+
+- **Event Desk** — a manually entered or imported match queue, alliance
+  information, and clear next-match status.
+- **Robot readiness** — pre-match checklist, progress, and student sign-off.
+- **Robot Health** — maintenance tasks, priorities, progress, and repairs.
+- **Battery manager** — track batteries by name, voltage, cycles, and charge
+  status.
+- **Parts and pit check-in** — keep inventory and assignments visible.
+- **Offline Bluetooth sync** — edit records on either tablet and exchange
+  updates without venue Wi-Fi or cellular service.
+- **Local backup** — export and import JSON to keep your records portable.
+
+No website needs to be hosted. No cloud account or Google Play is required.
+Optional online match-schedule imports are available where internet access
+is convenient.
+
+## A connected pit without the internet
+
+The **Central Junction Tablet (CJ)** stays at the pit table. An **Energy
+Conduit Tablet (EC)** goes with the students. They can both edit, work
+apart, and automatically catch up when nearby. A change check runs roughly
+every four seconds while the apps are open; conflicting edits require
+explicit review.
+
+```text
+             CENTRAL JUNCTION
+                Pit table
+                    │
+          Bluetooth · offline sync
+                    │
+              ENERGY CONDUIT
+               Mobile tablet
 ```
-npm ci
-npm run dev        # local dev server
-npm run lint
-npm test
-npm run build      # outputs dist/ (also builds the service worker)
-npm run preview    # serve dist/ locally
-```
 
-- `index.html` + `src/main.js`: the app. `viewer.html` + `src/viewer/`: the 3D
-  viewer, loaded by the Robot Viewer card in a same-origin iframe.
-- `src/app/`: app modules (settings, profiles, layout editor, cards modal,
-  polling, offline). `src/core/`, `src/data/`: logic with unit tests in `tests/`.
-- `src/cards/builtin/`: built-in cards. Community cards run in a sandbox; see
-  `pitbeacon-developer-editor-guide.md`.
-- Pushes to `main` deploy to the site root and pushes to `test` deploy to
-  `/test`, via `.github/workflows/preview.yaml`.
+**JiggaGrid 1.1.0 is stable for one CJ and one EC.** The design allows up to
+three ECs (four tablets total), but multi-EC operation has not been
+physically validated. Check current FIRST event rules before enabling
+Bluetooth at competition.
+
+## Get started
+
+1. [Download the latest Android APK](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/latest)
+   (Android 9 or newer).
+2. Install it on both tablets and pair them in Android Bluetooth settings.
+3. Open **Sync Settings** to choose the Central Junction and Energy Conduit.
+4. Follow the [setup and operations guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/9daaaa583ba400f8d51a7d41597c6d714acc70c5/docs/SYNC.md)
+   for the complete setup, sync behavior, troubleshooting and backup instructions.
+
+Tested on two 2019 Fire HD 10 tablets running LineageOS, including
+fresh configuration, near-instant updates, offline edits, reconnect, and
+conflict review. For other devices, test before relying on the app at an event.
+
+## Open source
+
+JiggaGrid is released under **GPL-3.0-only**, with the full license and
+original PitBeacon attribution retained. The matching source ZIP and build
+instructions are provided with each [release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
+Current development is on the [development branch](https://github.com/Team6344/Jiggawattz-Pit-Command/tree/development);
+the original fork baseline is retained on this branch. For developers, see the
+[developer guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/9daaaa583ba400f8d51a7d41597c6d714acc70c5/docs/DEVELOPMENT.md).
+The [original PitBeacon documentation](docs/PITBEACON-UPSTREAM.md) is preserved
+for reference.
+
+Made by FRC Team 6344, Yale Jiggawattz, for teams that want to spend less
+time managing their pit and more time building robots.
