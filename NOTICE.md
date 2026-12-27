@@ -49,6 +49,8 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 | 2026-12-23 | Simplified peer setup to a remembered partner and role, retry connection in either tap order, and automatic conflict-free merges after both devices explicitly start sync. |
 | 2026-12-23 | Experimental branch: opt-in approved-device hub listener, foreground automatic sync with debounced local revision trigger and bounded backoff, conflict pause, per-device sync history, and isolated Lab APK packaging. |
 
+| 2026-12-27 | v1.3.0 production promotion: adjustable touch controls, compact UI, inherited-feature cleanup, named battery roster and per-match measured voltage workflow/CSV, schedule picker, faster Bluetooth checks and Junction-authoritative app clock. |
+
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.
 

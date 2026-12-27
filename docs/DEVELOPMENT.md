@@ -80,12 +80,12 @@ Native Android dialogs and system controls follow Android display settings.
 
 Preferences are local to the device and not part of a profile, Bluetooth
 exchange or pit backup. Existing data, Bluetooth roles and pairing are
-unchanged. Test the Lab APK first, separately from stable 1.1.0. Check
+unchanged. Test future Lab APKs first, separately from stable 1.3.0. Check
 all three sizes, rotation, keyboard entry, long battery names, sync toolbar,
 readiness sign-off, match removal cancellation, and save/reopen on each
 10-inch tablet before promoting to stable.
 
-## Beta 2: purpose-built pit UI
+## v1.3.0: purpose-built pit UI
 
 - Keep manual profile switching; the old automatic rotation, top-bar timer
   and manual hide controls have been removed. Keyboard-only space recovery
@@ -113,10 +113,8 @@ readiness sign-off, match removal cancellation, and save/reopen on each
    Flagged, dead, and outstanding assigned batteries are excluded.
 2. Batteries → select the Ready battery, physically measure and save Starting
    voltage. In Event Desk → Robot Readiness, choose that battery from the
-   Match battery dropdown. This reserves it immediately; all readings are
-   entered and displayed only in Batteries. Complete readiness and sign-off.
-3. After the match, select the same battery in Batteries. Save Ending voltage;
-   the battery becomes Charging and the match retains both readings.
+   Match battery dropdown. This reserves it immediately. Readings are recorded in Batteries or the match completion prompt. Complete readiness and sign-off.
+3. After the match, tap Match complete → next. If the ending voltage is missing, enter it in the numeric prompt; alternatively record it in Batteries before completing. The battery becomes Charging and the match retains both actual readings.
 4. Once physically charged, mark Ready. The next starting reading is blank;
    the previous match's readings remain in the battery card's Match history. An outstanding
    assignment remains reserved even after advancing the match. Release unused
@@ -126,7 +124,7 @@ readiness sign-off, match removal cancellation, and save/reopen on each
 The existing backup format retains optional per-match battery logs; legacy
 matches without them retain their original shape, including prior sign-offs.
 Sync rejects double outstanding assignments across devices. Install the same
-Lab version on all test tablets; 1.1.0 remains untouched. Physical rotation,
+production or Lab version on all corresponding tablets, never mix channels. Physical rotation,
 pairing and match handoff must be tested before competition release.
 
 ### Compact next match header

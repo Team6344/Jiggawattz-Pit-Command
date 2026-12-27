@@ -1,4 +1,4 @@
-# JiggaGrid 1.1.0 — Bluetooth setup and operations
+# JiggaGrid 1.3.0 — Bluetooth setup and operations
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
 
 ## 1. What it does
@@ -33,9 +33,9 @@ on that configuration at an event.
 
 ## 2. Install or update
 
-1. On a computer, download **JiggaGrid-1.1.0.apk** from the
-   [v1.1.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.1.0).
-2. If upgrading from Jiggawattz Pit Command 1.0.0, first use **Export backup**
+1. On a computer, download **JiggaGrid-1.3.0.apk** from the
+   [v1.3.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
+2. If upgrading from production 1.0.0 or 1.1.0, first use **Export backup**
    and keep the JSON somewhere safe. The package ID is unchanged, so an
    in-place update with the official signing certificate should retain data.
 3. Enable USB debugging only as required for installation, connect each
@@ -43,14 +43,14 @@ on that configuration at an event.
 
    ```sh
    adb devices
-   adb install -r ~/Downloads/JiggaGrid-1.1.0.apk
+   adb install -r ~/Downloads/JiggaGrid-1.3.0.apk
    ```
 
    With two devices connected at once, use `adb -s <serial> install -r ...`
    to select each. Android Settings → Install unknown apps is another
    option if sideloading directly. No rooting or Google account is needed.
 4. Open **JiggaGrid** on every tablet. Install the same released version
-   on each tablet before setting up Bluetooth sync.
+   on each tablet before setting up Bluetooth sync. Lab is a separate app; use the same production release on both.
 
 ## 3. Set up Bluetooth once
 
@@ -122,8 +122,8 @@ need to know Bluetooth connection details in routine operation.
 | Conflicting edits | Auto-sync pauses; explicit manual review is required. |
 
 These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. The 1.6-second target is about 41% shorter than the Lab Beta 14 check and 60% shorter than the original four-second check.
-Verify it on the paired tablets before promotion; it may increase radio
+input focus, and competing ECs affect latency. The 1.6-second target is 60% shorter than the original four-second check.
+Verify it on the paired tablets before competition; it may increase radio
 connection frequency and battery use. Error backoff and full reconciliation
 intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
 outside working Bluetooth range.
@@ -222,7 +222,7 @@ by design, not a tested hardware claim.
 This is an offline pit aid, not official competition timing, safety or
 inspection equipment. Always follow official field instructions.
 
-### Offline event clock (Lab Beta 16)
+### Offline event clock
 
 Set correct date, time and matching time zone on the Central Junction and
 Conduits before an event. The Junction is the authority for **JiggaGrid's app
@@ -244,7 +244,7 @@ assignment/return and export timestamps use the app clock; existing records
 are not retroactively modified. Set matching Android time zones; UTC offset
 correction does not replace time zone configuration.
 
-Test on both Lab tablets: turn off automatic time on a Conduit (leave time zone
+To verify on the paired tablets: turn off automatic time on a Conduit (leave time zone
 unchanged), set it a minute fast, start Junction and enable Conduit auto sync.
 Compare the app clocks; Clock status should show approximately -60 s. Retry
 with the Conduit a minute slow (+60 s), disconnect/reconnect, verify CJ hold
