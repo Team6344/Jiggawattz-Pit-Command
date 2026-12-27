@@ -17,7 +17,9 @@ describe("loadSettings", () => {
     loadAppHtml();
 
     expect(document.getElementById("seasonYearOverride")).toBeNull();
+    localStorage.setItem("team6344-event-desk-v1",JSON.stringify({name:"Test event",matches:[]}));
     expect(() => loadSettings()).not.toThrow();
+    expect(document.getElementById("eventName").value).toBe("Test event");
     for (const id of ["autoHideTopBar","autoHideTopBarDelay","hideTopBtn","autoSwapEnabled","autoSwapInterval","runWizardBtn","showWelcomeBtn","match13apikey"]) expect(document.getElementById(id)).toBeNull();
     expect(document.getElementById("motionEffects").checked).toBe(false);
     expect(

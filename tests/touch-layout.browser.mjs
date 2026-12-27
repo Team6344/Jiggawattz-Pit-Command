@@ -3,6 +3,7 @@
 // Real-browser layout check for the Android-bundled web surface. Native
 // toolbar, Android keyboard and radio still require a physical Lab tablet.
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { chromium } from "playwright";
@@ -51,6 +52,22 @@ try {
     assert.ok(compactBox&&compactBox.height<125,`Match header too tall: ${JSON.stringify(compactBox)}`);
     assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Match header must not overflow horizontally");
     console.log(`Match header: ${width}×${height}: ${compactBox.height}px`);
+    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
+    assert.equal(await page.locator(".event-desk").getByLabel("Event",{exact:true}).count(),0);
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    for(const label of ["+ Add match","Import CSV/JSON","Load TBA event"]){
+      assert.equal(await page.getByRole("button",{name:label,exact:true}).isVisible(),true);
+    }
+    await page.getByRole("button",{name:"+ Add match",exact:true}).click();
+    await page.getByLabel("Match number",{exact:true}).fill("Temporary");
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
+    await page.locator("#settingsBtn").click();
+    assert.equal(await page.locator("#eventName").inputValue(),"Lab");
+    await page.locator("#eventName").fill("Yale practice");
+    await page.locator("#savebutton").click();
+    assert.equal(await page.locator(".desk-event-name").innerText(),"Yale practice");
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);
     async function minimum(locator, target, checkWidth = true) {
       const box = await locator.boundingBox();
       assert.ok(box && box.height >= target - 1 && (!checkWidth || box.width >= target - 1),
@@ -61,10 +78,11 @@ try {
       await page.locator("#touchSize").selectOption(size);
       await page.locator("#savebutton").click();
       assert.equal(await page.locator("html").getAttribute("data-touch-size"),size);
-      for (const selector of [".desk-checks label",".desk-button.primary",".pit-del-btn",".flag-toggle","#settingsBtn"]) {
+      for (const selector of [".desk-checks label",".desk-current .desk-button.primary",".pit-del-btn",".flag-toggle","#settingsBtn"]) {
         await minimum(page.locator(selector).first(), target);
       }
       await minimum(page.locator(".batt-id"),target,false);
+      await minimum(page.getByRole("button",{name:"Schedule",exact:true}),target);
       await minimum(page.locator(".desk-readiness select[aria-label=\"Match battery\"]"),target,false);
     }
     await page.reload();
@@ -114,6 +132,19 @@ try {
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button",{name:"Remove",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);
+    // Exercise both offline imports through the actual menu.
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.csv",mimeType:"text/csv",buffer:Buffer.from("match,time,alliance,partners,opponents\nQ2,11:00 AM,blue,254,118")});
+    await page.locator(".desk-row").filter({hasText:"Q2"}).waitFor();
+    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3"}]}))});
+    await page.locator(".desk-row").filter({hasText:"Q3"}).waitFor();
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    page.once("dialog",dialog=>dialog.dismiss());
+    await page.getByRole("button",{name:"Load TBA event",exact:true}).click();
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();

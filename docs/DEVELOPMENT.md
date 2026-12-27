@@ -139,3 +139,8 @@ Voltage boxes use numeric input type and decimal input mode, requesting the
 Android numeric keypad. Only digits and a decimal point are accepted;
 the existing measured-voltage validation requires 0–20 V and at most
 three decimal places. The installed Android keyboard determines its appearance.
+
+Competition event name is set in Settings → Team & data. Event Desk displays
+the saved event name without an editable field. The Schedule disclosure in
+the Event Desk header holds manual Add match, CSV/JSON import and Load TBA
+event; it starts closed and closes after a schedule operation.

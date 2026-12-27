@@ -21,6 +21,16 @@ export function normalizeDesk(raw) {
 }
 const load = () => normalizeDesk(readJson(KEY, {}));
 const save = (desk) => writeJson(KEY, normalizeDesk(desk));
+const EVENT_NAME_CHANGED = "jiggagrid:event-name-changed";
+export const getEventName = () => load().name;
+export function setEventName(value) {
+  const desk=load(), name=clean(value,120);
+  if(desk.name===name)return true;
+  desk.name=name;
+  if(!save(desk))return false;
+  window.dispatchEvent(new CustomEvent(EVENT_NAME_CHANGED));
+  return true;
+}
 export function isReady(m) { return Boolean(m && m.signedBy && m.checks?.length === CHECKS.length && m.checks.every(Boolean)); }
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -123,8 +133,9 @@ export function createEventDeskCard() {
       const current=desk.matches.find(m=>!m.finished);
       const ready=isReady(current);
       const status=h("div",{class:"desk-status "+(ready?"good":"not-ready"),role:"status",text:current?(ready?"SIGNED OFF · ROBOT READY":"ROBOT NOT READY"):"NO UPCOMING MATCH"});
-      const eventName=input("Event",desk.name,(v)=>{desk.name=v;persist();},"Competition name");
-      const heading=h("div",{class:"desk-heading"},h("strong",{text:"Event desk"}),h("span",{class:"desk-offline",text:"Offline"}));
+      const heading=h("div",{class:"desk-heading"},
+        h("div",{class:"desk-heading-name"},h("strong",{text:"Event desk"}),...(desk.name?[h("span",{class:"desk-event-name",text:desk.name,title:desk.name})]:[])),
+        h("div",{class:"desk-heading-tools"},h("span",{class:"desk-offline",text:"Offline"})));
       const matchTitle=h("div",{class:"desk-match-title"},h("span",{text:current?"NEXT MATCH":"MATCH QUEUE"}),h("h2",{text:current?current.label:"Add or import a match"}));
       const matchTop=h("div",{class:"desk-match-top"},matchTitle,status);
       const matchHeader=h("div",{class:"desk-match-header"+(current?"":" no-match")},matchTop);
@@ -153,7 +164,19 @@ export function createEventDeskCard() {
           desk.matches.push(...incoming.map(m=>{const {battery,...schedule}=m;void battery;return {...schedule,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false};}));desk=normalizeDesk(desk);persist();message="Imported "+incoming.length+" matches.";draw();
         }catch(err){message=err.message;draw();}
       }});
-      root.replaceChildren(heading,eventName,main,h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),h("p",{class:"desk-message",text:message||"CSV columns: match,time,alliance,partners,opponents"}),list);
+      const schedulePanel=h("div",{class:"desk-schedule-panel",hidden:"",role:"group","aria-label":"Schedule setup"},
+        h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),
+          button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),
+        h("p",{class:"desk-message",text:"CSV columns: match,time,alliance,partners,opponents"}));
+      const scheduleToggle=button("Schedule ▾",()=>{
+        schedulePanel.hidden=!schedulePanel.hidden;
+        scheduleToggle.setAttribute("aria-expanded",String(!schedulePanel.hidden));
+      },"desk-button desk-schedule-toggle");
+      scheduleToggle.setAttribute("aria-label","Schedule");
+      scheduleToggle.setAttribute("aria-expanded","false");
+      schedulePanel.addEventListener("keydown",e=>{if(e.key==="Escape"){schedulePanel.hidden=true;scheduleToggle.setAttribute("aria-expanded","false");scheduleToggle.focus();}});
+      heading.querySelector(".desk-heading-tools").append(scheduleToggle);
+      root.replaceChildren(heading,schedulePanel,main,...(message?[h("p",{class:"desk-message",role:"status",text:message})]:[]),list);
     };
     const editor=(existing)=>{
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
@@ -165,6 +188,12 @@ export function createEventDeskCard() {
       if(!element.isConnected){window.removeEventListener(BATTERY_MATCH_EVENT,refreshMatchReadings);return;}
       if(event.detail?.source==="roster"){desk=load();draw();}
     };
+    const refreshEventName=()=>{
+      if(!element.isConnected){window.removeEventListener(EVENT_NAME_CHANGED,refreshEventName);return;}
+      desk.name=getEventName();
+      if(!root.querySelector('[aria-label="Match number"]'))draw();
+    };
+    window.addEventListener(EVENT_NAME_CHANGED,refreshEventName);
     window.addEventListener(BATTERY_MATCH_EVENT,refreshMatchReadings);
     window.addEventListener(NOTES_EVENT,refreshBatteries);
     draw();

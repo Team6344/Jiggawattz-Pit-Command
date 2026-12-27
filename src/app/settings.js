@@ -34,6 +34,7 @@ import { OPEN_SETTINGS_EVENT } from "../ui/emptyState.js";
 import { updateNextMatchBanner } from "./nextMatchBanner.js";
 import { loadOrientation, setPortraitMode } from "./orientation.js";
 import { loadTouchSize, saveTouchSize } from "./touchSize.js";
+import { getEventName, setEventName } from "../cards/builtin/eventDeskCard.js";
 import { clearApplicationData } from "../core/resetApplication.js";
 
 const $ = (id) => document.getElementById(id);
@@ -57,7 +58,14 @@ function registerDeveloperCards() {
   }
 }
 
+function loadEventNameField() {
+  const field=$("eventName");
+  field.value=getEventName();
+  field.dataset.savedName=field.value;
+}
+
 export function loadSettings() {
+  loadEventNameField();
   $("touchSize").value = loadTouchSize();
   const teamNumber = readString("teamNumber", String(config.teamNumber));
   if (teamNumber) {
@@ -152,6 +160,12 @@ function saveSettings() {
     displayMessage("Test Mode needs a date like 2026-04-26.", "error");
     return false;
   }
+  const eventName=$("eventName");
+  if(eventName.value.trim()!==eventName.dataset.savedName&&!setEventName(eventName.value)){
+    displayMessage("Could not save competition event name.","error");
+    return false;
+  }
+  loadEventNameField();
   config.testMode = testMode;
   config.testDate = testMode ? testDate : "";
   $("touchSize").value = saveTouchSize($("touchSize").value);
@@ -198,7 +212,10 @@ export function setupSettingsListeners() {
 
   // The gear toggles the panel; Escape closes it without saving.
   $("settingsBtn").addEventListener("click", () => {
-    if (panel.style.display !== "flex") $("touchSize").value = loadTouchSize();
+    if (panel.style.display !== "flex") {
+      $("touchSize").value = loadTouchSize();
+      loadEventNameField();
+    }
     panel.style.display = panel.style.display === "flex" ? "none" : "flex";
   });
   document.addEventListener("keydown", (event) => {
@@ -216,6 +233,7 @@ export function setupSettingsListeners() {
 
   window.addEventListener(OPEN_SETTINGS_EVENT, () => {
     $("touchSize").value = loadTouchSize();
+    loadEventNameField();
     panel.style.display = "flex";
   });
   $("resetApplicationBtn")?.addEventListener("click", async (event) => {

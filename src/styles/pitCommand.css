@@ -411,3 +411,13 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
 .battery-voltage-pair input[type="number"] { appearance:textfield; -moz-appearance:textfield; }
 .battery-voltage-pair input::-webkit-inner-spin-button,
 .battery-voltage-pair input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+
+/* Competition setup is a disclosure, not a permanently visible button row. */
+.event-desk { gap:8px; }
+.desk-heading-name { display:flex; flex:1 1 90px; min-width:0; flex-direction:column; gap:1px; }
+.desk-heading-name strong { font-size:17px; }
+.desk-event-name { color:var(--text-muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.desk-heading-tools { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.desk-schedule-toggle { padding:6px 10px; font-size:14px; }
+.desk-schedule-panel:not([hidden]) { display:flex; flex-direction:column; gap:8px; padding:8px; background:var(--bg-raised); border:1px solid var(--border); border-radius:8px; }
+.desk-schedule-panel[hidden] { display:none !important; }
