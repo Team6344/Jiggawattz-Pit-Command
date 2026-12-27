@@ -383,13 +383,15 @@ html[data-touch-size] #container .pit-notes .battery-name {
 }
 html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-column: 1 / -1; width: 100%; }
 
-.desk-battery {
-  display:flex; flex-direction:column; gap:8px; padding:12px;
-  border:1px solid var(--border); border-radius:10px; min-width:0;
-  background:var(--bg-raised);
-}
-.desk-battery-name { font-size:18px; overflow-wrap:anywhere; }
-.desk-battery .desk-field input, .desk-battery .desk-field select { width:100%; }
+.desk-battery-picker { min-width:0; }
+.desk-field.desk-battery-select { display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px; }
+.desk-battery-select select { width:100%; min-width:0; min-height:var(--touch-target,48px); }
+.desk-battery-picker [data-battery-message]:not([hidden]) { margin-top:4px; }
+.battery-history summary { cursor:pointer; min-height:var(--touch-target,48px); display:flex; align-items:center; font-weight:600; }
+.battery-history summary::before { content:"▸"; margin-right:8px; }
+.battery-history[open] summary::before { content:"▾"; }
+.battery-history ul { margin:0; padding-left:20px; }
+.battery-history li { padding:4px 0; overflow-wrap:anywhere; }
 
 /* Match voltages are always a two-column pair, including on narrow tablets. */
 .battery-voltage-pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;min-width:0;}

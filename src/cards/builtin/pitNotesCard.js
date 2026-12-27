@@ -22,7 +22,7 @@ import { findRobotPart, getRobotParts, ROBOT_PARTS_EVENT } from "../../data/robo
 import { icon } from "../../lib/icons.js";
 import { escapeHtml as esc } from "../../lib/html.js";
 import { readString, writeString } from "../../core/storage.js";
-import { BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount } from "../../data/batteryWorkflow.js";
+import { BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount, matchBatteryLogs, normalizeBatteryLog } from "../../data/batteryWorkflow.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
 
 export const FOCUS_PART_EVENT = "pitbeacon:focus-part";
@@ -117,6 +117,7 @@ const ROW = {
   batteries(item, { active } = {}) {
     const inUse=active?.get(item.id);
     const context=batteryReadingContext(item);
+    const history=matchBatteryLogs().map(match=>({match,log:normalizeBatteryLog(match.battery)})).filter(entry=>entry.log?.id===item.id);
     const matchId=context?.match.id||"";
     const start=context?.log.startVoltage||item.nextStartVoltage||"";
     const end=context?.log.endVoltage||"";
@@ -141,6 +142,7 @@ const ROW = {
       </div>
       <p class="desk-message">${esc(label)} · ${!context && item.voltage && !item.nextStartVoltage ? "Last measured "+esc(item.voltage)+" V · " : ""}${inUse ? "In use · "+esc(inUse.match.label)+" · "+esc(inUse.log.startVoltage)+" V start" : batteryUseCount(item.id)+" recorded match uses"}</p>
       ${inUse ? "" : `<div class="pit-status-row">${chips(BATTERY_STATUS_UI, item.status)}</div>`}
+      ${history.length ? `<details class="battery-history"><summary>Match history (${history.length})</summary><ul>${history.map(({match,log})=>`<li>${esc(match.label)} · ${esc(log.startVoltage)} → ${esc(log.endVoltage||"Pending")} V</li>`).join("")}</ul></details>` : ""}
     </div>`;
   },
   parts(item) {

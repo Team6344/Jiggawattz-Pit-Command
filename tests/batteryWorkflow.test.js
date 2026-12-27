@@ -16,8 +16,13 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   const click=name=>[...el.querySelectorAll("button")].find(b=>b.textContent===name).click();
   const field=(label,value)=>{const input=el.querySelector(`[aria-label="${label}"]`);input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));};
   const [doc,marty]=loadNotes().batteries;
-  el.querySelector('[aria-label="Available battery"]').value=doc.id;
-  click("Assign battery");expect(window.PitCommandBackup().event.matches[0].battery).toBeUndefined();
+  const picker=()=>el.querySelector('.desk-readiness select[aria-label="Match battery"]');
+  const choose=value=>{picker().value=value;picker().dispatchEvent(new Event("change",{bubbles:true}));};
+  expect(picker()).not.toBeNull();
+  choose(doc.id);
+  expect(window.PitCommandBackup().event.matches[0].battery).toBeUndefined();
+  expect(picker().value).toBe("");
+  expect(el.querySelector("[data-battery-message]").textContent).toContain("Batteries");
   const roster=document.createElement("div");document.body.append(roster);
   localStorage.setItem("pitNotesSection","batteries");
   createPitNotesCard().render(roster,{}, {getCardSettings:()=>({})});
@@ -27,12 +32,21 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   expect(row().querySelector("[data-end-voltage]").disabled).toBe(true);
   saveReadings();
   expect(loadNotes().batteries[0].nextStartVoltage).toBe("12.80");
-  el.querySelector('[aria-label="Available battery"]').value=doc.id;
-  el.querySelector('[aria-label="Available battery"]').dispatchEvent(new Event("change",{bubbles:true}));
-  expect(el.querySelector('[aria-label="Starting voltage (V)"]').value).toBe("12.80");
-  expect(el.querySelector('[aria-label="Starting voltage (V)"]').readOnly).toBe(true);
-  expect(el.querySelector('[aria-label="Ending voltage (V)"]').readOnly).toBe(true);
-  click("Assign battery");
+  choose(doc.id);
+  expect(picker().value).toBe(doc.id);
+  expect(el.querySelector('[aria-label="Starting voltage (V)"]')).toBeNull();
+  expect(el.querySelector('[aria-label="Ending voltage (V)"]')).toBeNull();
+  expect(el.textContent).not.toContain("12.80");
+  const confirmRelease=vi.spyOn(window,"confirm").mockReturnValue(false);
+  try{
+    choose("");
+    expect(picker().value).toBe(doc.id);
+    expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
+    confirmRelease.mockReturnValue(true);
+    choose("");
+    expect(outstandingBatteryAssignments().has(doc.id)).toBe(false);
+    choose(doc.id);
+  }finally{confirmRelease.mockRestore();}
   expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
   expect(availableBatteries().map(b=>b.id)).toEqual([marty.id]);
   for(const check of el.querySelectorAll(".desk-checkbox")){check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -40,7 +54,10 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   expect(row().querySelector("[data-start-voltage]").value).toBe("12.80");
   expect(row().querySelector("[data-end-voltage]").disabled).toBe(false);
   row().querySelector("[data-end-voltage]").value="12.12";saveReadings();
-  expect(el.querySelector('[aria-label="Ending voltage (V)"]').value).toBe("12.12");
+  expect(picker().value).toBe(doc.id);
+  expect(picker().disabled).toBe(true);
+  expect(el.textContent).not.toContain("12.12");
+  expect(row().querySelector(".battery-history").textContent).toContain("12.80 → 12.12 V");
   expect(loadNotes().batteries[0]).not.toHaveProperty("nextStartVoltage");
   const recorded=window.PitCommandBackup().event.matches[0].battery;
   expect(recorded).toMatchObject({id:doc.id,label:"Doc Brown",startVoltage:"12.80",endVoltage:"12.12"});
@@ -51,6 +68,7 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   expect(row().querySelector("[data-start-voltage]").value).toBe("");
   expect(row().querySelector("[data-end-voltage]").value).toBe("");
   expect(row().querySelector("[data-end-voltage]").disabled).toBe(true);
+  expect(row().querySelector(".battery-history").textContent).toContain("12.80 → 12.12 V");
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
   try{click("Match complete → next");expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");}
   finally{confirm.mockRestore();el.remove();roster.remove();}

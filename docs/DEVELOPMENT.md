@@ -109,13 +109,13 @@ readiness sign-off, match removal cancellation, and save/reopen on each
    day, physically check charge and select Mark charged batteries Ready.
    Flagged, dead, and outstanding assigned batteries are excluded.
 2. Batteries → select the Ready battery, physically measure and save Starting
-   voltage. Event Desk → Match battery: pick that battery and tap Assign
-   battery. Both readings in Event Desk are read-only and sourced from the
-   roster workflow. Complete the readiness checks and sign-off.
+   voltage. In Event Desk → Robot Readiness, choose that battery from the
+   Match battery dropdown. This reserves it immediately; all readings are
+   entered and displayed only in Batteries. Complete readiness and sign-off.
 3. After the match, select the same battery in Batteries. Save Ending voltage;
    the battery becomes Charging and the match retains both readings.
 4. Once physically charged, mark Ready. The next starting reading is blank;
-   the previous match's readings remain in the match queue. An outstanding
+   the previous match's readings remain in the battery card's Match history. An outstanding
    assignment remains reserved even after advancing the match. Release unused
    battery is only for a battery that did not run a match. To correct the latest
    returned readings before marking Ready, edit the pair in Batteries.
