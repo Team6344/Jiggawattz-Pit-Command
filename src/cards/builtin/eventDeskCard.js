@@ -160,9 +160,10 @@ export function createEventDeskCard() {
         const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery?" · "+m.battery.label:"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger"));list.append(row);
       });
       const file=h("input",{type:"file",accept:".csv,.json,text/csv,application/json",style:"display:none",onchange:async(e)=>{
-        try{const f=e.target.files?.[0];if(!f)return;if(f.size>2*1024*1024)throw Error("Schedule file too large");let incoming;const data=await f.text();if(f.name.toLowerCase().endsWith(".json"))incoming=normalizeDesk(JSON.parse(data)).matches;else incoming=parseCsv(data);
-          if(!incoming.length)throw Error("No valid matches found");if(!window.confirm("Append "+incoming.length+" matches to the queue?"))return;
-          desk.matches.push(...incoming.map(m=>{const {battery,...schedule}=m;void battery;return {...schedule,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false};}));desk=normalizeDesk(desk);persist();message="Imported "+incoming.length+" matches.";draw();
+        try{
+          const f=e.target.files?.[0];if(!f)return;
+          if(f.size>2*1024*1024)throw Error("Schedule file too large");
+          importSchedule(f.name,await f.text());
         }catch(err){message=err.message;draw();}
       }});
       const schedulePanel=h("div",{class:"desk-schedule-panel",hidden:"",role:"group","aria-label":"Schedule setup"},
@@ -179,6 +180,26 @@ export function createEventDeskCard() {
       heading.querySelector(".desk-heading-tools").append(scheduleToggle);
       root.replaceChildren(heading,schedulePanel,main,...(message?[h("p",{class:"desk-message",role:"status",text:message})]:[]),list);
     };
+    const importSchedule=(filename,text)=>{
+      if(!element.isConnected)return false;
+      try{
+        const name=String(filename||"").toLowerCase();
+        if(!name.endsWith(".csv")&&!name.endsWith(".json"))throw Error("Choose a .csv or .json schedule file.");
+        if(typeof text!=="string"||text.length>2*1024*1024)throw Error("Schedule file too large or unreadable.");
+        const data=text.replace(/^\ufeff/,"");
+        const incoming=name.endsWith(".json")?normalizeDesk(JSON.parse(data)).matches:parseCsv(data);
+        if(!incoming.length)throw Error("No valid matches found");
+        if(!window.confirm("Append "+incoming.length+" matches to the queue?")){message="Import cancelled.";draw();return false;}
+        const previous=desk;
+        desk=normalizeDesk({...desk,matches:[...desk.matches,...incoming.map(m=>{
+          const {battery,...schedule}=m;void battery;
+          return {...schedule,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false};
+        })]});
+        if(!persist()){desk=previous;draw();return false;}
+        message="Imported "+incoming.length+" matches.";draw();return true;
+      }catch(err){message=err.message;draw();return false;}
+    };
+    window.PitCommandImportSchedule=importSchedule;
     const editor=(existing)=>{
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;

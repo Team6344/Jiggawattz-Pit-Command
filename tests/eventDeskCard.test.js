@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { normalizeDesk, isReady, installBackupApi, matchesFromTba, createEventDeskCard, getEventName, setEventName } from "../src/cards/builtin/eventDeskCard.js";
 describe("offline event desk",()=>{
  it("starts each match unready and requires every check plus sign-off",()=>{
@@ -76,4 +76,27 @@ it("saves event name independently of schedule, refreshes display, preserves pri
   installBackupApi();
   expect(window.PitCommandBackup().event.matches).toEqual(original.matches);
   el.remove();
+});
+
+
+it("imports native-selected CSV/JSON through the same parser, rejects other types, preserves existing queue",()=>{
+  localStorage.clear();
+  localStorage.setItem("team6344-event-desk-v1",JSON.stringify({name:"Event",matches:[{id:"q1",label:"Q1",signedBy:"MR",checks:[true,true,true,true,true]}]}));
+  const el=document.createElement("div");document.body.append(el);
+  createEventDeskCard().render(el);installBackupApi();
+  const original=window.PitCommandBackup().event;
+  expect(window.PitCommandImportSchedule("not-a-schedule.txt","match,time\nQ2,10:00 AM")).toBe(false);
+  expect(window.PitCommandBackup().event).toEqual(original);
+  expect(el.textContent).toContain("Choose a .csv or .json");
+  const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
+  try{
+    expect(window.PitCommandImportSchedule("test.CSV","\ufeffmatch,time,alliance,partners,opponents\nQ2,10:00 AM,blue,254,118")).toBe(true);
+    expect(window.PitCommandImportSchedule("test.json",'{"matches":[{"label":"Q3"}]}')).toBe(true);
+    const saved=window.PitCommandBackup().event;
+    expect(saved.matches.map(m=>m.label)).toEqual(["Q1","Q2","Q3"]);
+    expect(saved.matches[0]).toEqual(original.matches[0]);
+    confirm.mockReturnValue(false);
+    expect(window.PitCommandImportSchedule("another.csv","match\nQ4")).toBe(false);
+    expect(window.PitCommandBackup().event).toEqual(saved);
+  }finally{confirm.mockRestore();el.remove();}
 });

@@ -31,7 +31,7 @@ import org.json.*;
 public class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String ROOT="https://"+HOST+"/app/";
-    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103;
+    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
     private LinearLayout bar;
@@ -110,7 +110,15 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params){
-                if(chooser!=null) chooser.onReceiveValue(null); chooser=callback;
+                if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}
+                if(isScheduleChooser(params.getAcceptTypes())){
+                    // The system may classify a CSV as text/plain, octet-stream,
+                    // or a vendor spreadsheet MIME. Do not filter it out.
+                    callback.onReceiveValue(null);
+                    chooseSchedule();
+                    return true;
+                }
+                chooser=callback;
                 try {startActivityForResult(params.createIntent(),PICK); return true;}
                 catch(Exception ex){chooser.onReceiveValue(null); chooser=null; return false;}
             }
@@ -202,10 +210,11 @@ public class MainActivity extends Activity {
 
     private void showMore(){
         new AlertDialog.Builder(this).setTitle("More")
-            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Sync details"},(dialog,which)->{
+            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Import match schedule","Sync details"},(dialog,which)->{
                 if(which==0)exportBackup();
                 else if(which==1)importBackup();
                 else if(which==2)exportBatteryHistory();
+                else if(which==3)chooseSchedule();
                 else if(bluetoothSync!=null)bluetoothSync.diagnostics();
             }).setNegativeButton("Close",null).show();
     }
@@ -261,6 +270,48 @@ public class MainActivity extends Activity {
             } catch(Exception e){pendingExport=null;toast("Could not prepare battery history CSV");}
         });
     }
+    private static boolean isScheduleChooser(String[] acceptTypes){
+        if(acceptTypes!=null)for(String type:acceptTypes){
+            if(type!=null&&type.toLowerCase(java.util.Locale.ROOT).contains("csv"))return true;
+        }
+        return false;
+    }
+    private void chooseSchedule(){
+        try{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i,SCHEDULE_PICK);
+        }catch(Exception e){toast("Could not open the document picker");}
+    }
+    private void readSchedule(Uri uri){
+        // Only read the explicit document granted by Android's picker. No
+        // storage permission or broad WebView content access is required.
+        try{
+            if(!"content".equals(uri.getScheme()))throw new IOException();
+            String name=null;
+            try(android.database.Cursor cursor=getContentResolver().query(uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+                if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
+            }
+            if(name==null)throw new IOException();
+            String lower=name.toLowerCase(java.util.Locale.ROOT);
+            if(!lower.endsWith(".csv")&&!lower.endsWith(".json")){toast("Choose a .csv or .json schedule file");return;}
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                if(in==null)throw new IOException();
+                byte[] buffer=new byte[8192];int n;
+                while((n=in.read(buffer))!=-1){
+                    if(bytes.size()+n>2*1024*1024){toast("Schedule file too large");return;}
+                    bytes.write(buffer,0,n);
+                }
+            }
+            String text=bytes.toString("UTF-8");
+            web.evaluateJavascript("window.PitCommandImportSchedule ? window.PitCommandImportSchedule("+JSONObject.quote(name)+","+JSONObject.quote(text)+") : null",
+                response->{if("null".equals(response))toast("Open Event Desk before importing a schedule");});
+        }catch(Exception e){toast("Could not read the selected schedule");}
+    }
     private void importBackup(){
         new android.app.AlertDialog.Builder(this).setTitle("Restore backup").setMessage("The chosen backup replaces the current event and pit notes. Export your current records first if you need them.")
         .setNegativeButton("Cancel",null).setPositiveButton("Choose backup",(d,w)->{
@@ -269,6 +320,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==SCHEDULE_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)readSchedule(data.getData());return;}
         if(request==PICK && chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data)); chooser=null; return;}
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();

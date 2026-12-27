@@ -163,3 +163,13 @@ exports of the same match. Counts are for stored matches, not lifetime cycles.
 Voltage drop alone cannot determine retirement; compare measurements made
 under comparable conditions and separately track actual capacity and internal
 resistance from appropriate battery testing equipment.
+
+### Android schedule file selection
+
+The schedule picker opens local documents with no MIME restriction because
+Android providers classify CSV files inconsistently. It validates the
+selected filename (.csv/.json) and 2 MiB limit, reads only that explicitly
+chosen document through the system content resolver, and invokes the same
+offline parser/confirmation as the web importer. Other file pickers are
+unchanged. More → Import match schedule is an additional native entry point.
+No broad storage permissions or WebView content access are enabled.

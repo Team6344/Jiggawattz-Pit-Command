@@ -149,6 +149,13 @@ try {
     await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.dismiss());
     await page.getByRole("button",{name:"Load TBA event",exact:true}).click();
+    // The native document picker passes selected, bounded file bytes to
+    // exactly the same importer. A wildcard picker must never accept .txt.
+    assert.equal(await page.evaluate(()=>window.PitCommandImportSchedule("sample.txt","match\nQ4")),false);
+    assert.equal(await page.locator(".desk-row").filter({hasText:"Q4"}).count(),0);
+    page.once("dialog",dialog=>dialog.accept());
+    assert.equal(await page.evaluate(()=>window.PitCommandImportSchedule("sample.CSV","\ufeffmatch,time,alliance\nQ4,12:00 PM,red")),true);
+    await page.locator(".desk-row").filter({hasText:"Q4"}).waitFor();
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();
