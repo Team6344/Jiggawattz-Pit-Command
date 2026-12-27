@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe,it,expect,beforeEach } from "vitest";
-import { loadRole,saveRole,setCrewCheck,roleSections,signCrew,crewReady,crewRoleSigned,canEditBattery,ROLES,invalidateElectrical } from "../src/core/pitRoles.js";
+import { CHECK_LABELS, loadRole,saveRole,setCrewCheck,roleSections,signCrew,crewReady,crewRoleSigned,canEditBattery,ROLES,invalidateElectrical } from "../src/core/pitRoles.js";
 import { emptyPeer,capturePeer,planPeer,materializePeer } from "../src/core/pitSync.js";
 const ids=["aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa","bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb","cccccccc-cccc-4ccc-cccc-cccccccccccc","dddddddd-dddd-4ddd-dddd-dddddddddddd"];
-const match=()=>({id:"q1",label:"Q1",time:"9:00 AM",alliance:"red",partners:"",opponents:"",checks:[false,false,false,false,false],signedBy:"",signedAt:"",finished:false});
+const match=()=>({id:"q1",label:"Q1",time:"9:00 AM",alliance:"red",partners:"",opponents:"",checks:CHECK_LABELS.map(()=>false),signedBy:"",signedAt:"",finished:false});
 const backup=m=>({format:"team6344-pitcommand-v1",event:{name:"Practice",matches:[m]},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[]}});
 const sign=(m,r,n)=>signCrew(m,r,r,n,{junction:r==="drive",token:r+"-"+n});
 const complete=(m,r,name)=>{for(const i of ROLES[r].checks)setCrewCheck(m,r,i,true);return sign(m,r,name);};
@@ -24,7 +24,7 @@ describe("role workflow",()=>{
  });
  it("needs each actual signoff and Junction drive approval",()=>{
    const m=match();complete(m,"mechanical","M");complete(m,"electrical","E");complete(m,"controls","C");
-   setCrewCheck(m,"drive",4,true);
+   for(const i of ROLES.drive.checks)setCrewCheck(m,"drive",i,true);
    expect(signCrew(m,"drive","drive","D",{junction:false}).ok).toBe(false);
    expect(sign(m,"drive","D").ok).toBe(true);expect(crewReady(m)).toBe(true);
    setCrewCheck(m,"mechanical",0,false);expect(crewReady(m)).toBe(false);
@@ -53,6 +53,7 @@ describe("role workflow",()=>{
    const m=materializePeer(hub).event.matches[0];
    for(const role of ["mechanical","electrical","controls"])expect(crewRoleSigned(m,role)).toBe(true);
    expect(crewReady(m)).toBe(false);expect(complete(m,"drive","D").ok).toBe(true);
+   expect(m.checks).toEqual(CHECK_LABELS.map(()=>true));
    hub=capturePeer(hub,backup(m));
    for(let i=0;i<3;i++){const p=planPeer(spokes[i],hub);expect(p.conflicts).toEqual([]);expect(crewReady(p.backup.event.matches[0])).toBe(true);expect(p.backup.event.matches[0].battery.id).toBe("b1");spokes[i]=p.state;hub=planPeer(hub,p.state).state;}
    // A later new mechanical signature invalidates only the final approval.
@@ -86,4 +87,25 @@ describe("role workflow",()=>{
    expect(crewRoleSigned(resolved.backup.event.matches[0],"controls")).toBe(true);
    expect(planPeer(b,resolved.state).conflicts).toEqual([]);
  });
+});
+
+it("requires every new assigned task and invalidates only owning and final approvals",()=>{
+  const m=match();
+  expect(CHECK_LABELS.slice(5)).toEqual(["Starting position","Auton Selected","Bumper Color Checked","Guarding Checked","Drive test","Programming changes"]);
+  const oldCheck=[["mechanical",0],["mechanical",3],["controls",2],["drive",4]];
+  for(const [r,i] of oldCheck)setCrewCheck(m,r,i,true);
+  for(const r of ["mechanical","controls","drive"])expect(sign(m,r,"X").ok).toBe(false);
+  expect(setCrewCheck(m,"electrical",7,true)).toBe(false);
+  expect(setCrewCheck(m,"mechanical",5,true)).toBe(false);
+  for(const r of ["mechanical","electrical","controls","drive"])expect(complete(m,r,r[0]).ok).toBe(true);
+  expect(crewReady(m)).toBe(true);
+  setCrewCheck(m,"controls",10,false);
+  expect(crewRoleSigned(m,"controls")).toBe(false);
+  expect(crewRoleSigned(m,"drive")).toBe(false);
+  expect(crewRoleSigned(m,"mechanical")).toBe(true);
+  expect(crewRoleSigned(m,"electrical")).toBe(true);
+  expect(complete(m,"controls","C2").ok).toBe(true);
+  expect(crewReady(m)).toBe(false);
+  expect(complete(m,"drive","D2").ok).toBe(true);
+  expect(crewReady(m)).toBe(true);
 });

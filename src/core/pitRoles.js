@@ -4,12 +4,19 @@ import { appNow } from "./junctionTime.js";
 export const ROLE_EVENT="jiggagrid:pit-role";
 export const ROLE_KEY="pitCrewRole";
 export const ROLE_IDS=["mechanical","electrical","controls","drive"];
+// Existing five indices are immutable for prior backups. New tasks append;
+ // each extra belongs to exactly one independently merged role.
+export const LEGACY_CHECK_COUNT=5;
+export const CHECK_LABELS=[
+  "Mechanical inspection","Electrical / battery","Software & controls","Bumpers and inspection","Drive team ready",
+  "Starting position","Auton Selected","Bumper Color Checked","Guarding Checked","Drive test","Programming changes"
+];
 export const ROLES={
-  all:{label:"Admin",checks:[0,1,2,3,4],description:"All checks, battery and schedule controls; can sign every role."},
-  mechanical:{label:"Mechanical",checks:[0,3],description:"Mechanical inspection and bumpers."},
+  all:{label:"Admin",checks:CHECK_LABELS.map((_,i)=>i),description:"All checks, battery and schedule controls; can sign every role."},
+  mechanical:{label:"Mechanical",checks:[0,3,7,8],description:"Mechanical inspection, bumpers, bumper color and guarding."},
   electrical:{label:"Electrical",checks:[1],description:"Electrical checks, battery assignment and measurements."},
-  controls:{label:"Controls",checks:[2],description:"Software and controls."},
-  drive:{label:"Drive team",checks:[4],description:"Final readiness sign-off and match management at Junction."},
+  controls:{label:"Controls",checks:[2,9,10],description:"Software, drive test and programming changes reviewed."},
+  drive:{label:"Drive team",checks:[4,5,6],description:"Starting position, autonomous selected and final readiness at Junction."},
 };
 export const normalizeRole=value=>Object.hasOwn(ROLES,value)?value:"all";
 export const loadRole=()=>normalizeRole(readString(ROLE_KEY));
@@ -47,16 +54,20 @@ export function crewBasis(match){
   const sig=match.crew||{};
   return JSON.stringify(["mechanical","electrical","controls"].map(role=>sig[role]?.token||"").concat([match.battery?.id||"",match.battery?.startVoltage||""]));
 }
-export function crewRoleSigned(match,role){
+export function crewRoleSigned(match,role,legacy=false){
   const sig=match?.crew?.[role];
-  if(!sig||!ROLES[role].checks.every(i=>match.checks?.[i]))return false;
-  if(role==="drive")return preDriveReady(match)&&sig.basis===crewBasis(match);
+  // Legacy completed matches remain historical evidence. New tasks cannot
+  // retroactively invalidate them, but every upcoming match needs the full list.
+  const required=legacy||match?.finished?ROLES[role].checks.filter(i=>i<LEGACY_CHECK_COUNT):ROLES[role].checks;
+  if(!sig||!required.every(i=>match.checks?.[i]))return false;
+  if(role==="drive")return preDriveReady(match,legacy)&&sig.basis===crewBasis(match);
   return true;
 }
-export const preDriveReady=match=>["mechanical","electrical","controls"].every(role=>crewRoleSigned(match,role));
-export function crewReady(match){return !!match?.crew&&crewRoleSigned(match,"drive");}
+export const preDriveReady=(match,legacy=false)=>["mechanical","electrical","controls"].every(role=>crewRoleSigned(match,role,legacy));
+export function crewReady(match,legacy=false){return !!match?.crew&&crewRoleSigned(match,"drive",legacy);}
 export function setCrewCheck(match,role,index,value){
-  if(!ownsCheck(role,index)||match.finished||match.checks[index]===value)return false;
+  if(!ownsCheck(role,index)||match.finished||Boolean(match.checks[index])===Boolean(value))return false;
+  match.checks=CHECK_LABELS.map((_,i)=>Boolean(match.checks[i]));
   if(role!=="all"||match.crew){
     const crew=ensureCrew(match);
     delete crew[owner(index)];
@@ -90,14 +101,16 @@ export function matchParts(m){
   return {
     schedule:{id:m.id,label:m.label,time:m.time,alliance:m.alliance,partners:m.partners,opponents:m.opponents,finished:m.finished},
     mode:{crew:!!m.crew},
-    mechanical:{checks:[m.checks[0],m.checks[3]],signature:crew.mechanical||null},
-    electrical:{check:m.checks[1],battery:m.battery||null,signature:crew.electrical||null},
-    controls:{check:m.checks[2],signature:crew.controls||null},
-    drive:{check:m.checks[4],signature:crew.drive||null,signedBy:m.crew?"":m.signedBy,signedAt:m.crew?"":m.signedAt},
+    mechanical:{checks:ROLES.mechanical.checks.map(i=>Boolean(m.checks[i])),signature:crew.mechanical||null},
+    electrical:{checks:ROLES.electrical.checks.map(i=>Boolean(m.checks[i])),battery:m.battery||null,signature:crew.electrical||null},
+    controls:{checks:ROLES.controls.checks.map(i=>Boolean(m.checks[i])),signature:crew.controls||null},
+    drive:{checks:ROLES.drive.checks.map(i=>Boolean(m.checks[i])),signature:crew.drive||null,signedBy:m.crew?"":m.signedBy,signedAt:m.crew?"":m.signedAt},
   };
 }
 export function combineMatchParts(p){
-  const m={...p.schedule,checks:[p.mechanical.checks[0],p.electrical.check,p.controls.check,p.mechanical.checks[1],p.drive.check],signedBy:p.drive.signedBy,signedAt:p.drive.signedAt};
+  const checks=CHECK_LABELS.map(()=>false);
+  for(const role of ROLE_IDS)ROLES[role].checks.forEach((i,n)=>checks[i]=Boolean(p[role].checks[n]));
+  const m={...p.schedule,checks,signedBy:p.drive.signedBy,signedAt:p.drive.signedAt};
   if(p.electrical.battery)m.battery=p.electrical.battery;
   if(p.mode.crew||ROLE_IDS.some(r=>p[r].signature)){
     m.crew={};

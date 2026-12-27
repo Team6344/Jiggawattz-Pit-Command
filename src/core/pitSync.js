@@ -3,7 +3,7 @@
 // No wall-clock ordering or automatic last-writer-wins for competing edits.
 import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
 import { SECTIONS, normalizeItem, batteryNameKey } from "../data/pitNotes.js";
-import { MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
+import { LEGACY_CHECK_COUNT, MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
 import { refreshCommittedPitData } from "./pitRefresh.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
@@ -90,7 +90,13 @@ export function validatePeer(state) {
     if(!object(r)||!Number.isSafeInteger(r.rank)||r.rank<0||!object(r.clock))fail("Invalid sync record");
     const clock=validateClock(r.clock);
     const value=normalizeValue(key,r.value);
-    if(!eq(value,r.value))fail("Invalid or noncanonical sync data");
+    if(!eq(value,r.value)){
+      // Upgrade previously persisted five-check records without changing
+      // identity, rank, causal clocks, tombstones or completion history.
+      // The OLD record must be canonical under the exact old checklist.
+      const legacy=groupOf(key)==="match"&&Array.isArray(r.value?.checks)&&r.value.checks.length===LEGACY_CHECK_COUNT;
+      if(!legacy||!eq(normalizeDesk({matches:[r.value]},{legacyChecks:true}).matches[0],r.value))fail("Invalid or noncanonical sync data");
+    }
     const parts=groupOf(key)==="match"&&value!==null?Object.fromEntries(MATCH_PARTS.map(part=>{
       const c=validateClock(r.parts?.[part]);
       for(const [d,n] of Object.entries(c))if(n>(clock[d]||0))fail("Invalid match role revision");
@@ -171,7 +177,7 @@ export function materializePeer(state) {
 function describePart(part,value){
   if(part==="schedule")return value.label+" · "+(value.time||"TBD")+" · "+(value.alliance||"Unassigned")+" · "+(value.finished?"Complete":"Upcoming");
   if(part==="mode")return value.crew?"Role-based checks":"Admin single sign-off";
-  const checked=part==="mechanical"?value.checks.filter(Boolean).length+"/2":(value.check?"1/1":"0/1");
+  const checked=value.checks.filter(Boolean).length+"/"+value.checks.length;
   const sign=value.signature?"Signed by "+value.signature.by+" ("+value.signature.at+")":value.signedBy?"Signed by "+value.signedBy:"Unsigned";
   const battery=value.battery?" · Battery "+value.battery.label+" "+value.battery.startVoltage+"→"+(value.battery.endVoltage||"?")+" V":"";
   return checked+" checked · "+sign+battery;

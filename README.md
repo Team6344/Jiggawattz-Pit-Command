@@ -9,7 +9,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0 Lab Beta 5 — role-based pit crew (test only)
+## JiggaGrid 2.0 Lab Beta 6 — role-based pit crew (test only)
 
 This branch experiments with tablet-local Admin, Mechanical, Electrical,
 Controls and Drive Team roles with focused tools, offline field imagery and direct local 3D model access. It uses a separate Android package and Bluetooth

@@ -155,3 +155,29 @@ unchanged sign-off outline remain mounted, without a blank screen flash.
 Open match and battery-roster drafts defer background merges, as does
 active text entry or the Drive completion dialog. A recovery reload is
 retained only for a failed UI refresh or incomplete transaction.
+
+### Beta 6 permanent per-match readiness tasks
+
+Existing checks keep the same IDs and indices. Six additional checks start
+unchecked on each match and are editable only by their role or Admin:
+
+- Drive: Starting position, Auton Selected.
+- Mechanical: Bumper Color Checked, Guarding Checked.
+- Controls: Drive test, Programming changes (reviewed, including no changes).
+- Electrical: unchanged.
+
+The original shared status checks remain visible; role-specific extra tasks
+are displayed on their assigned role and on Admin. All eleven checks count
+toward overall readiness. Sign-off requires that role's own checks; changed
+checks invalidate only their owning role and, when relevant, final Drive
+approval. On upgrade, upcoming matches require the newly added checks and
+fresh approvals (Electrical's unchanged valid approval is retained); match
+history and battery measurements stay intact. Five-check peer records are
+validated under their former canonical shape before being expanded, preserving
+rank, causal clocks and tombstones. Completed old matches retain their
+historical signatures without inventing new check results.
+
+Update **every v2 Lab tablet** together. Beta 6 uses a new Bluetooth service
+UUID to prevent older five-check builds from merging with eleven-check builds.
+Existing device pairing, app package, role and data are retained; restart the
+Junction and automatic Conduits normally. Production v1.3 remains unchanged.

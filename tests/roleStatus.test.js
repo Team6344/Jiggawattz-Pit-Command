@@ -4,7 +4,7 @@ import { roleSignoffStatus,installRoleStatus } from "../src/app/roleStatus.js";
 import { saveRole,setCrewCheck,signCrew,ROLES,invalidateElectrical } from "../src/core/pitRoles.js";
 import { writeJson } from "../src/core/storage.js";
 import { EVENT_DESK_KEY } from "../src/data/batteryWorkflow.js";
-const match=()=>({id:"q1",label:"Q1",checks:[false,false,false,false,false],signedBy:"",signedAt:"",finished:false});
+const match=()=>({id:"q1",label:"Q1",checks:Array(11).fill(false),signedBy:"",signedAt:"",finished:false});
 const desk=(...matches)=>({matches});
 function sign(m,r){for(const i of ROLES[r].checks)setCrewCheck(m,r,i,true);expect(signCrew(m,r,r,"Student",{junction:true,token:r+Math.random()}).ok).toBe(true);}
 describe("role screen border",()=>{
@@ -28,7 +28,7 @@ describe("role screen border",()=>{
    expect(roleSignoffStatus(desk(m,next),"mechanical")).toBe("pending");
    expect(roleSignoffStatus(desk(m),"mechanical")).toBe("idle");
  });
- it("legacy Admin sign-off only turns Admin green",()=>{
+ it("Admin sign-off with all eleven checks only turns Admin green",()=>{
    const m=match();m.checks.fill(true);m.signedBy="Admin";m.signedAt="2026-12-27T10:00:00Z";
    expect(roleSignoffStatus(desk(m),"all")).toBe("signed");
    expect(roleSignoffStatus(desk(m),"drive")).toBe("pending");

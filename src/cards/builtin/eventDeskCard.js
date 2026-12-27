@@ -1,7 +1,7 @@
 import { registerPitRefresh } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
-import { loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, preDriveReady, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
+import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, preDriveReady, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
 import { loadNotes, saveNotes, normalizeItem, availableBatteries, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
@@ -11,21 +11,21 @@ import { currentBatteryCsv } from "../../data/batteryCsv.js";
 import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
 
 const KEY = EVENT_DESK_KEY;
-const CHECKS = ["Mechanical inspection", "Electrical / battery", "Software & controls", "Bumpers and inspection", "Drive team ready"];
 const clean = (value, length = 100) => String(value ?? "").trim().slice(0, length);
-export function normalizeDesk(raw) {
+export function normalizeDesk(raw,{legacyChecks=false}={}) {
+  const labels=legacyChecks?CHECKS.slice(0,LEGACY_CHECK_COUNT):CHECKS;
   const matches = Array.isArray(raw?.matches) ? raw.matches.slice(0, 250).map((m, i) => ({
     id: clean(m.id || String(i), 120), label: clean(m.label, 30), time: clean(m.time, 30),
     alliance: ["red", "blue"].includes(m.alliance) ? m.alliance : "",
     partners: clean(m.partners), opponents: clean(m.opponents),
-    checks: CHECKS.map((_, n) => Boolean(m.checks?.[n])), signedBy: clean(m.signedBy, 60),
+    checks: labels.map((_, n) => Boolean(m.checks?.[n])), signedBy: clean(m.signedBy, 60),
     finished: Boolean(m.finished), signedAt: clean(m.signedAt, 40),
     ...(normalizeBatteryLog(m.battery) ? { battery: normalizeBatteryLog(m.battery) } : {}),
     ...(normalizeCrew(m.crew) ? {crew:normalizeCrew(m.crew)} : {}),
   })).filter((m)=>m.label) : [];
   for(const m of matches)if(m.crew){
-    m.signedBy=crewReady(m)?m.crew.drive.by:"";
-    m.signedAt=crewReady(m)?m.crew.drive.at:"";
+    m.signedBy=crewReady(m,legacyChecks)?m.crew.drive.by:"";
+    m.signedAt=crewReady(m,legacyChecks)?m.crew.drive.at:"";
   }
   return {name: clean(raw?.name, 120), matches};
 }
@@ -41,7 +41,7 @@ export function setEventName(value) {
   window.dispatchEvent(new CustomEvent(EVENT_NAME_CHANGED));
   return true;
 }
-export function isReady(m) { return m?.crew?crewReady(m):Boolean(m && m.signedBy && m.checks?.length === CHECKS.length && m.checks.every(Boolean)); }
+export function isReady(m) { return m?.crew?crewReady(m):Boolean(m && m.signedBy && (m.finished?m.checks?.slice(0,LEGACY_CHECK_COUNT).every(Boolean):m.checks?.length === CHECKS.length && m.checks.every(Boolean))); }
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k,v] of Object.entries(props)) {
@@ -240,7 +240,9 @@ export function createEventDeskCard() {
         matchTitle.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})));
         matchHeader.append(h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
         const checks=h("div",{class:"desk-checks"});
-        CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!ownsCheck(role,index),onchange:(e)=>{
+        CHECKS.forEach((label,index)=>{
+          if(index>=LEGACY_CHECK_COUNT&&!ownsCheck(role,index))return;
+          checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!ownsCheck(role,index),onchange:(e)=>{
           const before=structuredClone(current);
           if(!setCrewCheck(current,loadRole(),index,e.target.checked))return;
           if(before.signedBy)sign.value="";
@@ -249,7 +251,7 @@ export function createEventDeskCard() {
           status.className="desk-status not-ready";status.textContent="ROBOT NOT READY";signed.textContent="Not signed off";
           progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";
           if(roleWorkflow)draw();
-        }}),h("span",{text:label}))));
+        }}),h("span",{text:label})));});
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...(canEditBattery(role)?[batteryPicker(current)]:role==="drive"?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||"Awaiting Electrical")+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
         if(roleWorkflow){
           const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.map(r=>{
@@ -314,7 +316,7 @@ export function createEventDeskCard() {
         const previous=desk;
         desk=normalizeDesk({...desk,matches:[...desk.matches,...incoming.map(m=>{
           const {battery,crew,...schedule}=m;void battery;void crew;
-          return {...schedule,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false};
+          return {...schedule,id:crypto.randomUUID(),checks:CHECKS.map(()=>false),signedAt:"",signedBy:"",finished:false};
         })]});
         if(!persist()){desk=previous;draw();return false;}
         message="Imported "+incoming.length+" matches.";draw();return true;

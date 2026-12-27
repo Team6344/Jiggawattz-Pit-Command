@@ -1,10 +1,11 @@
 import { describe,it,expect,beforeEach } from "vitest";
 import { emptyPeer,capturePeer,planPeer,materializePeer,installPitSyncApi,validatePeer } from "../src/core/pitSync.js";
 import { registerPitRefresh } from "../src/core/pitRefresh.js";
-import { installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
+import { crewBasis,crewRoleSigned,crewReady } from "../src/core/pitRoles.js";
+import { normalizeDesk,installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
 const A="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",B="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
 const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v2",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
-const match=(id="q3",label="Q3",overrides={})=>({id,label,time:"11:30",alliance:"red",partners:"254",opponents:"",checks:[false,false,false,false,false],signedBy:"",finished:false,signedAt:"",...overrides});
+const match=(id="q3",label="Q3",overrides={})=>({id,label,time:"11:30",alliance:"red",partners:"254",opponents:"",checks:Array(11).fill(false),signedBy:"",finished:false,signedAt:"",...overrides});
 const battery=(id,label,status="ready")=>({id,label,voltage:"12.5",cycles:"0",status,flagged:false});
 const task=(id,task)=>({id,task,component:"",partId:null,status:"pending",flagged:false});
 const peers=(data)=>{
@@ -47,7 +48,7 @@ describe("offline two-way pit sync",()=>{
    expect(planPeer(a,b).conflicts).toHaveLength(1);
    const result=planPeer(a,b,{"match:q3":A},A);
    expect(result.backup.event.matches[0].signedBy).toBe("");
-   expect(result.backup.event.matches[0].checks).toEqual([true,true,true,true,true]);
+   expect(result.backup.event.matches[0].checks).toEqual([true,true,true,true,true,false,false,false,false,false,false]);
    expect(planPeer(b,result.state).backup.event.matches[0].signedBy).toBe("");
  });
  it("recovers from one-sided application when the connection drops",()=>{
@@ -211,5 +212,39 @@ describe("committed UI refresh",()=>{
      expect(window.PitCommandBackup().notes.tasks[0].task).toBe("Repair intake");
      expect(document.body.style.pointerEvents).toBe("none");
    }finally{element.remove();document.body.style.pointerEvents="";}
+ });
+});
+
+describe("upgrade five-check peer state to eleven checks",()=>{
+ it("validates canonical prior records, retains history/tombstones/clocks and makes new tasks pending",()=>{
+   const signature=(role)=>({by:role,at:"2026-12-27T11:00:00Z",token:role+"-old"});
+   const original=match("old","Q1",{checks:Array(5).fill(true),crew:Object.fromEntries(["mechanical","electrical","controls","drive"].map(r=>[r,signature(r)]))});
+   original.crew.drive.basis=crewBasis(original);
+   original.signedBy=original.crew.drive.by;original.signedAt=original.crew.drive.at;
+   const finished={...structuredClone(original),id:"done",label:"Q2",finished:true};
+   const removed=match("removed","Q3");
+   const legacy=normalizeDesk({matches:[original,finished]},{legacyChecks:true}).matches;
+   let peer=capturePeer(emptyPeer(A),backup([...legacy,removed]));
+   peer=capturePeer(peer,backup(legacy));
+   // Recreate exact older persisted wire records with five checks and old signatures.
+   for(const m of legacy)peer.records["match:"+m.id].value=m;
+   const upgraded=validatePeer(peer);
+   for(const key of Object.keys(peer.records)){
+     expect(upgraded.records[key].clock).toEqual(peer.records[key].clock);
+     expect(upgraded.records[key].parts).toEqual(peer.records[key].parts);
+     expect(upgraded.records[key].rank).toEqual(peer.records[key].rank);
+   }
+   expect(upgraded.records["match:removed"].value).toBeNull();
+   const current=upgraded.records["match:old"].value;
+   expect(current.checks).toEqual([true,true,true,true,true,false,false,false,false,false,false]);
+   expect(current.signedBy).toBe("");
+   expect(crewRoleSigned(current,"electrical")).toBe(true);
+   expect(crewRoleSigned(current,"mechanical")).toBe(false);
+   expect(crewReady(current)).toBe(false);
+   expect(upgraded.records["match:done"].value.signedBy).toBe("drive");
+   expect(crewReady(upgraded.records["match:done"].value)).toBe(true);
+   expect(capturePeer(upgraded,materializePeer(upgraded)).records).toEqual(upgraded.records);
+   const malformed=structuredClone(peer);malformed.records["match:old"].value.label=" Q1 ";
+   expect(()=>validatePeer(malformed)).toThrow(/noncanonical/);
  });
 });
