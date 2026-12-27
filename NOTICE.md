@@ -53,6 +53,8 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 
 | 2026-12-27 | Experimental v2.0 Lab: tablet-local Admin/crew roles, per-role readiness and causal match-section merging, separate test package and transport. |
 
+| 2026-12-27 | Experimental v2.0 Beta 2: role-filtered tool tabs, programming changes, offline field view with separately licensed WPILib field bitmap, direct robot viewer import. |
+
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.
 

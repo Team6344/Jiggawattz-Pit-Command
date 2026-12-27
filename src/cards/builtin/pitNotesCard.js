@@ -18,7 +18,7 @@ import {
   TASK_STATUSES,
   updateItem,
 } from "../../data/pitNotes.js";
-import { loadRole, ROLE_EVENT, canEditBattery } from "../../core/pitRoles.js";
+import { loadRole, ROLE_EVENT, canEditBattery, roleSections } from "../../core/pitRoles.js";
 import { findRobotPart, getRobotParts, ROBOT_PARTS_EVENT } from "../../data/robotParts.js";
 import { icon } from "../../lib/icons.js";
 import { escapeHtml as esc } from "../../lib/html.js";
@@ -28,13 +28,15 @@ import { downloadBatteryCsv } from "../../data/batteryCsv.js";
 import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
 
-export const FOCUS_PART_EVENT = "pitbeacon:focus-part";
+import { renderFieldPreview, openRobotFullscreen } from "../../ui/crewFullscreen.js";
+export { FOCUS_PART_EVENT } from "../../data/robotParts.js";
 
 const SECTION_META = {
   tasks: { label: "Robot", title: "Robot Health", icon: "tool", add: "＋ Task", empty: { title: "No robot tasks yet", body: "Tap ＋ Task to log a repair, or select a part in the 3D viewer and add one there." } },
   batteries: { label: "Batteries", title: "Batteries", icon: "battery", add: "Manage roster", empty: { title: "No batteries registered", body: "Manage roster to enter each battery name once, then select batteries to update their status." } },
   parts: { label: "Parts", title: "Parts Inventory", icon: "package", add: "＋ Part", empty: { title: "No spare parts tracked", body: "Add parts with a minimum stock level to keep track of low stock." } },
-  checkins: { label: "Check-in", title: "Pit Check-in", icon: "checklist", add: "＋ Task", empty: { title: "No check-in items", body: "Add the things that must be done before each match, like inspection, bumpers and battery swap." } },
+  checkins: { label: "Programming Changes", title: "Programming Changes", icon: "checklist", add: "＋ Change", empty: { title: "No programming changes", body: "Log code updates, configuration changes and verification tasks here." } },
+  field: {label:"Field",title:"Game field",icon:"target",add:""},
 };
 const SHOW_KEYS = { tasks: "showTasks", batteries: "showBatteries", parts: "showParts", checkins: "showCheckins" };
 
@@ -54,7 +56,7 @@ export const PIT_NOTES_SETTINGS = {
   showTasks: { type: "checkbox", label: "Show Robot tasks", default: true },
   showBatteries: { type: "checkbox", label: "Show Batteries", default: true },
   showParts: { type: "checkbox", label: "Show Parts", default: true },
-  showCheckins: { type: "checkbox", label: "Show Check-in", default: true },
+  showCheckins: { type: "checkbox", label: "Show Programming Changes", default: true },
   defaultSection: {
     type: "select",
     label: "Open on",
@@ -63,10 +65,10 @@ export const PIT_NOTES_SETTINGS = {
       { value: "tasks", label: "Robot" },
       { value: "batteries", label: "Batteries" },
       { value: "parts", label: "Parts" },
-      { value: "checkins", label: "Check-in" },
+      { value: "checkins", label: "Programming Changes" },
     ],
   },
-  hideCompleted: { type: "checkbox", label: "Hide finished tasks and check-ins", default: false },
+  hideCompleted: { type: "checkbox", label: "Hide finished tasks and programming changes", default: false },
   flaggedFirst: { type: "checkbox", label: "Show flagged items first", default: true },
   compact: { type: "checkbox", label: "Compact rows", default: false },
 };
@@ -80,7 +82,8 @@ function readSettings(sdk, cardId) {
 }
 
 function visibleSections(settings) {
-  const shown = Object.keys(SECTION_META).filter((section) => settings[SHOW_KEYS[section]] !== false);
+  const role=loadRole();
+  const shown=roleSections(role).filter(section=>role!=="all"||section==="field"||settings[SHOW_KEYS[section]]!==false);
   return shown.length ? shown : ["tasks"];
 }
 
@@ -172,7 +175,7 @@ const ROW = {
   checkins(item) {
     return `<div class="checkin-row${item.completed ? " checkin-done" : ""}${item.flagged ? " flagged" : ""}" data-id="${esc(item.id)}">
       <input type="checkbox" class="checkin-check" data-action="complete" aria-label="Done" ${item.completed ? "checked" : ""}>
-      <input class="pit-input" data-field="task" placeholder="Task…" value="${esc(item.task)}">
+      <input class="pit-input" data-field="task" placeholder="Programming change…" value="${esc(item.task)}">
       <input class="pit-input checkin-assignee" data-field="assignedTo" placeholder="Who…" value="${esc(item.assignedTo)}">
       ${flagBox(item)}
       ${deleteBtn()}
@@ -233,7 +236,7 @@ function mount(element, sdk, cardId) {
 
   element.innerHTML = `<div class="pit-notes">
     <div class="pit-notes-tabs" role="tablist" data-tabs></div>
-    <div class="pit-header"><span class="pit-title" data-title></span><button type="button" class="pit-add-btn" data-action="add"></button></div>
+    <div class="pit-header"><span class="pit-title" data-title></span><button type="button" class="pit-add-btn" data-action="robot-model" hidden>3D model</button><button type="button" class="pit-add-btn" data-action="add"></button></div>
     <div class="pit-body" data-body></div>
     <datalist id="${listId}"></datalist>
   </div>`;
@@ -265,7 +268,7 @@ function mount(element, sdk, cardId) {
 
     root.querySelector("[data-tabs]").innerHTML = sections
       .map((name) => {
-        const { open, flagged } = counts[name];
+        const { open, flagged } = counts[name]||{};
         return `<button type="button" class="pit-notes-tab${name === section ? " active" : ""}" role="tab" aria-selected="${name === section}" data-action="tab" data-section="${name}">
           ${icon(SECTION_META[name].icon, 14)}<span>${SECTION_META[name].label}</span>
           ${open ? `<span class="pit-notes-count">${open}</span>` : ""}${flagged ? `<span class="pit-notes-flag" title="${flagged} flagged">${icon("flag", 11)}</span>` : ""}
@@ -276,14 +279,17 @@ function mount(element, sdk, cardId) {
     root.querySelector("[data-title]").textContent = SECTION_META[section].title;
     root.querySelector("[data-action=add]").textContent = SECTION_META[section].add;
     root.querySelector("[data-action=add]").disabled = section==="batteries"&&!canEditBattery(loadRole());
+    root.querySelector("[data-action=add]").hidden=section==="field";
+    root.querySelector("[data-action=robot-model]").hidden=section!=="tasks"||!["all","mechanical"].includes(loadRole());
 
     root.querySelector("datalist").innerHTML = getRobotParts()
       .map((part) => `<option value="${esc(part.name)}"></option>`)
       .join("");
 
-    let items = sortItems(section, notes[section], settings);
     const body = root.querySelector("[data-body]");
     body.dataset.section = section;
+    if(section==="field"){renderFieldPreview(body);return;}
+    let items = sortItems(section, notes[section], settings);
     if (section === "batteries") {
       const active = outstandingBatteryAssignments();
       const available = availableBatteries(notes);
@@ -317,7 +323,7 @@ function mount(element, sdk, cardId) {
     if (!items.length) {
       const hiddenByFilter = settings.hideCompleted && notes[section].length > 0;
       renderEmptyInfo(body, hiddenByFilter
-        ? { reason: "filtered", title: "Everything here is finished", body: "Finished items are hidden. Turn off \"Hide finished tasks and check-ins\" in this card's settings to see them." }
+        ? { reason: "filtered", title: "Everything here is finished", body: "Finished items are hidden. Turn off \"Hide finished tasks and programming changes\" in this card's settings to see them." }
         : { reason: "empty", ...SECTION_META[section].empty });
       return;
     }
@@ -335,13 +341,17 @@ function mount(element, sdk, cardId) {
     if (!button || !root.contains(button)) return;
     const action = button.dataset.action;
     const section = ctx.active;
+    if(action!=="tab"&&!roleSections(loadRole()).includes(section))return;
     if(section==="batteries"&&!canEditBattery(loadRole())&&action!=="tab"&&action!=="export-battery-csv")return;
 
     if (action === "tab") {
+      if(!roleSections(loadRole()).includes(button.dataset.section))return;
       ctx.active = button.dataset.section;
       writeString("pitNotesSection", ctx.active);
       draw();
+    } else if(action==="robot-model"){openRobotFullscreen();
     } else if (action === "add") {
+      if(section==="field")return;
       if (section === "batteries") {
         ctx.rosterMode = {}; ctx.rosterMessage = ""; draw();
         root.querySelector("[data-battery-names]")?.focus();
@@ -395,7 +405,7 @@ function mount(element, sdk, cardId) {
     } else if (action === "locate") {
       const found = rowOf(button);
       const task = found && loadNotes().tasks.find((t) => t.id === found.id);
-      if (task?.partId) window.dispatchEvent(new CustomEvent(FOCUS_PART_EVENT, { detail: { partId: task.partId } }));
+      if(task?.partId)openRobotFullscreen(task.partId);
     }
   });
 
@@ -407,7 +417,7 @@ function mount(element, sdk, cardId) {
     const found = rowOf(target);
     if (!found) return;
     const section = ctx.active;
-    if(section==="batteries"&&!canEditBattery(loadRole()))return;
+    if(!roleSections(loadRole()).includes(section)||section==="batteries"&&!canEditBattery(loadRole()))return;
 
     if (target.dataset.action === "flag") {
       const flagged = target.checked;
@@ -433,7 +443,7 @@ function mount(element, sdk, cardId) {
     const target = event.target;
     const field = target.dataset.field;
     const found = rowOf(target);
-    if (!field || !found || target.hasAttribute("data-part-link") || (ctx.active==="batteries"&&!canEditBattery(loadRole()))) return;
+    if (!roleSections(loadRole()).includes(ctx.active)||!field || !found || target.hasAttribute("data-part-link") || (ctx.active==="batteries"&&!canEditBattery(loadRole()))) return;
     save(() => updateItem(ctx.active, found.id, { [field]: target.value }));
     if (target.hasAttribute("data-restock")) {
       // The badge catches up on blur (change), so the field keeps focus while typing.
@@ -469,7 +479,7 @@ function mount(element, sdk, cardId) {
   const onStorage = (event) => {
     if (event.key === null || event.key === "pitNotes" || event.key === "robotParts" || event.key === "cardSettings") external();
   };
-  const changeRole=()=>{if(!element.isConnected){cleanup();return;}ctx.rosterMode=null;if(loadRole()==="electrical")ctx.active="batteries";draw();};
+  const changeRole=()=>{if(!element.isConnected){cleanup();return;}ctx.rosterMode=null;ctx.active=roleSections(loadRole()).includes(ctx.active)?ctx.active:null;draw();};
   window.addEventListener(ROLE_EVENT,changeRole);
   window.addEventListener(NOTES_EVENT, external);
   window.addEventListener(BATTERY_MATCH_EVENT, external);

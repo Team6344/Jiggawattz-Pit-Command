@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { describe,it,expect,beforeEach } from "vitest";
-import { loadRole,saveRole,setCrewCheck,signCrew,crewReady,crewRoleSigned,canEditBattery,ROLES,invalidateElectrical } from "../src/core/pitRoles.js";
+import { loadRole,saveRole,setCrewCheck,roleSections,signCrew,crewReady,crewRoleSigned,canEditBattery,ROLES,invalidateElectrical } from "../src/core/pitRoles.js";
 import { emptyPeer,capturePeer,planPeer,materializePeer } from "../src/core/pitSync.js";
 const ids=["aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa","bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb","cccccccc-cccc-4ccc-cccc-cccccccccccc","dddddddd-dddd-4ddd-dddd-dddddddddddd"];
 const match=()=>({id:"q1",label:"Q1",time:"9:00 AM",alliance:"red",partners:"",opponents:"",checks:[false,false,false,false,false],signedBy:"",signedAt:"",finished:false});
@@ -9,6 +9,13 @@ const sign=(m,r,n)=>signCrew(m,r,r,n,{junction:r==="drive",token:r+"-"+n});
 const complete=(m,r,name)=>{for(const i of ROLES[r].checks)setCrewCheck(m,r,i,true);return sign(m,r,name);};
 describe("role workflow",()=>{
  beforeEach(()=>localStorage.clear());
+ it("limits the tools for each crew role, including field and programming changes",()=>{
+   expect(roleSections("mechanical")).toEqual(["tasks","parts"]);
+   expect(roleSections("controls")).toEqual(["checkins"]);
+   expect(roleSections("electrical")).toEqual(["batteries"]);
+   expect(roleSections("drive")).toEqual(["field"]);
+   expect(roleSections("all")).toEqual(["tasks","batteries","parts","checkins","field"]);
+ });
  it("saves local tablet role; electrical owns battery inputs",()=>{
    expect(loadRole()).toBe("all");expect(saveRole("electrical")).toBe(true);
    expect(loadRole()).toBe("electrical");expect(canEditBattery("electrical")).toBe(true);expect(canEditBattery("drive")).toBe(false);

@@ -142,7 +142,7 @@ function describe(key,r) {
   if(g==="batteries")return `${v.label||"Unnamed battery"} · ${v.voltage||"?"} V${v.nextStartVoltage ? " · Next start "+v.nextStartVoltage+" V" : ""} · ${v.cycles} cycles · ${v.status}${v.flagged?" · Flagged":""}`;
   if(g==="parts")return `${v.name||"Unnamed part"} · Qty ${v.quantity} · Min ${v.minStock}${v.flagged?" · Flagged":""}`;
   if(g==="tasks")return `${v.task||"Unnamed task"} · ${v.component||"No component"} · ${v.status}${v.flagged?" · Flagged":""}`;
-  return `${v.task||"Unnamed check-in"} · ${v.assignedTo||"Unassigned"} · ${v.completed?"Complete":"Pending"}${v.flagged?" · Flagged":""}`;
+  return `${v.task||"Unnamed programming change"} · ${v.assignedTo||"Unassigned"} · ${v.completed?"Complete":"Pending"}${v.flagged?" · Flagged":""}`;
 }
 export function materializePeer(state) {
   const v=validatePeer(state);

@@ -226,7 +226,7 @@ export function createEventDeskCard() {
           progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";
           if(roleWorkflow)draw();
         }}),h("span",{text:label}))));
-        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,batteryPicker(current),checks);
+        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...(canEditBattery(role)?[batteryPicker(current)]:role==="drive"?[h("div",{class:"desk-battery-summary",text:"Battery: "+(current.battery?.label||"Awaiting Electrical")})]:[]),checks);
         if(roleWorkflow){
           const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.map(r=>{
             const complete=crewRoleSigned(current,r),who=current.crew?.[r]?.by;
@@ -254,7 +254,7 @@ export function createEventDeskCard() {
       }
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
-        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery?" · "+m.battery.label:"")}),...(manage?[button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger")]:[]));list.append(row);
+        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery&&(canEditBattery(role)||role==="drive")?" · "+m.battery.label:"")}),...(manage?[button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger")]:[]));list.append(row);
       });
       const file=h("input",{type:"file",accept:".csv,.json,text/csv,application/json",style:"display:none",onchange:async(e)=>{
         try{

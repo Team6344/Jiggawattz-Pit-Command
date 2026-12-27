@@ -1,4 +1,4 @@
-/* global URL, localStorage, console, window, process */
+/* global URL, localStorage, console, window, process, document, indexedDB */
 // SPDX-License-Identifier: GPL-3.0-only
 // Real-browser layout check for the Android-bundled web surface. Native
 // toolbar, Android keyboard and radio still require a physical Lab tablet.
@@ -12,8 +12,8 @@ import { releaseBadgeText } from "../src/app/releaseChannel.js";
 const origin = "https://appassets.androidplatform.net";
 const dist = resolve("dist");
 const expectedBadge=releaseBadgeText(JSON.parse(await readFile("package.json","utf8")).version);
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
-const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH}: {}) });
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".webp":"image/webp", ".wasm":"application/wasm", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
+const browser = await chromium.launch({ headless: true, args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"], ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH}: {}) });
 try {
   for (const [width, height, scale] of [[1280,800,1], [800,1280,1], [960,600,2], [600,960,2]]) {
     const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: scale, hasTouch: true });
@@ -229,13 +229,33 @@ try {
     assert.equal(await page.locator("#eventName").isEnabled(),false);
     await page.locator("#savebutton").click();
     assert.equal(await page.locator("#settingscontainer").isVisible(),false);
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).count(),0);
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["tasks","parts"]);
+    assert.equal(await page.getByRole("button",{name:"3D model",exact:true}).isVisible(),true);
+    if(width===1280){
+      await page.getByRole("button",{name:"3D model",exact:true}).click();
+      const viewer=page.frameLocator(".crew-robot-container iframe");
+      await viewer.getByText(/robot-viewer-demo.urdf ·/).waitFor({timeout:25000});
+      await viewer.locator("#rbvFile").setInputFiles({name:"JiggaGrid-Test-Robot.glb",mimeType:"model/gltf-binary",buffer:await readFile("tests/fixtures/JiggaGrid-Test-Robot.glb")});
+      await viewer.getByText(/JiggaGrid-Test-Robot.glb ·/).waitFor({timeout:25000});
+      // Wait for the exact selected model bytes to be committed to IndexedDB.
+      await page.waitForFunction(async()=>await new Promise(resolve=>{
+        const req=indexedDB.open("pitbeacon-robot-viewer-v2",1);
+        req.onerror=()=>resolve(false);req.onsuccess=()=>{const db=req.result;const get=db.transaction("models","readonly").objectStore("models").get("last");get.onsuccess=()=>{resolve(get.result?.files?.[0]?.name==="JiggaGrid-Test-Robot.glb");db.close();};get.onerror=()=>{db.close();resolve(false);};};
+      }),{},{timeout:15000});
+      await page.getByRole("button",{name:"Back",exact:true}).click();
+      await page.getByRole("button",{name:"3D model",exact:true}).click();
+      await page.frameLocator(".crew-robot-container iframe").getByText(/JiggaGrid-Test-Robot.glb ·/).waitFor({timeout:25000});
+      await page.getByRole("button",{name:"Back",exact:true}).click();
+      console.log("PASS real GLB import and reopen");
+    }
     await page.getByLabel("Mechanical inspection",{exact:true}).check();
     await page.getByLabel("Bumpers and inspection",{exact:true}).check();
     await signRole("Mechanical","ME");
     assert.match(await page.locator('[data-crew-role="mechanical"]').innerText(),/✓ ME/);
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
     await role("electrical");
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["batteries"]);
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
     await page.getByRole("button",{name:"Ready",exact:true}).click();
     await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
@@ -245,12 +265,31 @@ try {
     await signRole("Electrical","EL");
     assert.match(await page.locator('[data-crew-role="electrical"]').innerText(),/✓ EL/);
     await role("controls");
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["checkins"]);
+    assert.match(await page.locator(".pit-title").innerText(),/Programming Changes/);
+    await page.getByRole("button",{name:"＋ Change",exact:true}).click();
+    await page.getByPlaceholder("Programming change…").fill("Test autonomous path");
+    assert.equal(await page.getByPlaceholder("Programming change…").inputValue(),"Test autonomous path");
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
     await page.getByLabel("Software & controls",{exact:true}).check();
     await signRole("Controls","CO");
     assert.match(await page.locator('[data-crew-role="controls"]').innerText(),/✓ CO/);
     await role("drive");
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["field"]);
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).count(),0);
+    assert.ok(await page.locator(".desk-battery-summary").isVisible());
+    const field=page.getByRole("button",{name:"Open game field full screen"});
+    await field.click();
+    await page.locator(".crew-fullscreen-field img").waitFor();
+    await page.waitForFunction(()=>document.querySelector(".crew-fullscreen-image")?.naturalWidth>0);
+    const box=await page.locator(".crew-fullscreen-field").boundingBox();
+    assert.ok(box&&box.width>=width-2&&box.height>=height-2,"Field overlay covers viewport");
+    if(width===1280){
+      await page.reload();await page.locator(".crew-fullscreen-field").waitFor();
+      await page.waitForFunction(()=>document.querySelector(".crew-fullscreen-image")?.naturalWidth>0);
+    }
+    await page.getByRole("button",{name:"Back",exact:true}).click();
+    assert.equal(await page.locator(".crew-fullscreen").count(),0);
     await page.getByLabel("Drive team ready",{exact:true}).check();
     await signRole("Drive team","DR");
     assert.match(await page.locator(".event-desk > .desk-message").last().innerText(),/Central Junction/);
@@ -270,6 +309,15 @@ try {
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await role("all");
     assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Admin");
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["tasks","batteries","parts","checkins","field"]);
+    await page.locator(".pit-notes-tab[data-section=field]").click();
+    if(width===1280){
+      await page.locator('.pit-body input[type=file]').setInputFiles({name:"Practice field.webp",mimeType:"image/webp",buffer:await readFile("dist/fields/2026-rebuilt.webp")});
+      await page.getByText("Field image saved locally.").waitFor();
+      assert.match(await page.locator(".crew-field-title").innerText(),/Practice field/);
+      await page.getByRole("button",{name:"Use bundled field",exact:true}).click();
+      await page.getByText("Bundled field restored.").waitFor();
+    }
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),5);
     assert.equal(await page.locator(".crew-sign-actions button").count(),4);
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).isVisible(),true);

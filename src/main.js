@@ -29,6 +29,7 @@ import { createRobotViewerCard } from "./cards/builtin/robotViewerCard.js";
 import { createStatsCard } from "./cards/builtin/statsCard.js";
 import { installSidewaysWheel } from "./cards/builtin/autoScroll.js";
 import { installNotificationBridge } from "./core/notifications.js";
+import { installCrewFullscreen } from "./ui/crewFullscreen.js";
 import { startClock } from "./app/clock.js";
 import { installTeamDataBridge, restoreSnapshot, startPolling } from "./app/polling.js";
 import { initConnectionStatus } from "./app/connectionStatus.js";
@@ -80,6 +81,7 @@ function start() {
   renderLayout();
   initCardStatus();
 
+  installCrewFullscreen();
   startClock();
   // Show the last saved event data immediately, then refresh from the network.
   restoreSnapshot().finally(startPolling);

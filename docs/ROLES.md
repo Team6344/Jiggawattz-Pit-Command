@@ -75,3 +75,45 @@ one tablet only and seed the others via Bluetooth to avoid duplicate records.
 
 Keep 1.3.0 as the production app. Role-specific workflow, four-tablet radio
 performance and any security/access policy must be reviewed before promotion.
+
+## Beta 2: focused crew tools and field/3D model
+
+The Event Desk stays available for match context and role sign-offs. The
+adjacent tool panel now shows only the relevant tabs:
+
+- Mechanical: Robot (tasks and **3D model**) and Parts. No battery selector or
+  battery details in Event Desk.
+- Electrical: Batteries, including match assignment and readings.
+- Controls: Programming Changes (the former Check-in records, retained without
+  a storage or Bluetooth format change).
+- Drive team: 2026 REBUILT field and a compact assigned-battery label in Event Desk.
+  Tap the picture to expand it. Use the **Back** button to return. The field
+  view reopens after a sync-driven WebView reload until Back is pressed.
+- Admin: all five tool tabs, plus the option to import or reset the field image.
+
+The bundled field image is derived from WPILib 2026.2.1 under its BSD-3-Clause
+license, resized to 1920 px. The source is
+[WPILib field image](https://github.com/wpilibsuite/allwpilib/blob/v2026.2.1/fieldImages/src/main/native/resources/edu/wpi/first/fields/2026-field.png).
+See the unmodified upstream license in `public/fields/WPILib-LICENSE.txt`.
+The cached image requires no connection. To change seasons, Admin → Field →
+Import field image (PNG/JPG/WebP up to 6 MB); use appropriately licensed
+imagery. It is local to the tablet, not synced with pit data.
+
+### 3D robot model
+
+The original viewer is still present, and Mechanical/Admin → Robot →
+**3D model** opens it directly. Choose **Load model → Choose model files** and
+pick a single `.glb` (recommended for 2 GB Fire tablets). The viewer also
+supports URDF with accompanying meshes, or glTF with sidecar files selected
+together. Standalone STEP and STL are not directly loaded; convert/export to
+GLB, or use URDF with mesh resources. Existing Layout Editor's 3D Robot Viewer
+card remains an alternative. Models are stored locally in the viewer's
+IndexedDB; import one on each tablet that needs it, not through Bluetooth.
+
+The original 14-part `tests/fixtures/JiggaGrid-Test-Robot.glb` is a small
+fictional practice chassis with named meshes (not competition robot CAD).
+Use it to test import, persistence, orbit, part selection and zoom. The sample and its reproducible generator are GPL-3.0-only. To test on
+Omarchy with a USB-connected tablet:
+`adb push ~/Downloads/JiggaGrid-Test-Robot.glb /sdcard/Download/`.
+Then navigate to Downloads when loading the model. ADB /sdcard is internal
+shared storage, not a requirement for a removable card.

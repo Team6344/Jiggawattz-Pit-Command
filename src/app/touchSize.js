@@ -4,6 +4,11 @@ import { readString, writeString } from "../core/storage.js";
 
 const KEY = "pitCommand.touchSize.v1";
 let nativePort = null;
+let fullscreen=false;
+export function setNativeFullscreen(value){
+  fullscreen=Boolean(value);
+  try{nativePort?.postMessage(fullscreen?"fullscreen:on":"fullscreen:off");}catch{/* native layout is optional */}
+}
 const OPTIONS = new Set(["standard", "large", "extra-large"]);
 
 export function normalizeTouchSize(value) {
@@ -28,7 +33,7 @@ export function saveTouchSize(value) {
 }
 
 // Android transfers a message port only to its bundled page. This channel
-// accepts no commands or pit data; it sends just the selected UI preset.
+// accepts only the selected UI preset and explicit full-screen UI visibility.
 if (window.location.hostname === "appassets.androidplatform.net") {
   window.addEventListener("message", (event) => {
     if (event.data !== "jiggagrid:touch-size" || event.ports.length !== 1) return;
@@ -36,5 +41,6 @@ if (window.location.hostname === "appassets.androidplatform.net") {
     nativePort?.close();
     nativePort = event.ports[0];
     nativePort.postMessage(normalizeTouchSize(document.documentElement.dataset.touchSize));
+    nativePort.postMessage(fullscreen?"fullscreen:on":"fullscreen:off");
   });
 }

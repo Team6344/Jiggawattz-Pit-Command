@@ -20,6 +20,9 @@ export function saveRole(value){
   return true;
 }
 export const ownsCheck=(role,index)=>ROLES[normalizeRole(role)].checks.includes(index);
+export function roleSections(role){
+  return ({mechanical:["tasks","parts"],electrical:["batteries"],controls:["checkins"],drive:["field"],all:["tasks","batteries","parts","checkins","field"]})[normalizeRole(role)];
+}
 export const canEditBattery=role=>role==="all"||role==="electrical";
 export const canManageMatch=role=>role==="all"||role==="drive";
 const owner=index=>ROLE_IDS.find(role=>ownsCheck(role,index));
