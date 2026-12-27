@@ -128,3 +128,9 @@ matches without them retain their original shape, including prior sign-offs.
 Sync rejects double outstanding assignments across devices. Install the same
 Lab version on all test tablets; 1.1.0 remains untouched. Physical rotation,
 pairing and match handoff must be tested before competition release.
+
+### Compact next match header
+
+The match title, alliance, time and readiness badge share a wrapping header.
+Partners and opponents sit in a compact two-column summary. Interactive
+readiness controls retain their selected touch-size minimum.

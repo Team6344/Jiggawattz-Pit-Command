@@ -126,7 +126,9 @@ export function createEventDeskCard() {
       const eventName=input("Event",desk.name,(v)=>{desk.name=v;persist();},"Competition name");
       const heading=h("div",{class:"desk-heading"},h("strong",{text:"Event desk"}),h("span",{class:"desk-offline",text:"Offline"}));
       const matchTitle=h("div",{class:"desk-match-title"},h("span",{text:current?"NEXT MATCH":"MATCH QUEUE"}),h("h2",{text:current?current.label:"Add or import a match"}));
-      const main=h("div",{class:"desk-current"},h("div",{class:"desk-match-top"},matchTitle,status));
+      const matchTop=h("div",{class:"desk-match-top"},matchTitle,status);
+      const matchHeader=h("div",{class:"desk-match-header"+(current?"":" no-match")},matchTop);
+      const main=h("div",{class:"desk-current"},matchHeader);
       if(current) {
         const signed=h("span",{class:"desk-signed",text:current.signedBy?"Signed by "+current.signedBy:"Not signed off"});
         const progress=h("progress",{class:"desk-progress",max:CHECKS.length,value:current.checks.filter(Boolean).length,"aria-label":"Readiness checks complete"});
@@ -134,7 +136,8 @@ export function createEventDeskCard() {
         const sign=h("input",{placeholder:"Student initials / name","aria-label":"Sign-off initials",value:current.signedBy});
         const invalidate=()=>{if(current.signedBy)sign.value="";current.signedBy="";current.signedAt="";persist();status.className="desk-status not-ready";status.textContent="ROBOT NOT READY";signed.textContent="Not signed off";progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";};
         const alliance=h("span",{class:"desk-alliance "+(current.alliance||"unassigned"),text:current.alliance?current.alliance.toUpperCase()+" ALLIANCE":"ALLIANCE TBD"});
-        main.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})),h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
+        matchTitle.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})));
+        matchHeader.append(h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,batteryPicker(current),checks);

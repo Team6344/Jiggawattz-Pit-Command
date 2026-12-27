@@ -28,7 +28,7 @@ try {
       if (window.top !== window) return;
       if (!localStorage.getItem("testFixture")) {
         localStorage.setItem("testFixture", "true");
-        localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",checks:[false,false,false,false,false]}] }));
+        localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",time:"10:45 AM",alliance:"red",partners:"254, 1678",opponents:"118, 2056, 1323",checks:[false,false,false,false,false]}] }));
         localStorage.setItem("pitNotes", JSON.stringify({version:2,tasks:[],batteries:[{id:"doc",label:"Emmett Brown",voltage:"12.8",cycles:"2",status:"ready"}],parts:[],checkins:[]}));
         localStorage.setItem("pitNotesSection","batteries");
       }
@@ -41,6 +41,16 @@ try {
     assert.equal(await page.locator("#errorcontainer").count(),1,"Required notification mount");
     await page.waitForSelector(".desk-checkbox");
     await page.waitForSelector(".batt-id");
+    const header = page.locator(".desk-match-header");
+    assert.match(await header.innerText(),/NEXT MATCH/);
+    assert.match(await header.innerText(),/RED ALLIANCE/);
+    assert.match(await header.innerText(),/10:45 AM/);
+    assert.match(await header.innerText(),/254, 1678/);
+    assert.match(await header.innerText(),/118, 2056, 1323/);
+    const compactBox=await header.boundingBox();
+    assert.ok(compactBox&&compactBox.height<125,`Match header too tall: ${JSON.stringify(compactBox)}`);
+    assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Match header must not overflow horizontally");
+    console.log(`Match header: ${width}×${height}: ${compactBox.height}px`);
     async function minimum(locator, target, checkWidth = true) {
       const box = await locator.boundingBox();
       assert.ok(box && box.height >= target - 1 && (!checkWidth || box.width >= target - 1),
