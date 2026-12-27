@@ -31,7 +31,11 @@ try {
       }
     });
     const page = await context.newPage();
+    const startupErrors = [];
+    page.on("pageerror", error => { startupErrors.push(error.message); console.error("App error:",error.message); });
     await page.goto(origin + "/app/index.html");
+    assert.equal(await page.locator("#container").count(),1,"Required app mount");
+    assert.equal(await page.locator("#errorcontainer").count(),1,"Required notification mount");
     await page.waitForSelector(".desk-checkbox");
     await page.waitForSelector(".batt-id");
     async function minimum(locator, target, checkWidth = true) {
@@ -70,6 +74,7 @@ try {
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button",{name:"Remove",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);
+    assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();
   }
