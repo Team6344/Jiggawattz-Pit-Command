@@ -13,7 +13,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const browser = await chromium.launch({ headless: true });
 try {
   for (const [width, height, scale] of [[1280,800,1], [800,1280,1], [960,600,2], [600,960,2]]) {
-    const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: scale, hasTouch: true, serviceWorkers: "block" });
+    const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: scale, hasTouch: true });
     await context.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || !url.pathname.startsWith("/app/")) return route.abort();
@@ -22,7 +22,10 @@ try {
       try { await route.fulfill({ body: await readFile(file), contentType: types[extname(file)] || "application/octet-stream" }); }
       catch { await route.fulfill({ status: 404, body: "" }); }
     });
+    // The native URL never registers a service worker. Seed only its top page;
+    // the intentional sandboxed custom-card iframe has no storage access.
     await context.addInitScript(() => {
+      if (window.top !== window) return;
       if (!localStorage.getItem("testFixture")) {
         localStorage.setItem("testFixture", "true");
         localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",checks:[false,false,false,false,false]}] }));
