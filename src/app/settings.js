@@ -34,6 +34,7 @@ import { updateTimeDisplay } from "./clock.js";
 import { OPEN_SETTINGS_EVENT } from "../ui/emptyState.js";
 import { updateNextMatchBanner } from "./nextMatchBanner.js";
 import { loadOrientation, setPortraitMode } from "./orientation.js";
+import { loadTouchSize, saveTouchSize } from "./touchSize.js";
 import { clearApplicationData } from "../core/resetApplication.js";
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +59,7 @@ function registerDeveloperCards() {
 }
 
 export function loadSettings() {
+  $("touchSize").value = loadTouchSize();
   const teamNumber = readString("teamNumber", String(config.teamNumber));
   if (teamNumber) {
     config.teamNumber = teamNumber;
@@ -181,6 +183,7 @@ function saveSettings() {
   }
   config.testMode = testMode;
   config.testDate = testMode ? testDate : "";
+  $("touchSize").value = saveTouchSize($("touchSize").value);
 
   stateManager.update({ teamNumber: Number.parseInt(config.teamNumber, 10) || config.teamNumber });
 
@@ -298,7 +301,8 @@ export function setupSettingsListeners() {
   });
 
   // The gear toggles the panel; Escape closes it without saving.
-  $("settings").addEventListener("click", () => {
+  $("settingsBtn").addEventListener("click", () => {
+    if (panel.style.display !== "flex") $("touchSize").value = loadTouchSize();
     panel.style.display = panel.style.display === "flex" ? "none" : "flex";
   });
   document.addEventListener("keydown", (event) => {
@@ -316,6 +320,7 @@ export function setupSettingsListeners() {
   });
 
   window.addEventListener(OPEN_SETTINGS_EVENT, () => {
+    $("touchSize").value = loadTouchSize();
     panel.style.display = "flex";
   });
   $("runWizardBtn")?.addEventListener("click", () => {

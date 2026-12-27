@@ -65,3 +65,18 @@ APK, full source and licenses. Do not publish Lab builds as production or
 rewrite previous release tags to change documentation. A documentation-only
 correction can be made on the development branch and linked from the release
 page while its original corresponding-source archive remains unchanged.
+
+## Adjustable touch targets (#4)
+
+Settings → Appearance → Touch control size → Save. Standard (48), Large
+(56), Extra large (64) are minimum CSS-pixel targets (dp equivalents in
+the Android WebView), not page zoom. The Android backup/sync toolbar uses
+the same minimum dp height and wraps into two rows on a narrow screen.
+Native Android dialogs and system controls follow Android display settings.
+
+Preferences are local to the device and not part of a profile, Bluetooth
+exchange or pit backup. Existing data, Bluetooth roles and pairing are
+unchanged. Test the Lab APK first, separately from stable 1.1.0. Check
+all three sizes, rotation, keyboard entry, long battery names, sync toolbar,
+readiness sign-off, match removal cancellation, and save/reopen on each
+10-inch tablet before promoting to stable.

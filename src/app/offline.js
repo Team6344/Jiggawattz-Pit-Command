@@ -135,7 +135,7 @@ export async function requestPersistentStorage() {
 
 export function initOfflineStatus() {
   renderOfflineStatus();
-  $("settings")?.addEventListener("click", renderOfflineStatus);
+  $("settingsBtn")?.addEventListener("click", renderOfflineStatus);
   window.addEventListener("online", renderOfflineStatus);
   navigator.serviceWorker?.addEventListener("controllerchange", renderOfflineStatus);
 }

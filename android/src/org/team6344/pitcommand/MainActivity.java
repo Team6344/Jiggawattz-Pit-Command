@@ -9,6 +9,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
+import android.view.ViewGroup;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -32,6 +33,10 @@ public class MainActivity extends Activity {
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
     private LinearLayout bar;
+    private GridLayout toolbar;
+    private Button[] toolbarButtons;
+    private int touchTarget=48;
+    private WebMessagePort touchSizePort;
     private boolean keyboardVisible=false;
     private BluetoothSync bluetoothSync;
     private String pendingExport;
@@ -57,23 +62,19 @@ public class MainActivity extends Activity {
         }
         bar=new LinearLayout(this); bar.setOrientation(LinearLayout.VERTICAL); bar.setBackgroundColor(Color.rgb(24,29,50));
         bar.setPadding(dp(10),dp(4),dp(10),dp(4));
-        LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar=new GridLayout(this);
         Button exp=backupButton("Export backup"); exp.setOnClickListener(v->exportBackup());
         Button imp=backupButton("Import backup"); imp.setOnClickListener(v->importBackup());
         TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); note.setPadding(dp(2),dp(3),dp(2),dp(3));
-        LinearLayout.LayoutParams exportParams=new LinearLayout.LayoutParams(-2,dp(48)); exportParams.rightMargin=dp(6);
-        LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
-        actions.addView(exp,exportParams); actions.addView(imp,importParams);
         Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
         sync.setTooltipText("Sync now or start/stop the Central Junction.");
         sync.setOnLongClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();return true;});
         note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.diagnostics();});
-        LinearLayout.LayoutParams syncParams=new LinearLayout.LayoutParams(-2,dp(48)); syncParams.rightMargin=dp(8);
-        actions.addView(sync,syncParams);
         Button syncSettings=backupButton("Sync Settings");
         syncSettings.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
-        actions.addView(syncSettings,new LinearLayout.LayoutParams(-2,dp(48)));
-        bar.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        toolbarButtons=new Button[]{exp,imp,sync,syncSettings};
+        layoutToolbar();
+        bar.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
         bar.addView(note,new LinearLayout.LayoutParams(-1,-2));
         base.addView(bar);
         web=new WebView(this);
@@ -85,6 +86,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url) {
                 sendNativeLayout();
+                connectTouchSize(url);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u=request.getUrl(); return request.isForMainFrame() && !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));
@@ -127,6 +129,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        layoutToolbar();
         sendNativeLayout();
     }
 
@@ -142,6 +145,48 @@ public class MainActivity extends Activity {
         boolean portrait=getResources().getConfiguration().orientation==Configuration.ORIENTATION_PORTRAIT;
         String script="if(window.PitCommandNativeLayout)window.PitCommandNativeLayout({portrait:"+portrait+",keyboard:"+keyboardVisible+"})";
         web.post(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+
+    // UI-only message channel, delivered to the bundled, exact origin.
+    // No JavaScript interface, Bluetooth or storage access is exposed.
+    private void connectTouchSize(String url) {
+        if(!url.startsWith(ROOT))return;
+        if(touchSizePort!=null)touchSizePort.close();
+        WebMessagePort[] ports=web.createWebMessageChannel();
+        touchSizePort=ports[0];
+        touchSizePort.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+            @Override public void onMessage(WebMessagePort port,WebMessage message){
+                if(port!=touchSizePort)return;
+                String size=message.getData();
+                int target="extra-large".equals(size)?64:"large".equals(size)?56:"standard".equals(size)?48:0;
+                if(target!=0&&target!=touchTarget){touchTarget=target;layoutToolbar();}
+            }
+        });
+        web.postWebMessage(new WebMessage("jiggagrid:touch-size",new WebMessagePort[]{ports[1]}),Uri.parse("https://"+HOST));
+    }
+
+    private void layoutToolbar() {
+        if(toolbar==null||toolbarButtons==null)return;
+        // Equal-width buttons, two rows on narrower or high-font-scale
+        // screens. Wrap text rather than clip the dynamic Junction label.
+        Configuration cfg=getResources().getConfiguration();
+        int columns=cfg.screenWidthDp>=Math.round((touchTarget==64?720:640)*Math.max(1f,cfg.fontScale))?4:2;
+        // Reset old explicit row/column specs before changing column count.
+        toolbar.removeAllViews();
+        toolbar.setColumnCount(columns);
+        for(int i=0;i<toolbarButtons.length;i++){
+            Button button=toolbarButtons[i];
+            button.setMinimumHeight(dp(touchTarget));
+            button.setMinHeight(dp(touchTarget));
+            button.setSingleLine(false);
+            GridLayout.LayoutParams params=new GridLayout.LayoutParams(
+                GridLayout.spec(i/columns,1),GridLayout.spec(i%columns,1,1f));
+            params.width=0;
+            params.height=ViewGroup.LayoutParams.WRAP_CONTENT;
+            params.setGravity(Gravity.FILL);
+            params.setMargins(dp(3),dp(3),dp(3),dp(3));
+            toolbar.addView(button,params);
+        }
     }
 
     private Button backupButton(String label) {
@@ -208,5 +253,5 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(bluetoothSync!=null)bluetoothSync.resume();}
     @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.pause();super.onStop();}
-    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
 }

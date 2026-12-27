@@ -223,6 +223,15 @@
         </div>
         <div class="settingsdiv">
           <div class="settings-section-title">Appearance</div>
+          <div class="settings-field touch-size-field">
+            <label for="touchSize">Touch control size</label>
+            <select id="touchSize" name="touchSize" aria-describedby="touchSizeHint">
+              <option value="standard">Standard (48)</option>
+              <option value="large">Large (56)</option>
+              <option value="extra-large">Extra large (64)</option>
+            </select>
+          </div>
+          <small id="touchSizeHint" class="touch-size-hint">Larger buttons and touch targets. Saved on this device only.</small>
           <div class="settings-field">
             <label for="showCardStatusDots">Card status dots</label>
             <input

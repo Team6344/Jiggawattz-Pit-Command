@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Real-browser layout check for the Android-bundled web surface. Native
+// toolbar, Android keyboard and radio still require a physical Lab tablet.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { chromium } from "playwright";
+
+const origin = "https://appassets.androidplatform.net";
+const dist = resolve("dist");
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
+const browser = await chromium.launch({ headless: true });
+try {
+  for (const [width, height, scale] of [[1280,800,1], [800,1280,1], [960,600,2], [600,960,2]]) {
+    const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: scale, hasTouch: true, serviceWorkers: "block" });
+    await context.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || !url.pathname.startsWith("/app/")) return route.abort();
+      const file = resolve(dist, "." + url.pathname.slice(4));
+      if (!file.startsWith(dist + sep)) return route.abort();
+      try { await route.fulfill({ body: await readFile(file), contentType: types[extname(file)] || "application/octet-stream" }); }
+      catch { await route.fulfill({ status: 404, body: "" }); }
+    });
+    await context.addInitScript(() => {
+      if (!localStorage.getItem("testFixture")) {
+        localStorage.setItem("testFixture", "true");
+        localStorage.setItem("setupWizardDone", "true");
+        localStorage.setItem("welcomeDismissed2027", "true");
+        localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",checks:[false,false,false,false,false]}] }));
+        localStorage.setItem("pitNotes", JSON.stringify({version:2,tasks:[],batteries:[{id:"doc",label:"Emmett Brown",voltage:"12.8",cycles:"2",status:"ready"}],parts:[],checkins:[]}));
+        localStorage.setItem("pitNotesSection","batteries");
+      }
+    });
+    const page = await context.newPage();
+    await page.goto(origin + "/app/index.html");
+    await page.waitForSelector(".desk-checkbox");
+    await page.waitForSelector(".batt-id");
+    async function minimum(locator, target, checkWidth = true) {
+      const box = await locator.boundingBox();
+      assert.ok(box && box.height >= target - 1 && (!checkWidth || box.width >= target - 1),
+        `${width}x${height}: target ${target}; actual ${JSON.stringify(box)}`);
+    }
+    for (const [size,target] of [["standard",48],["large",56],["extra-large",64]]) {
+      await page.locator("#settingsBtn").click();
+      await page.locator("#touchSize").selectOption(size);
+      await page.locator("#savebutton").click();
+      assert.equal(await page.locator("html").getAttribute("data-touch-size"),size);
+      for (const selector of [".desk-checks label",".desk-button.primary",".pit-del-btn",".flag-toggle","#settingsBtn"]) {
+        await minimum(page.locator(selector).first(), target);
+      }
+      await minimum(page.locator(".batt-id"),target,false);
+    }
+    await page.reload();
+    await page.waitForSelector(".batt-id");
+    assert.equal(await page.locator("html").getAttribute("data-touch-size"),"extra-large");
+    assert.equal(await page.locator(".batt-id").inputValue(),"Emmett Brown");
+    await page.locator(".batt-id").fill("Dr. Emmett Brown");
+    await page.locator(".batt-id").blur();
+    for (const label of await page.locator(".desk-checks label").all()) await label.click();
+    await page.getByLabel("Sign-off initials").fill("LAB");
+    await page.getByRole("button",{name:"Sign off",exact:true}).click();
+    assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.getByRole("button",{name:"Remove",exact:true}).click();
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);
+    console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
+    await context.close();
+  }
+} finally { await browser.close(); }

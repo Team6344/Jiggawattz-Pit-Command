@@ -212,3 +212,118 @@ html.native-shell #container .pit-notes .pit-input:focus { border-color:var(--br
 html.native-shell #container .pit-notes .pit-add-btn { background:var(--brand-orange); color:#181224; border-radius:8px; font-weight:700; padding:8px 12px; }
 html.native-shell #container .pit-notes .pit-title { font-size:16px; text-transform:none; letter-spacing:0; color:var(--text-primary); font-weight:650; }
 html.native-shell #container .pit-notes .pit-empty { font-size:15px; line-height:1.5; font-style:normal; color:var(--text-muted); }
+
+/* Device-local touch size: actual control boxes, not a zoom transform.
+   48/56/64 CSS pixels map to dp-equivalent targets in the Android WebView.
+   Existing larger controls remain larger; layout may wrap/scroll rather
+   than clip or overlap. Readiness labels are already complete hit targets. */
+html[data-touch-size] {
+  --touch-target: 48px;
+  --touch-gap: 8px;
+}
+html[data-touch-size="large"] {
+  --touch-target: 56px;
+  --touch-gap: 10px;
+}
+html[data-touch-size="extra-large"] {
+  --touch-target: 64px;
+  --touch-gap: 12px;
+}
+html[data-touch-size] :is(button, select, input:not([type="checkbox"]):not([type="hidden"]):not([type="range"]):not([type="file"])),
+html[data-touch-size] :is(.desk-checks label, .legal-detail summary) {
+  min-height: var(--touch-target);
+  box-sizing: border-box;
+}
+html[data-touch-size] button {
+  min-width: min(100%, var(--touch-target));
+  overflow-wrap: anywhere;
+}
+html[data-touch-size] .desk-checks label { min-height: max(52px, var(--touch-target)); }
+html[data-touch-size] .desk-checks { gap: var(--touch-gap); }
+html[data-touch-size] .desk-row .desk-button { min-height: var(--touch-target); }
+html[data-touch-size] :is(.desk-actions, .desk-sign, .desk-row, .settings-actions, .buttons) {
+  gap: var(--touch-gap);
+  flex-wrap: wrap;
+}
+html[data-touch-size] :is(.mheader-btn, .spacer) {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  width: var(--touch-target);
+  height: var(--touch-target);
+  flex-shrink: 0;
+}
+html[data-touch-size] #settingsBtn { cursor: pointer; }
+html[data-touch-size] .settings-field { min-height: var(--touch-target); }
+html[data-touch-size] .settings-field label { overflow-wrap: anywhere; }
+html[data-touch-size] .touch-size-hint { color: var(--text-muted); font-size: .8rem; }
+html[data-touch-size] .touch-size-field { flex-wrap: wrap; }
+html[data-touch-size] .touch-size-field select { width: auto; flex: 1 1 135px; max-width: 100%; }
+
+/* Switches grow to match the hit area, with the knob centered vertically.
+   Readiness, flags and check-in boxes have their own visuals below. */
+html[data-touch-size] input[type="checkbox"]:not(.desk-checkbox):not(.flag-toggle):not(.checkin-check) {
+  width: calc(var(--touch-target) + 12px);
+  height: var(--touch-target);
+  border-radius: var(--touch-target);
+}
+html[data-touch-size] input[type="checkbox"]:not(.desk-checkbox):not(.flag-toggle):not(.checkin-check)::before {
+  width: calc(var(--touch-target) - 8px);
+  height: calc(var(--touch-target) - 8px);
+  top: 3px;
+  left: 3px;
+}
+html[data-touch-size] input[type="checkbox"]:not(.desk-checkbox):not(.flag-toggle):not(.checkin-check):checked::before { left: 15px; }
+html[data-touch-size] #container .pit-notes :is(button, input:not([type="checkbox"]), select) {
+  min-height: var(--touch-target);
+}
+html[data-touch-size] #container .pit-notes :is(.pit-del-btn, .flag-toggle, .checkin-check) {
+  width: var(--touch-target);
+  height: var(--touch-target);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  flex: 0 0 var(--touch-target);
+}
+html[data-touch-size] #container .pit-notes .pit-card-row {
+  flex-wrap: wrap;
+  gap: var(--touch-gap);
+}
+html[data-touch-size] #container .pit-notes .pit-card-fields { flex: 1 1 145px; min-width: 0; }
+html[data-touch-size] #container .pit-notes .pit-status-row {
+  flex-wrap: wrap;
+  gap: var(--touch-gap);
+}
+html[data-touch-size] #container .pit-notes .pit-chip {
+  flex: 1 1 auto;
+  white-space: normal;
+}
+html[data-touch-size] #container .pit-notes-tabs { gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .batt-id { min-height: var(--touch-target); }
+html[data-touch-size] #container .pit-notes .batt-top-row { gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .checkin-text { min-width: 0; }
+html[data-touch-size] .savebutton { flex-shrink: 0; }
+html[data-touch-size] #container .pit-notes .pit-notes-tab {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-touch-size] #container .pit-notes .pit-header { flex-wrap: wrap; gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .pit-add-btn { white-space: normal; }
+html[data-touch-size] #container .pit-notes .checkin-row { flex-wrap: wrap; gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .checkin-text { flex: 1 1 120px; }
+html[data-touch-size] #container .pit-notes .checkin-check::before { content: none; }
+html[data-touch-size] #container .pit-notes .checkin-check:checked {
+  border-color: #63da91;
+  background: #63da91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4 10-10' fill='none' stroke='%230a2b1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/24px 24px no-repeat;
+}
+html[data-touch-size] .pb-dialog-actions { flex-wrap: wrap; gap: var(--touch-gap); }
+html[data-touch-size] .pb-dialog-title { padding-right: var(--touch-target); }
+/* At larger settings the fixed tabs can consume the short landscape card.
+   Keep the whole card scrollable rather than leaving a zero-height list. */
+html.native-shell:is([data-touch-size="large"],[data-touch-size="extra-large"]) #container #card-pit-notes-card .pit-notes {
+  display: block !important;
+  overflow: auto !important;
+}
+html.native-shell:is([data-touch-size="large"],[data-touch-size="extra-large"]) #container #card-pit-notes-card .pit-body {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}

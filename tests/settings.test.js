@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadTouchSize, saveTouchSize, normalizeTouchSize } from "../src/app/touchSize.js";
 import { loadSettings } from "../src/app/settings.js";
 
 function loadAppHtml() {
@@ -50,5 +51,36 @@ describe("loadSettings", () => {
     expect(
       document.documentElement.classList.contains("motion-effects-disabled"),
     ).toBe(true);
+  });
+});
+
+describe("device-local touch control size", () => {
+  it("defaults to Standard on an existing installation", () => {
+    localStorage.clear();
+    loadAppHtml();
+    loadSettings();
+    expect(document.getElementById("touchSize").value).toBe("standard");
+    expect(document.documentElement.dataset.touchSize).toBe("standard");
+  });
+
+  it.each(["standard", "large", "extra-large"])("persists and restores %s without changing pit records", (size) => {
+    localStorage.clear();
+    localStorage.setItem("pitNotes", '{"tasks":[]}');
+    localStorage.setItem("pitCommand.localRevision.v1", "existing");
+    expect(saveTouchSize(size)).toBe(size);
+    document.documentElement.removeAttribute("data-touch-size");
+    loadAppHtml();
+    loadSettings();
+    expect(document.getElementById("touchSize").value).toBe(size);
+    expect(document.documentElement.dataset.touchSize).toBe(size);
+    expect(localStorage.getItem("pitNotes")).toBe('{"tasks":[]}');
+    expect(localStorage.getItem("pitCommand.localRevision.v1")).toBe("existing");
+  });
+
+  it("recovers from invalid cached values", () => {
+    localStorage.setItem("pitCommand.touchSize.v1", "999");
+    expect(loadTouchSize()).toBe("standard");
+    expect(normalizeTouchSize(null)).toBe("standard");
+    expect(saveTouchSize("unknown")).toBe("standard");
   });
 });
