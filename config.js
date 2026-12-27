@@ -7,8 +7,6 @@ export const DEFAULT_LAYOUT = {
 export const config = {
   teamNumber: 6344,
   tbaapikey: "",
-  match13apikey: "",
-  match13ProxyUrl: "",
   noteAlarmToggle: false,
   noteAlarmThreshold: 8,
   noteAlarmSound: "alarm1",
@@ -17,8 +15,6 @@ export const config = {
   showNextMatchBanner: true,
   showCardStatusDots: true,
   motionEffects: false,
-  autoHideTopBar: false,
-  autoHideTopBarDelay: 5,
   matchAlarmSound: "alarm1",
   gridSize: 3,
   gridCols: 3,
@@ -27,22 +23,9 @@ export const config = {
   layout: structuredClone(DEFAULT_LAYOUT),
   activeProfileName: "Default",
   layoutProfiles: {},
-  autoSwapEnabled: false,
-  autoSwapInterval: 30,
-  supabaseUrl: "",
-  supabaseAnonKey: "",
-  cardSubmitFunctionUrl: "",
 
   defaultCards: [
     { id: "event-desk-card", label: "Event Desk", icon: "tool", selfRefresh: false, builtin: true },
-    {
-      id: "webcast-card",
-      label: "Webcasts",
-      icon: "device-tv",
-      lockedAspect: 16 / 11,
-      selfRefresh: false,
-      builtin: true,
-    },
     {
       id: "match-card",
       label: "Matches",
@@ -101,7 +84,6 @@ export const CardSchema = {
 
 export const ProfileSchema = {
   name: "string",
-  enabled: "boolean",
   gridCols: "number",
   gridRows: "number",
   layout: "object", // { cardId: { x, y, width, height } }

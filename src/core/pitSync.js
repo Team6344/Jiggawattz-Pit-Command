@@ -2,7 +2,7 @@
 // Team 6344, 2026-12-23. Offline record-level synchronization with causal clocks.
 // No wall-clock ordering or automatic last-writer-wins for competing edits.
 import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
-import { SECTIONS, normalizeItem } from "../data/pitNotes.js";
+import { SECTIONS, normalizeItem, batteryNameKey } from "../data/pitNotes.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
 const FORMAT="team6344-peer-v1";
@@ -120,7 +120,7 @@ function describe(key,r) {
   const v=r.value;
   if(key==="event")return "Event: "+v.name;
   const g=groupOf(key);
-  if(g==="match")return `${v.label} · ${v.time||"TBD"} · ${v.alliance||"unassigned"}\n${v.checks.filter(Boolean).length}/${v.checks.length} checked · ${v.signedBy?"Signed by "+v.signedBy:"Unsigned"} · ${v.finished?"Complete":"Upcoming"}\nPartners: ${v.partners||"TBD"} | Opponents: ${v.opponents||"TBD"}`;
+  if(g==="match")return `${v.label} · ${v.time||"TBD"} · ${v.alliance||"unassigned"}\n${v.checks.filter(Boolean).length}/${v.checks.length} checked · ${v.signedBy?"Signed by "+v.signedBy:"Unsigned"} · ${v.finished?"Complete":"Upcoming"}\nPartners: ${v.partners||"TBD"} | Opponents: ${v.opponents||"TBD"}${v.battery?" · Battery: "+v.battery.label+" "+v.battery.startVoltage+"→"+(v.battery.endVoltage||"?")+" V":""}`;
   if(g==="batteries")return `${v.label||"Unnamed battery"} · ${v.voltage||"?"} V · ${v.cycles} cycles · ${v.status}${v.flagged?" · Flagged":""}`;
   if(g==="parts")return `${v.name||"Unnamed part"} · Qty ${v.quantity} · Min ${v.minStock}${v.flagged?" · Flagged":""}`;
   if(g==="tasks")return `${v.task||"Unnamed task"} · ${v.component||"No component"} · ${v.status}${v.flagged?" · Flagged":""}`;
@@ -132,11 +132,15 @@ export function materializePeer(state) {
     .sort(([k1,r1],[k2,r2])=>r1.rank-r2.rank||sortText(k1,k2)).map(([,r])=>clone(r.value));
   const matches=byGroup("match");
   if(matches.length>250)fail("Too many matches to merge");
-  const labels=new Set();
+  const labels=new Set(),assigned=new Set(),assignedNames=new Set();
   for(const m of matches){
     const label=m.label.trim().toLowerCase();
     if(labels.has(label))fail("Duplicate match "+m.label+" on the two tablets. Keep only one matching record before syncing.");
     labels.add(label);
+    if(m.battery&&!m.battery.endVoltage){
+      if(assigned.has(m.battery.id)||assignedNames.has(batteryNameKey(m.battery.label)))fail("Battery "+m.battery.label+" is assigned to multiple unreturned matches. Correct one assignment before syncing.");
+      assigned.add(m.battery.id);assignedNames.add(batteryNameKey(m.battery.label));
+    }
   }
   const notes={version:2};
   for(const g of SECTIONS){notes[g]=byGroup(g);if(notes[g].length>1000)fail("Too many "+g+" to merge");}

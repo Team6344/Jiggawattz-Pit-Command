@@ -245,7 +245,7 @@ html[data-touch-size] :is(.desk-actions, .desk-sign, .desk-row, .settings-action
   gap: var(--touch-gap);
   flex-wrap: wrap;
 }
-html[data-touch-size] :is(.mheader-btn, .spacer) {
+html[data-touch-size] :is(.mheader-btn) {
   min-width: var(--touch-target);
   min-height: var(--touch-target);
   width: var(--touch-target);
@@ -364,3 +364,29 @@ html.native-shell[data-touch-size] #nextMatchBanner:not([hidden]) { height: auto
   html.native-shell[data-touch-size] #header .logo { flex: 1 0 100px; }
   html.native-shell[data-touch-size] #header .buttons { margin-left: auto; }
 }
+
+/* Roster names are selectable and editable deliberately, never throwaway
+   free text rows. Keep the full battery name on a dedicated line. */
+.battery-picker, .battery-roster-form, .battery-roster-form label {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.battery-picker { color: var(--text-muted); font-size: .85rem; }
+.battery-picker select, .battery-roster-form textarea {
+  min-width: 0; width: 100%; box-sizing: border-box; color: var(--text-primary);
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+  font: inherit;
+}
+.battery-roster-form { border: 1px solid var(--border-accent); border-radius: 8px; padding: 10px; }
+.battery-roster-form textarea { min-height: max(84px,var(--touch-target,48px)); resize: vertical; }
+html[data-touch-size] #container .pit-notes .battery-name {
+  white-space: normal; overflow-wrap: anywhere; text-align: left; cursor: pointer;
+}
+html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-column: 1 / -1; width: 100%; }
+
+.desk-battery {
+  display:flex; flex-direction:column; gap:8px; padding:12px;
+  border:1px solid var(--border); border-radius:10px; min-width:0;
+  background:var(--bg-raised);
+}
+.desk-battery-name { font-size:18px; overflow-wrap:anywhere; }
+.desk-battery .desk-field input, .desk-battery .desk-field select { width:100%; }

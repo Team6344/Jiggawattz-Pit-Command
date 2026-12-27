@@ -49,7 +49,7 @@
   </head>
   <body>
     <div class="header" id="header">
-      <img class="logo-img" src="./yale-jiggawattz.png" alt="Yale Jiggawattz, FRC Team 6344" role="button" tabindex="0" aria-label="Yale Jiggawattz — Toggle Easter eggs" aria-pressed="false" />
+      <img class="logo-img" src="./yale-jiggawattz.png" alt="Yale Jiggawattz, FRC Team 6344" />
       <div class="logo">
         <p class="frc7250">JIGGAGRID · TEAM 6344</p>
         <p class="version" id="version">Version</p>
@@ -81,7 +81,7 @@
             <rect x="14" y="14" width="7" height="7" rx="1"></rect>
           </svg>
         </button>
-        <!-- Cards (manage, catalog, create) -->
+        <!-- Cards (manage and create locally) -->
         <button
           class="mheader-btn"
           id="cardsBtn"
@@ -152,35 +152,8 @@
             <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
-        <div class="spacer"></div>
       </div>
     </div>
-    <button
-      class="mheader-btn"
-      id="hideTopBtn"
-      title="Hide Top Bar"
-      aria-label="Hide Top Bar"
-    >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-        <path
-          d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"
-        />
-        <path
-          d="M6.61 6.61A13.52 13.52 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"
-        />
-        <line x1="2" y1="2" x2="22" y2="22" />
-      </svg>
-    </button>
     <div class="settingscontainer" id="settingscontainer">
       <h2 class="settings-title">Settings</h2>
       <div class="settings-content">
@@ -197,29 +170,17 @@
             />
           </div>
           <div class="settings-field">
-            <label for="tbaapikey">TBA API Key</label>
+            <label for="tbaapikey">The Blue Alliance read key</label>
             <input
               type="password"
               id="tbaapikey"
               name="tbaapikey"
+              placeholder="Optional TBA key"
               autocomplete="off"
             />
           </div>
-          <div class="settings-field match13-key-field">
-            <label for="match13apikey">Match13 API Key</label>
-            <input
-              type="password"
-              id="match13apikey"
-              name="match13apikey"
-              autocomplete="off"
-              placeholder="match13.com/account"
-            />
-            <small class="match13-proxy-notice">
-              GitHub Pages sends this key through PitBeacon's Cloudflare proxy
-              when the team stats card loads. It is forwarded to Match13 and
-              not stored by the proxy.
-            </small>
-          </div>
+          <p class="settings-description">The Blue Alliance: optional event schedule and rankings. Core pit operations work offline.</p>
+          <div class="settings-field"><label>Statbotics</label><span class="settings-description">Planned · no key required</span></div>
         </div>
         <div class="settingsdiv">
           <div class="settings-section-title">Appearance</div>
@@ -249,21 +210,6 @@
               name="motionEffects"
               checked
               title="Enable smooth card movement and interaction feedback"
-            />
-          </div>
-          <div class="settings-field">
-            <label for="autoHideTopBar">Auto-hide top bar</label>
-            <input type="checkbox" id="autoHideTopBar" name="autoHideTopBar" />
-          </div>
-          <div class="settings-field">
-            <label for="autoHideTopBarDelay">Hide after (seconds)</label>
-            <input
-              type="number"
-              id="autoHideTopBarDelay"
-              name="autoHideTopBarDelay"
-              min="1"
-              max="300"
-              value="5"
             />
           </div>
           <button class="settings-appearance-btn" id="openAppearanceEditorBtn">
@@ -335,22 +281,6 @@
             <button class="settings-action-button" id="saveProfileBtn">Save profile</button>
             <button class="settings-action-button settings-action-danger" id="deleteProfileBtn">Delete</button>
           </div>
-          <div class="settings-section-title settings-subtitle">Auto-swap</div>
-          <div class="settings-field">
-            <label for="autoSwapEnabled">Enable auto-swap</label>
-            <input type="checkbox" id="autoSwapEnabled" name="autoSwapEnabled" />
-          </div>
-          <div class="settings-field">
-            <label for="autoSwapInterval">Swap interval (seconds)</label>
-            <input
-              type="number"
-              id="autoSwapInterval"
-              name="autoSwapInterval"
-              min="5"
-              max="3600"
-              value="30"
-            />
-          </div>
           <div class="settings-section-title settings-subtitle">Display</div>
           <div class="settings-field">
             <label for="portraitMode">Orientation</label>
@@ -367,13 +297,6 @@
             <h3 class="settings-section-title">Offline</h3>
             <ul class="offline-ready-list" id="offlineReady" aria-live="polite"></ul>
             <small class="settings-description" id="offlineStorage"></small>
-          </section>
-          <section class="settings-subsection">
-            <h3 class="settings-section-title">Setup</h3>
-            <div class="settings-actions">
-              <button class="settings-action-button" id="runWizardBtn" type="button">Run setup wizard</button>
-              <button class="settings-action-button" id="showWelcomeBtn" type="button">Show what's new</button>
-            </div>
           </section>
           <section class="settings-subsection" id="legalNotices">
             <h3 class="settings-section-title">About &amp; licenses</h3>
@@ -618,7 +541,6 @@
           <h2 class="cards-title" id="cardsModalTitle">Cards</h2>
           <div class="cards-tabs" role="tablist">
             <button type="button" class="cards-tab" role="tab" data-tab="mine" id="cardsTabMine">My Cards</button>
-            <button type="button" class="cards-tab" role="tab" data-tab="catalog" id="cardsTabCatalog">Catalog</button>
             <button type="button" class="cards-tab" role="tab" data-tab="create" id="cardsTabCreate">Create</button>
           </div>
           <button type="button" class="card-manager-close" id="cardsClose" aria-label="Close cards">✕</button>
@@ -631,14 +553,6 @@
             <button type="button" class="card-manager-import" id="cardManagerImport">Import cards</button>
             <input type="file" id="cardManagerFileInput" accept=".json" style="display: none" />
           </div>
-        </section>
-
-        <section class="cards-panel" role="tabpanel" data-panel="catalog" hidden>
-          <div class="cards-catalog-bar">
-            <p class="card-catalog-status" id="cardCatalogStatus"></p>
-            <button type="button" class="card-catalog-submit-button" id="cardCatalogSubmit">Submit a Card</button>
-          </div>
-          <div class="card-catalog-list" id="cardCatalogList"></div>
         </section>
 
         <section class="cards-panel cards-panel-create" role="tabpanel" data-panel="create" hidden>
@@ -733,136 +647,6 @@ document.getElementById('fetchBtn')?.addEventListener('click', async function() 
       </div>
     </div>
 
-    <div class="card-catalog-detail-modal" id="cardCatalogDetailModal">
-      <div class="card-catalog-detail-shell">
-        <div class="card-manager-header">
-          <h2 class="card-manager-title">Card Details</h2>
-          <button
-            class="card-manager-close"
-            id="cardCatalogDetailClose"
-            aria-label="Close card details"
-          >
-            ✕
-          </button>
-        </div>
-        <div class="card-catalog-detail-body">
-          <div
-            class="card-catalog-detail-preview"
-            id="cardCatalogDetailPreview"
-          ></div>
-          <div class="card-catalog-detail-info">
-            <h2 id="cardCatalogDetailTitle"></h2>
-            <p id="cardCatalogDetailDescription"></p>
-            <label class="catalog-card-version-label"
-              >Version
-              <select id="cardCatalogDetailVersion"></select
-            ></label>
-            <div id="cardCatalogDetailSettings"></div>
-            <button class="card-catalog-detail-save" id="cardCatalogDetailSave">
-              Save to My Cards
-            </button>
-            <p
-              class="card-catalog-save-status"
-              id="cardCatalogDetailStatus"
-            ></p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card-upload-modal" id="cardUploadModal">
-      <div class="card-upload-shell">
-        <div class="card-manager-header">
-          <h2 class="card-manager-title">Submit a Card</h2>
-          <button
-            class="card-manager-close"
-            id="cardUploadClose"
-            aria-label="Close card submission"
-          >
-            ✕
-          </button>
-        </div>
-        <form class="card-upload-form" id="cardUploadForm">
-          <label class="card-upload-label" for="cardUploadLocalCard"
-            >Saved card</label
-          >
-          <select id="cardUploadLocalCard" required>
-            <option value="">Select a saved card...</option>
-          </select>
-          <label class="card-upload-label" for="cardUploadAuthor">Author</label>
-          <input
-            id="cardUploadAuthor"
-            type="text"
-            maxlength="80"
-            placeholder="Your name or team (optional)"
-          />
-          <label class="card-upload-label" for="cardUploadDescription"
-            >Description</label
-          >
-          <textarea
-            id="cardUploadDescription"
-            maxlength="500"
-            rows="3"
-            placeholder="What does this card do? (optional)"
-          ></textarea>
-          <small class="card-upload-help"
-            >Settings are detected from
-            <code>sdk.configurable("name", defaultValue)</code> calls in the
-            card JavaScript.</small
-          >
-          <button type="submit" class="card-upload-submit-button">
-            Submit for Review
-          </button>
-          <p class="card-catalog-status" id="cardUploadStatus"></p>
-        </form>
-      </div>
-    </div>
-
-    <div class="card-update-modal" id="cardUpdateModal">
-      <div class="card-update-shell">
-        <div class="card-manager-header">
-          <h2 class="card-manager-title">Request Card Update</h2>
-          <button
-            class="card-manager-close"
-            id="cardUpdateClose"
-            aria-label="Close update request"
-          >
-            ✕
-          </button>
-        </div>
-        <div class="card-update-body">
-          <p id="cardUpdateMessage"></p>
-          <label class="card-upload-label" for="cardUpdateVersion"
-            >New version</label
-          >
-          <input
-            id="cardUpdateVersion"
-            type="text"
-            inputmode="numeric"
-            placeholder="e.g. 1.0.1"
-          />
-          <div class="card-update-actions">
-            <button
-              type="button"
-              class="card-update-cancel"
-              id="cardUpdateCancel"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              class="card-update-confirm"
-              id="cardUpdateConfirm"
-            >
-              Request Update
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="errorcontainer" id="errorcontainer"></div>
-    <div class="container" id="container"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

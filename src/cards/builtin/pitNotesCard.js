@@ -3,6 +3,10 @@
 
 import {
   addItem,
+  availableBatteries,
+  registerBatteries,
+  markRosterCharged,
+  renameBattery,
   BATTERY_STATUSES,
   isLowStock,
   loadNotes,
@@ -16,13 +20,14 @@ import { findRobotPart, getRobotParts, ROBOT_PARTS_EVENT } from "../../data/robo
 import { icon } from "../../lib/icons.js";
 import { escapeHtml as esc } from "../../lib/html.js";
 import { readString, writeString } from "../../core/storage.js";
+import { BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount } from "../../data/batteryWorkflow.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
 
 export const FOCUS_PART_EVENT = "pitbeacon:focus-part";
 
 const SECTION_META = {
   tasks: { label: "Robot", title: "Robot Health", icon: "tool", add: "＋ Task", empty: { title: "No robot tasks yet", body: "Tap ＋ Task to log a repair, or select a part in the 3D viewer and add one there." } },
-  batteries: { label: "Batteries", title: "Batteries", icon: "battery", add: "＋ Battery", empty: { title: "No batteries logged", body: "Add each battery with its voltage and status to keep track of which ones are ready." } },
+  batteries: { label: "Batteries", title: "Batteries", icon: "battery", add: "Manage roster", empty: { title: "No batteries registered", body: "Manage roster to enter each battery name once, then select batteries to update their status." } },
   parts: { label: "Parts", title: "Parts Inventory", icon: "package", add: "＋ Part", empty: { title: "No spare parts tracked", body: "Add parts with a minimum stock level to keep track of low stock." } },
   checkins: { label: "Check-in", title: "Pit Check-in", icon: "checklist", add: "＋ Task", empty: { title: "No check-in items", body: "Add the things that must be done before each match, like inspection, bumpers and battery swap." } },
 };
@@ -37,6 +42,7 @@ const BATTERY_STATUS_UI = {
   ready: { label: "Ready", cls: "chip-ok" },
   charging: { label: "Charging", cls: "chip-info" },
   dead: { label: "Dead", cls: "chip-err" },
+  unverified: { label: "Check", cls: "chip-warn" },
 };
 
 export const PIT_NOTES_SETTINGS = {
@@ -112,24 +118,26 @@ const ROW = {
       <div class="pit-status-row">${chips(TASK_STATUS_UI, item.status)}</div>
     </div>`;
   },
-  batteries(item) {
+  batteries(item, { active } = {}) {
+    const inUse=active?.get(item.id);
     const { pct, cls } = voltageClass(item.voltage);
     return `<div class="pit-card${item.flagged ? " flagged" : ""}" data-id="${esc(item.id)}">
       <div class="pit-card-row">
         ${flagBox(item)}
         <div class="pit-card-fields">
           <div class="batt-top-row">
-            <input class="pit-input batt-id" data-field="label" placeholder="Battery name / ID" aria-label="Battery name or ID" autocomplete="off" spellcheck="false" autocapitalize="words" value="${esc(item.label)}">
+            <button type="button" class="pit-input batt-id battery-name" data-action="rename-battery" aria-label="Rename battery ${esc(item.label || "unnamed battery")}">${esc(item.label || "Name this battery")}</button>
             <div class="batt-volt-block">
-              <input class="pit-input" data-field="voltage" data-volt type="number" step="0.1" inputmode="decimal" placeholder="Voltage (V)" aria-label="Voltage in volts" value="${esc(item.voltage)}">
+              <input class="pit-input" data-field="voltage" data-volt type="number" step="0.1" inputmode="decimal" placeholder="Voltage (V)" aria-label="Voltage in volts" value="${esc(item.voltage)}" ${inUse?"disabled":""}>
               <div class="volt-track"><div class="volt-bar ${cls}" style="width:${pct.toFixed(0)}%"></div></div>
             </div>
             <input class="pit-input batt-cycles" data-field="cycles" type="number" inputmode="numeric" placeholder="Cycles" aria-label="Charge cycles" value="${esc(item.cycles)}">
           </div>
         </div>
-        ${deleteBtn()}
+        ${inUse ? "" : deleteBtn()}
       </div>
-      <div class="pit-status-row">${chips(BATTERY_STATUS_UI, item.status)}</div>
+      <p class="desk-message">${inUse ? "In use · "+esc(inUse.match.label)+" · "+esc(inUse.log.startVoltage)+" V start" : batteryUseCount(item.id)+" recorded match uses"}</p>
+      ${inUse ? "" : `<div class="pit-status-row">${chips(BATTERY_STATUS_UI, item.status)}</div>`}
     </div>`;
   },
   parts(item) {
@@ -205,9 +213,12 @@ function mount(element, sdk, cardId) {
     dirty: false,
     selfSaving: false,
     active: null,
+    batterySelection: "all",
+    rosterMode: null,
+    rosterMessage: "",
     isEditing: () => {
       const focused = document.activeElement;
-      return Boolean(focused && element.contains(focused) && focused.matches("input:not([type=checkbox]), select"));
+      return Boolean(focused && element.contains(focused) && focused.matches("input:not([type=checkbox]), select, textarea"));
     },
     settings: () => readSettings(ctx.sdk, ctx.cardId),
     draw,
@@ -262,9 +273,35 @@ function mount(element, sdk, cardId) {
       .map((part) => `<option value="${esc(part.name)}"></option>`)
       .join("");
 
-    const items = sortItems(section, notes[section], settings);
+    let items = sortItems(section, notes[section], settings);
     const body = root.querySelector("[data-body]");
     body.dataset.section = section;
+    if (section === "batteries") {
+      const active = outstandingBatteryAssignments();
+      const available = availableBatteries(notes);
+      const readyIds = new Set(available.map(b => b.id));
+      const others = notes.batteries.filter(b => !readyIds.has(b.id));
+      const option = b => `<option value="id:${esc(b.id)}">${esc(b.label || "Unnamed battery")} · ${esc(active.has(b.id)?"In use":BATTERY_STATUS_UI[b.status].label)}${b.flagged ? " · Flagged" : ""}</option>`;
+      const picker = `<label class="battery-picker"><span>Select battery · ${available.length} available</span><select aria-label="Select battery" data-battery-picker>
+        <option value="all">All batteries (${notes.batteries.length})</option>
+        <option value="ready">Available batteries (${available.length})</option>
+        <optgroup label="Available — Ready">${available.map(option).join("")}</optgroup>
+        <optgroup label="Other batteries">${others.map(option).join("")}</optgroup>
+      </select></label><button type="button" class="desk-button" data-action="roster-charged">Mark charged batteries Ready</button>`;
+      if (ctx.batterySelection.startsWith("id:") && !notes.batteries.some(b => "id:"+b.id === ctx.batterySelection)) ctx.batterySelection = "all";
+      if (ctx.batterySelection === "ready") items = items.filter(b => readyIds.has(b.id));
+      else if (ctx.batterySelection.startsWith("id:")) items = items.filter(b => "id:"+b.id === ctx.batterySelection);
+      const rename = ctx.rosterMode?.id ? notes.batteries.find(b => b.id === ctx.rosterMode.id) : null;
+      const form = ctx.rosterMode ? `<div class="battery-roster-form">
+        <strong>${rename ? "Rename battery" : "Register battery names"}</strong>
+        <label>${rename ? "Battery name" : "One name per line"}
+        <textarea data-battery-names rows="${rename ? 1 : 4}" aria-label="Battery names" placeholder="Doc Brown&#10;Marty McFly">${rename ? esc(rename.label) : ""}</textarea></label>
+        <div class="desk-actions"><button type="button" class="desk-button primary" data-action="save-roster">${rename?"Save name":"Add to roster"}</button><button type="button" class="desk-button" data-action="close-roster">Cancel</button></div>
+      </div>` : "";
+      body.innerHTML = picker + form + `<p class="desk-message" role="status">${esc(ctx.rosterMessage || (ctx.rosterMode ? "New batteries require a readiness check." : ""))}</p>` + (items.length ? items.map(item => ROW.batteries(item,{active})).join("") : '<p class="pit-empty">No batteries in this selection.</p>');
+      body.querySelector("[data-battery-picker]").value = ctx.batterySelection;
+      return;
+    }
     if (!items.length) {
       const hiddenByFilter = settings.hideCompleted && notes[section].length > 0;
       renderEmptyInfo(body, hiddenByFilter
@@ -292,19 +329,45 @@ function mount(element, sdk, cardId) {
       writeString("pitNotesSection", ctx.active);
       draw();
     } else if (action === "add") {
+      if (section === "batteries") {
+        ctx.rosterMode = {}; ctx.rosterMessage = ""; draw();
+        root.querySelector("[data-battery-names]")?.focus();
+        return;
+      }
       const item = save(() => addItem(section));
       draw();
       root.querySelector(`[data-id="${CSS.escape(item.id)}"] input:not([type=checkbox])`)?.focus();
+    } else if (action === "rename-battery") {
+      const found = rowOf(button);
+      if (!found) return;
+      ctx.rosterMode = { id: found.id }; ctx.rosterMessage = ""; draw();
+      root.querySelector("[data-battery-names]")?.focus();
+    } else if (action === "roster-charged") {
+      if(!window.confirm("Confirm the roster batteries are physically charged. Flagged, dead and assigned batteries will not change."))return;
+      const result=save(markRosterCharged);ctx.rosterMode=null;ctx.rosterMessage=result.message;draw();
+    } else if (action === "close-roster") {
+      ctx.rosterMode = null; ctx.rosterMessage = ""; draw();
+    } else if (action === "save-roster") {
+      const field = root.querySelector("[data-battery-names]");
+      if (!field) return;
+      const text = field.value;
+      const result = save(() => ctx.rosterMode?.id ? renameBattery(ctx.rosterMode.id, text) : registerBatteries(text));
+      ctx.rosterMessage = result.message;
+      if (result.ok) { ctx.rosterMode = null; ctx.batterySelection = "all"; draw(); }
+      else root.querySelector(".battery-roster-form + .desk-message").textContent = result.message;
     } else if (action === "status") {
       const found = rowOf(button);
       if (!found) return;
       const value = button.dataset.value;
       const allowed = section === "tasks" ? TASK_STATUSES : BATTERY_STATUSES;
+      if (section === "batteries" && outstandingBatteryAssignments().has(found.id)) return;
       if (allowed.includes(value)) save(() => updateItem(section, found.id, { status: value }));
       draw();
     } else if (action === "delete") {
       const found = rowOf(button);
       if (!found) return;
+      if (section === "batteries" && outstandingBatteryAssignments().has(found.id)) return;
+      if (section === "batteries" && !window.confirm("Remove this battery from the roster?")) return;
       save(() => removeItem(section, found.id));
       draw();
     } else if (action === "locate") {
@@ -316,6 +379,9 @@ function mount(element, sdk, cardId) {
 
   root.addEventListener("change", (event) => {
     const target = event.target;
+    if (target.hasAttribute("data-battery-picker")) {
+      ctx.batterySelection = target.value; ctx.rosterMode = null; ctx.rosterMessage = ""; draw(); return;
+    }
     const found = rowOf(target);
     if (!found) return;
     const section = ctx.active;
@@ -377,6 +443,7 @@ function mount(element, sdk, cardId) {
   };
   const cleanup = () => {
     window.removeEventListener(NOTES_EVENT, external);
+    window.removeEventListener(BATTERY_MATCH_EVENT, external);
     window.removeEventListener(ROBOT_PARTS_EVENT, external);
     window.removeEventListener("storage", onStorage);
   };
@@ -384,6 +451,7 @@ function mount(element, sdk, cardId) {
     if (event.key === null || event.key === "pitNotes" || event.key === "robotParts" || event.key === "cardSettings") external();
   };
   window.addEventListener(NOTES_EVENT, external);
+  window.addEventListener(BATTERY_MATCH_EVENT, external);
   window.addEventListener(ROBOT_PARTS_EVENT, external);
   window.addEventListener("storage", onStorage);
 

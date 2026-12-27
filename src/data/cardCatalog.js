@@ -131,48 +131,7 @@ export class CardCatalog {
     this._sdk = sdk;
   }
 
-  isConfigured() {
-    return Boolean(this._config.supabaseUrl && this._config.supabaseAnonKey);
-  }
-
-  async listApproved() {
-    if (!this.isConfigured()) return [];
-    const url = `${this._config.supabaseUrl.replace(/\/$/, "")}/rest/v1/cards?select=id,label,description,author_name,icon,html,css,js,version,settings,created_at&status=eq.approved&order=created_at.desc`;
-    const response = await fetch(url, {
-      headers: {
-        apikey: this._config.supabaseAnonKey,
-        Authorization: `Bearer ${this._config.supabaseAnonKey}`,
-      },
-    });
-    if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
-    return (await response.json()).map(normalizeCard);
-  }
-
-  async submit(card, turnstileToken = "") {
-    const { card: normalized, errors } = validateCard(card);
-    if (errors.length) throw new Error(errors.join(" "));
-    if (!this._config.cardSubmitFunctionUrl) {
-      throw new Error("Card submission is not configured yet.");
-    }
-    const response = await fetch(this._config.cardSubmitFunctionUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: this._config.supabaseAnonKey,
-        Authorization: `Bearer ${this._config.supabaseAnonKey}`,
-      },
-      body: JSON.stringify({
-        card: normalized,
-        updateOf: card.updateOf || null,
-        turnstileToken,
-      }),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Card submission failed.");
-    return result;
-  }
-
-  renderPreview(element, card, previewId = `catalog-preview-${card.id}`) {
+  renderPreview(element, card, previewId = `local-preview-${card.id}`) {
     const definition = {
       ...card,
       developer: true,

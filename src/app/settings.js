@@ -18,7 +18,6 @@ import { getCardSettingValues } from "./cardSettings.js";
 import { getData } from "./polling.js";
 import {
   refreshProfileUI,
-  restartAutoSwap,
   saveCurrentAsProfile,
   switchToProfile,
 } from "./profiles.js";
@@ -71,11 +70,7 @@ export function loadSettings() {
     config.tbaapikey = tbaKey;
     $("tbaapikey").value = tbaKey;
   }
-  const match13Key = readString("match13apikey");
-  if (match13Key) {
-    config.match13apikey = match13Key;
-    $("match13apikey").value = match13Key;
-  }
+  for (const key of ["match13apikey", "autoHideTopBar", "autoHideTopBarDelay", "autoSwapEnabled", "autoSwapInterval", "setupWizardDone", "welcomeDismissed2027", "easterEggsEnabled"]) removeKey(key);
 
   config.theme = readString("theme", "dark");
   document.documentElement.setAttribute("data-theme", config.theme);
@@ -101,15 +96,6 @@ export function loadSettings() {
   config.motionEffects = readString("motionEffects") === "true";
   $("motionEffects").checked = config.motionEffects;
   applyMotionPreference(config.motionEffects);
-
-  config.autoHideTopBar = readString("autoHideTopBar") === "true";
-  config.autoHideTopBarDelay = Math.min(
-    300,
-    Math.max(1, Number.parseInt(readString("autoHideTopBarDelay", "5"), 10) || 5),
-  );
-  $("autoHideTopBar").checked = config.autoHideTopBar;
-  $("autoHideTopBarDelay").value = config.autoHideTopBarDelay;
-  $("autoHideTopBarDelay").disabled = !config.autoHideTopBar;
 
   config.gridCols = Number.parseInt(readString("gridCols", config.gridCols), 10) || config.gridCols;
   config.gridRows = Number.parseInt(readString("gridRows", config.gridRows), 10) || config.gridRows;
@@ -140,11 +126,6 @@ export function loadSettings() {
   const now = getNow(config);
   stateManager.update({ fullDate: now, isTestMode: config.testMode && now !== null });
 
-  config.autoSwapEnabled = readString("autoSwapEnabled") === "true";
-  config.autoSwapInterval = Number.parseInt(readString("autoSwapInterval", "30"), 10) || 30;
-  $("autoSwapEnabled").checked = config.autoSwapEnabled;
-  $("autoSwapInterval").value = config.autoSwapInterval;
-
   loadOrientation();
 
   refreshProfileUI();
@@ -157,24 +138,14 @@ function saveSettings() {
   const previousShowCardStatusDots = config.showCardStatusDots;
   config.teamNumber = $("teamNumber").value.trim();
   config.tbaapikey = $("tbaapikey").value.trim();
-  config.match13apikey = $("match13apikey").value.trim();
   config.noteAlarmToggle = $("noteAlarmToggle").checked;
   config.noteAlarmSound = $("noteAlarmSound").value;
   config.matchAlarmToggle = $("matchAlarmToggle").checked;
   config.matchAlertThreshold = Number.parseInt($("matchAlertThreshold").value, 10) || 300;
   config.matchAlarmSound = $("matchAlarmSound").value;
-  config.autoSwapEnabled = $("autoSwapEnabled").checked;
-  config.autoSwapInterval = Number.parseInt($("autoSwapInterval").value, 10) || 30;
   config.showNextMatchBanner = $("showNextMatchBanner").checked;
   config.showCardStatusDots = $("showCardStatusDots").checked;
   config.motionEffects = $("motionEffects").checked;
-  config.autoHideTopBar = $("autoHideTopBar").checked;
-  config.autoHideTopBarDelay = Math.min(
-    300,
-    Math.max(1, Number.parseInt($("autoHideTopBarDelay").value, 10) || 5),
-  );
-  $("autoHideTopBarDelay").value = config.autoHideTopBarDelay;
-
   const testMode = $("testMode").checked;
   const testDate = $("testDate").value.trim();
   if (testMode && !parseTestDate(testDate)) {
@@ -189,7 +160,6 @@ function saveSettings() {
 
   writeString("teamNumber", config.teamNumber);
   writeString("tbaapikey", config.tbaapikey);
-  writeString("match13apikey", config.match13apikey);
   writeString("theme", config.theme);
   writeString("noteAlarmToggle", config.noteAlarmToggle);
   writeString("noteAlarmSound", config.noteAlarmSound);
@@ -199,17 +169,12 @@ function saveSettings() {
   writeString("showNextMatchBanner", config.showNextMatchBanner);
   writeString("showCardStatusDots", config.showCardStatusDots);
   writeString("motionEffects", config.motionEffects);
-  writeString("autoHideTopBar", config.autoHideTopBar);
-  writeString("autoHideTopBarDelay", config.autoHideTopBarDelay);
-  writeString("autoSwapEnabled", config.autoSwapEnabled);
-  writeString("autoSwapInterval", config.autoSwapInterval);
   writeString("testMode", config.testMode);
   if (config.testMode) writeString("testDate", config.testDate);
   else removeKey("testDate");
 
   document.documentElement.setAttribute("data-theme", config.theme);
   applyMotionPreference(config.motionEffects);
-  restartAutoSwap();
   setPortraitMode($("portraitMode").value);
   dataSources.updateConfig(config);
   if (config.showCardStatusDots !== previousShowCardStatusDots) renderLayout();
@@ -223,79 +188,10 @@ export function setupSettingsListeners() {
   const header = $("header");
   const testMode = $("testMode");
   const testDate = $("testDate");
-  const hideTopButton = $("hideTopBtn");
-  const autoHideTopBar = $("autoHideTopBar");
-  const autoHideTopBarDelay = $("autoHideTopBarDelay");
-  let autoHideTimer = null;
-  const syncHeaderPosition = (measureWhenHidden = false) => {
-    const hidden = header.classList.contains("hidden");
-    if (hidden && !measureWhenHidden) {
-      document.documentElement.style.setProperty("--header-height", "0px");
-      return;
-    }
-
-    if (hidden) header.classList.remove("hidden");
-    const height = header.offsetHeight;
-    const spacer = header.querySelector(".spacer");
-    const spacerRect = spacer.getBoundingClientRect();
-    const center = new DOMPoint(
-      spacerRect.left + spacerRect.width / 2,
-      spacerRect.top + spacerRect.height / 2,
-    );
-    const bodyTransform = getComputedStyle(document.body).transform;
-    const position = bodyTransform === "none"
-      ? center
-      : center.matrixTransform(new DOMMatrix(bodyTransform).inverse());
-
-    document.documentElement.style.setProperty("--hide-top-btn-left", `${position.x}px`);
-    document.documentElement.style.setProperty("--hide-top-btn-top", `${position.y}px`);
-
-    if (hidden) header.classList.add("hidden");
-    document.documentElement.style.setProperty("--header-height", hidden ? "0px" : `${height}px`);
-  };
-  syncHeaderPosition();
-  if ("ResizeObserver" in window) new ResizeObserver(() => syncHeaderPosition()).observe(header);
-  window.addEventListener("resize", () => syncHeaderPosition(true));
-  new MutationObserver(() => syncHeaderPosition(true)).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
-
-  const setTopBarHidden = (hidden) => {
-    if (hidden && header.classList.contains("layout-editor-active")) return;
-    if (header.classList.contains("hidden") === hidden) return;
-    header.classList.toggle("hidden", hidden);
-    const label = hidden ? "Show Top Bar" : "Hide Top Bar";
-    hideTopButton.title = label;
-    hideTopButton.setAttribute("aria-label", label);
-    syncHeaderPosition();
-  };
-  const scheduleAutoHide = () => {
-    clearTimeout(autoHideTimer);
-    autoHideTimer = null;
-    if (
-      !config.autoHideTopBar ||
-      header.classList.contains("hidden") ||
-      header.classList.contains("layout-editor-active")
-    ) return;
-    autoHideTimer = setTimeout(
-      () => setTopBarHidden(true),
-      config.autoHideTopBarDelay * 1000,
-    );
-  };
-  const onTopBarActivity = (event) => {
-    if (!config.autoHideTopBar) return;
-    if (event.target instanceof Element && event.target.closest("#hideTopBtn")) return;
-    setTopBarHidden(false);
-    scheduleAutoHide();
-  };
-  ["pointermove", "pointerdown", "keydown", "wheel"].forEach((eventName) => {
-    document.addEventListener(eventName, onTopBarActivity, { passive: true });
-  });
-  autoHideTopBar.addEventListener("change", () => {
-    autoHideTopBarDelay.disabled = !autoHideTopBar.checked;
-  });
-
+  const measureHeader = () => document.documentElement.style.setProperty("--header-height", `${header.offsetHeight}px`);
+  measureHeader();
+  if ("ResizeObserver" in window) new ResizeObserver(measureHeader).observe(header);
+  window.addEventListener("resize", measureHeader);
   testMode.addEventListener("change", () => {
     testDate.style.display = testMode.checked ? "block" : "none";
   });
@@ -313,7 +209,6 @@ export function setupSettingsListeners() {
 
   $("savebutton").addEventListener("click", () => {
     if (!saveSettings()) return;
-    scheduleAutoHide();
     displayMessage("Settings saved.", "message");
     panel.style.display = "none";
     getData();
@@ -322,14 +217,6 @@ export function setupSettingsListeners() {
   window.addEventListener(OPEN_SETTINGS_EVENT, () => {
     $("touchSize").value = loadTouchSize();
     panel.style.display = "flex";
-  });
-  $("runWizardBtn")?.addEventListener("click", () => {
-    panel.style.display = "none";
-    window.dispatchEvent(new CustomEvent("pitbeacon:run-wizard"));
-  });
-  $("showWelcomeBtn")?.addEventListener("click", () => {
-    panel.style.display = "none";
-    window.dispatchEvent(new CustomEvent("pitbeacon:show-welcome"));
   });
   $("resetApplicationBtn")?.addEventListener("click", async (event) => {
     const confirmed = confirm(
@@ -346,12 +233,6 @@ export function setupSettingsListeners() {
       displayMessage(`Application reset was incomplete: ${error.message}`, "error");
     }
   });
-
-  hideTopButton.addEventListener("click", () => {
-    setTopBarHidden(!header.classList.contains("hidden"));
-    scheduleAutoHide();
-  });
-  scheduleAutoHide();
 
   setupCustomColorsEditor($("customColorsModal"));
   setupSiteStyleEditor($("customColorsModal"));
@@ -395,51 +276,4 @@ export function setupSettingsListeners() {
   $("errorcontainer").addEventListener("click", (event) => {
     if (event.target.classList.contains("error-exit")) event.target.parentElement.remove();
   });
-}
-
-/**
- * Apply the basics collected by the setup wizard the same way the Settings form would.
- * Pass null for anything the user left alone.
- */
-export function applyBasicSettings({
-  teamNumber = null,
-  tbaKey = null,
-  match13Key = null,
-  testMode = null,
-  testDate = null,
-} = {}) {
-  let shouldRefresh = Boolean(teamNumber || tbaKey || match13Key !== null);
-  if (teamNumber) {
-    config.teamNumber = String(teamNumber);
-    $("teamNumber").value = config.teamNumber;
-    writeString("teamNumber", config.teamNumber);
-    stateManager.update({ teamNumber: Number.parseInt(config.teamNumber, 10) });
-  }
-  if (tbaKey) {
-    config.tbaapikey = tbaKey;
-    $("tbaapikey").value = tbaKey;
-    writeString("tbaapikey", tbaKey);
-  }
-  if (match13Key !== null) {
-    config.match13apikey = match13Key;
-    $("match13apikey").value = match13Key;
-    writeString("match13apikey", match13Key);
-  }
-  if (testMode !== null) {
-    config.testMode = testMode;
-    config.testDate = testMode ? String(testDate || "").trim() : "";
-    $("testMode").checked = config.testMode;
-    $("testDate").value = config.testDate;
-    $("testDate").style.display = config.testMode ? "block" : "none";
-    writeString("testMode", config.testMode);
-    if (config.testMode) writeString("testDate", config.testDate);
-    else removeKey("testDate");
-    updateTimeDisplay();
-    updateNextMatchBanner();
-    shouldRefresh = true;
-  }
-  if (shouldRefresh) {
-    dataSources.updateConfig(config);
-    getData();
-  }
 }

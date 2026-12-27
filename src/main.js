@@ -18,9 +18,8 @@ import "./viewer/viewer.css";
 import "@fontsource-variable/rubik";
 import "@fontsource-variable/quicksand";
 
-import { config, registry, renderer, stateManager, dataSources, sdk, devCardRuntime, renderLayout } from "./app/context.js";
+import { registry, sdk, renderLayout } from "./app/context.js";
 import { FallbackCard } from "./cards/fallbackCard.js";
-import { createWebcastCard } from "./cards/builtin/webcastCard.js";
 import { createEventDeskCard, installBackupApi } from "./cards/builtin/eventDeskCard.js";
 import "./styles/pitCommand.css";
 import { createMatchCard } from "./cards/builtin/matchCard.js";
@@ -33,26 +32,17 @@ import { installNotificationBridge } from "./core/notifications.js";
 import { startClock } from "./app/clock.js";
 import { installTeamDataBridge, restoreSnapshot, startPolling } from "./app/polling.js";
 import { initConnectionStatus } from "./app/connectionStatus.js";
-import { restartAutoSwap } from "./app/profiles.js";
-import { initCardsModal, openCardsModal } from "./app/cardsModal.js";
+import { initCardsModal } from "./app/cardsModal.js";
 import { openLayoutEditor } from "./app/layoutEditor.js";
 import { loadSettings, setupSettingsListeners } from "./app/settings.js";
 import { initOrientation } from "./app/orientation.js";
 import { initCardStatus } from "./app/cardStatus.js";
 import { initNextMatchBanner } from "./app/nextMatchBanner.js";
-import { startOnboarding } from "./app/onboarding.js";
-import {
-  loadEasterEggPreference,
-  scheduleEasterEgg,
-  toggleEasterEggs,
-  updateEasterEggToggle,
-} from "./app/easterEggs.js";
 import { initOfflineStatus, registerServiceWorker, requestPersistentStorage } from "./app/offline.js";
 
 installNotificationBridge();
 window.pitbeaconGlobal = sdk;
 
-registry.register("webcast-card", createWebcastCard());
 registry.register("match-card", createMatchCard());
 registry.register("event-desk-card", createEventDeskCard());
 registry.register("leaderboard-card", createLeaderboardCard());
@@ -67,21 +57,10 @@ function setupHeader() {
   const settingsVersion = document.getElementById("settingsVersion");
   if (settingsVersion) settingsVersion.textContent = `Version ${__APP_VERSION__}`;
 
-  const logo = document.querySelector(".logo-img");
-  logo?.addEventListener("click", toggleEasterEggs);
-  logo?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      toggleEasterEggs();
-    }
-  });
-
-  document.getElementById("cardsBtn")?.addEventListener("click", () => openCardsModal());
   document.getElementById("layoutEditorBtn")?.addEventListener("click", openLayoutEditor);
 }
 
 function start() {
-  const easterEggsOn = loadEasterEggPreference();
   installBackupApi();
   if (window.location.hostname === "appassets.androidplatform.net" && !installPitSyncApi()) return;
   loadSettings();
@@ -90,7 +69,6 @@ function start() {
   installLegalNotices();
   installSidewaysWheel(document.getElementById("container"));
   initOrientation();
-  updateEasterEggToggle();
   initCardsModal();
   initConnectionStatus();
   initOfflineStatus();
@@ -99,8 +77,6 @@ function start() {
   initNextMatchBanner();
   renderLayout();
   initCardStatus();
-  restartAutoSwap();
-  if (easterEggsOn) scheduleEasterEgg();
 
   startClock();
   // Show the last saved event data immediately, then refresh from the network.
@@ -108,11 +84,7 @@ function start() {
 
   registerServiceWorker();
   requestPersistentStorage();
-  if (!window.location.hostname.includes("appassets.androidplatform.net")) startOnboarding();
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
 else start();
-
-// Handy from the browser console while debugging.
-window.__PITBEACON_DEBUG = { config, stateManager, registry, dataSources, renderer, devCardRuntime };

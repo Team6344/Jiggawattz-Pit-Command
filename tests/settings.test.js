@@ -18,16 +18,14 @@ describe("loadSettings", () => {
 
     expect(document.getElementById("seasonYearOverride")).toBeNull();
     expect(() => loadSettings()).not.toThrow();
-    expect(document.getElementById("autoHideTopBar").checked).toBe(false);
-    expect(document.getElementById("autoHideTopBarDelay").value).toBe("5");
-    expect(document.getElementById("autoHideTopBarDelay").disabled).toBe(true);
+    for (const id of ["autoHideTopBar","autoHideTopBarDelay","hideTopBtn","autoSwapEnabled","autoSwapInterval","runWizardBtn","showWelcomeBtn","match13apikey"]) expect(document.getElementById(id)).toBeNull();
     expect(document.getElementById("motionEffects").checked).toBe(false);
     expect(
       document.documentElement.classList.contains("motion-effects-disabled"),
     ).toBe(true);
   });
 
-  it("restores auto-hide top bar settings", () => {
+  it("discards obsolete hide and rotation preferences without affecting records", () => {
     localStorage.clear();
     loadAppHtml();
     localStorage.setItem("autoHideTopBar", "true");
@@ -35,9 +33,8 @@ describe("loadSettings", () => {
 
     loadSettings();
 
-    expect(document.getElementById("autoHideTopBar").checked).toBe(true);
-    expect(document.getElementById("autoHideTopBarDelay").value).toBe("12");
-    expect(document.getElementById("autoHideTopBarDelay").disabled).toBe(false);
+    expect(localStorage.getItem("autoHideTopBar")).toBeNull();
+    expect(localStorage.getItem("autoHideTopBarDelay")).toBeNull();
   });
 
   it("restores the disabled motion preference", () => {
@@ -83,4 +80,17 @@ describe("device-local touch control size", () => {
     expect(normalizeTouchSize(null)).toBe("standard");
     expect(saveTouchSize("unknown")).toBe("standard");
   });
+});
+
+it("keeps saved profiles selectable manually without auto-rotation switches", () => {
+  localStorage.clear();
+  loadAppHtml();
+  localStorage.setItem("layoutProfiles", JSON.stringify({ Pit: {enabled:false,gridCols:3,gridRows:3,layout:{},hiddenCards:[]} }));
+  localStorage.setItem("activeProfileName", "Pit");
+  loadSettings();
+  const buttons = [...document.querySelectorAll("#profileSwitcher button")];
+  expect(buttons.map(b => b.textContent)).toEqual(["Default","Pit"]);
+  expect(buttons[1].getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector("#profileSwitcher input")).toBeNull();
+  expect(localStorage.getItem("layoutProfiles")).toContain('"Pit"');
 });

@@ -6,7 +6,6 @@ import { displayMessage } from "../core/notifications.js";
 
 export function captureCurrentLayoutSnapshot() {
   return {
-    enabled: true,
     gridCols: config.gridCols,
     gridRows: config.gridRows,
     layout: JSON.parse(JSON.stringify(config.layout || {})),
@@ -43,7 +42,6 @@ export function deleteLayoutProfile(name) {
     refreshProfileUI();
   }
 
-  restartAutoSwap();
   displayMessage(`Profile "${name}" deleted.`, "message");
   return true;
 }
@@ -116,63 +114,16 @@ export function refreshProfileUI() {
 
   const switcher = document.getElementById("profileSwitcher");
   if (!switcher) return;
-  const names = [...Object.keys(config.layoutProfiles)];
-  if (names.length <= 1) {
-    switcher.innerHTML = "";
-    return;
+  const names = ["Default", ...Object.keys(config.layoutProfiles).filter(name => name !== "Default")];
+  switcher.replaceChildren();
+  if (names.length <= 1) return;
+  for (const name of names) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "profile-btn" + (name === config.activeProfileName ? " profile-btn-active" : "");
+    button.textContent = name;
+    button.setAttribute("aria-pressed", String(name === config.activeProfileName));
+    button.addEventListener("click", () => switchToProfile(name));
+    switcher.appendChild(button);
   }
-  switcher.innerHTML = names
-    .map((name) => {
-      const isEnabled = config.layoutProfiles[name].enabled !== false;
-      return `  <div class="profile-btn${name === config.activeProfileName ? " profile-btn-active" : ""}" data-profile="${name}">
-    ${name}
-    <input type="checkbox" class="proftoggle" name="profiletoggle" data-profile="${name}" ${isEnabled ? "checked" : ""}>
-  </div>`;
-    })
-    .join("");
-  switcher.querySelectorAll(".profile-btn").forEach((btn) => {
-    btn.addEventListener("click", () => switchToProfile(btn.dataset.profile));
-  });
-  switcher.querySelectorAll("input[name='profiletoggle']").forEach((cb) => {
-    cb.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const name = cb.dataset.profile;
-      const profile = config.layoutProfiles[name];
-      if (profile) {
-        profile.enabled = cb.checked;
-        localStorage.setItem(
-          "layoutProfiles",
-          JSON.stringify(config.layoutProfiles),
-        );
-        restartAutoSwap();
-      }
-    });
-  });
-}
-
-// Auto-swap
-
-let _autoSwapTimer = null;
-
-function getAutoSwapProfileNames() {
-  const allNames = [
-    "Default",
-    ...Object.keys(config.layoutProfiles || {}).filter((name) => name !== "Default"),
-  ];
-  return allNames.filter((name) => config.layoutProfiles[name]?.enabled !== false);
-}
-
-export function restartAutoSwap() {
-  if (_autoSwapTimer) {
-    clearInterval(_autoSwapTimer);
-    _autoSwapTimer = null;
-  }
-  if (!config.autoSwapEnabled) return;
-  const names = getAutoSwapProfileNames();
-  if (names.length < 2) return;
-  _autoSwapTimer = setInterval(() => {
-    const idx = names.indexOf(config.activeProfileName);
-    const next = names[(idx + 1) % names.length];
-    switchToProfile(next);
-  }, config.autoSwapInterval * 1000);
 }

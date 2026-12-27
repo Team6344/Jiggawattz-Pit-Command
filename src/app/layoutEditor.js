@@ -425,7 +425,7 @@ export function renderLayoutEditor(modal) {
     });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `pitbeacon-layout-${new Date().toISOString().split("T")[0]}.json`;
+    a.download = `jiggagrid-layout-${new Date().toISOString().split("T")[0]}.json`;
     a.click();
     displayMessage("Layout exported!", "message");
   });

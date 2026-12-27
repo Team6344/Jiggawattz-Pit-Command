@@ -25,8 +25,6 @@ try {
     await context.addInitScript(() => {
       if (!localStorage.getItem("testFixture")) {
         localStorage.setItem("testFixture", "true");
-        localStorage.setItem("setupWizardDone", "true");
-        localStorage.setItem("welcomeDismissed2027", "true");
         localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",checks:[false,false,false,false,false]}] }));
         localStorage.setItem("pitNotes", JSON.stringify({version:2,tasks:[],batteries:[{id:"doc",label:"Emmett Brown",voltage:"12.8",cycles:"2",status:"ready"}],parts:[],checkins:[]}));
         localStorage.setItem("pitNotesSection","batteries");
@@ -54,13 +52,21 @@ try {
     await page.reload();
     await page.waitForSelector(".batt-id");
     assert.equal(await page.locator("html").getAttribute("data-touch-size"),"extra-large");
-    assert.equal(await page.locator(".batt-id").inputValue(),"Emmett Brown");
-    await page.locator(".batt-id").fill("Dr. Emmett Brown");
-    await page.locator(".batt-id").blur();
+    assert.equal(await page.locator(".batt-id").innerText(),"Emmett Brown");
+    await page.locator(".batt-id").click();
+    await page.getByLabel("Battery names").fill("Dr. Emmett Brown");
+    await page.getByRole("button",{name:"Save name",exact:true}).click();
+    assert.equal(await page.locator(".batt-id").innerText(),"Dr. Emmett Brown");
+    assert.equal(await page.getByLabel("Select battery").locator("option").count(),3);
+    await page.getByLabel("Available battery").selectOption("doc");
+    await page.getByLabel("Starting voltage (V)").fill("12.8");
+    await page.getByRole("button",{name:"Assign battery",exact:true}).click();
     for (const label of await page.locator(".desk-checks label").all()) await label.click();
     await page.getByLabel("Sign-off initials").fill("LAB");
     await page.getByRole("button",{name:"Sign off",exact:true}).click();
     assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
+    await page.getByLabel("Ending voltage (V)").fill("12.1");
+    await page.getByRole("button",{name:"Save readings & return to charger",exact:true}).click();
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button",{name:"Remove",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);

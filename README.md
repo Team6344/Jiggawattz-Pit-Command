@@ -46,7 +46,7 @@ navy and orange are sampled from that artwork. Team artwork identifies the
 team and is not a grant of trademark rights.
 When typing on Android, the keyboard hides the backup toolbar and dashboard
 header and scrolls the active field into view without changing orientation.
-Battery names have a full-width field and a separate row for voltage/cycles.
+Battery names are maintained in the Battery tab roster; select an available battery or any named record to update voltage, cycles and status.
 The refreshed tablet dashboard uses flat midnight-navy surfaces, orange
 primary actions, large readiness checkboxes and a live check completion bar.
 Settings → About & licenses displays the GPL and third-party notices offline.
@@ -65,7 +65,7 @@ third-party catalog and proxy services are disabled.
   `{"matches":[{"label":"Q1","time":"9:30 AM","alliance":"red","partners":"123, 456","opponents":"789, 111, 222"}]}`.
 - Optional TBA import uses an event code and the read key configured on the
   device. No API key is committed to this repository.
-- Use the Android toolbar's Export backup / Import backup to transfer event
+- Use the Android toolbar’s More → Export backup / Import backup to transfer event
   records and Pit Notes as JSON. Import replaces those records; export first.
   Backups intentionally omit credentials, custom cards, settings and CAD files.
 - Manual two-way Bluetooth sync: pair two tablets in Android Bluetooth
@@ -110,59 +110,10 @@ export PIT_KEYSTORE_PASS=your-private-password
 Use the same signing key for updates. Never put the key or password in Git.
 The output is under `android/output/`.
 
-## Upstream documentation
+## Local cards and optional integrations
 
-# PitBeacon
-
-A pit display for FRC teams: match countdown and alerts, rankings, team stats,
-Pit Notes (robot tasks, batteries, parts, check-ins), a built-in 3D robot
-viewer, and community cards.
-
-## Using it
-
-Open the site once with a good connection. After that it loads from the
-device's cache and keeps working without Wi-Fi. Settings → Offline shows what
-is saved (app, last event data, robot model). The last data from The Blue
-Alliance is kept for 14 days and shown with an "Offline" chip when the
-connection drops.
-
-Load your robot model in the **Robot Viewer** card (`.glb`, `.gltf` with its
-files, or a `.urdf` with all referenced STL, OBJ, or DAE mesh files selected
-together. For URDF exports, **Load URDF folder** can select the complete export
-folder and preserve mesh paths; Draco and Meshopt compression work offline for
-glTF). Until you load a model, the viewer shows a small lift-and-intake example
-with sample poses; its files are in `public/examples/`. URDF joints
-are imported as mate connectors: revolute and continuous joints rotate,
-prismatic joints slide, and fixed joints are shown without a control. Joint
-motion follows standard URDF kinematics: the child link and its descendants
-move relative to the parent link from the joint's origin frame. For other
-models, add a connector to one individual part and choose its local rotation or
-linear travel axis.
-
-Pit Notes link to individual named parts in the model, not to connectors.
-Tap a part in the viewer to open its notes, or use **locate** on a linked
-Pit Notes task to focus it. Parts with open tasks get a coloured box in the
-viewer (red flagged, yellow in progress, blue to do).
-
-All card management (your cards, the community catalog, and the card editor)
-lives behind the single **Cards** button.
-
-## Development
-
-```
-npm ci
-npm run dev        # local dev server
-npm run lint
-npm test
-npm run build      # outputs dist/ (also builds the service worker)
-npm run preview    # serve dist/ locally
-```
-
-- `index.html` + `src/main.js`: the app. `viewer.html` + `src/viewer/`: the 3D
-  viewer, loaded by the Robot Viewer card in a same-origin iframe.
-- `src/app/`: app modules (settings, profiles, layout editor, cards modal,
-  polling, offline). `src/core/`, `src/data/`: logic with unit tests in `tests/`.
-- `src/cards/builtin/`: built-in cards. Community cards run in a sandbox; see
-  `pitbeacon-developer-editor-guide.md`.
-- Pushes to `main` deploy to the site root and pushes to `test` deploy to
-  `/test`, via `.github/workflows/preview.yaml`.
+Add or switch layouts manually. The optional Robot Viewer can load local CAD
+files; local custom cards can be created or imported/exported without a server.
+The Blue Alliance supports optional schedule import. Statbotics analytics are
+a planned integration; no key or network is required for core operations.
+See the upstream credit above and the [developer guide](docs/DEVELOPMENT.md).

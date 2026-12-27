@@ -1,9 +1,11 @@
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
-import { loadNotes, saveNotes, normalizeItem, SECTIONS } from "../../data/pitNotes.js";
+import { loadNotes, saveNotes, normalizeItem, availableBatteries, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
 
-const KEY = "team6344-event-desk-v1";
+import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
+
+const KEY = EVENT_DESK_KEY;
 const CHECKS = ["Mechanical inspection", "Electrical / battery", "Software & controls", "Bumpers and inspection", "Drive team ready"];
 const clean = (value, length = 100) => String(value ?? "").trim().slice(0, length);
 export function normalizeDesk(raw) {
@@ -13,6 +15,7 @@ export function normalizeDesk(raw) {
     partners: clean(m.partners), opponents: clean(m.opponents),
     checks: CHECKS.map((_, n) => Boolean(m.checks?.[n])), signedBy: clean(m.signedBy, 60),
     finished: Boolean(m.finished), signedAt: clean(m.signedAt, 40),
+    ...(normalizeBatteryLog(m.battery) ? { battery: normalizeBatteryLog(m.battery) } : {}),
   })).filter((m)=>m.label) : [];
   return {name: clean(raw?.name, 120), matches};
 }
@@ -65,7 +68,79 @@ export function createEventDeskCard() {
     const root=h("div",{class:"event-desk"});element.replaceChildren(root);
     let desk=load();
     let message="";
-    const persist=()=>{if(!save(desk))message="Warning: local storage could not save. Export a backup."};
+    const persist=()=>{const ok=save(desk);if(!ok)message="Warning: local storage could not save. Export a backup.";return ok;};
+    const usageChanged=()=>window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT));
+    const batteryPanel=(match, historical=false)=>{
+      const section=h("section",{class:"desk-battery"});
+      const info=h("p",{class:"desk-message",role:"status","data-battery-message":""});
+      const warn=text=>{info.textContent=text;};
+      section.append(h("h3",{text:"Match battery"}));
+      const log=match.battery;
+      if(!log && !historical){
+        const ready=availableBatteries(loadNotes(),desk.matches);
+        const select=h("select",{"aria-label":"Available battery"},h("option",{value:"",text:"Choose a ready battery"}),...ready.map(b=>h("option",{value:b.id,text:b.label})));
+        let start="";
+        const voltage=input("Starting voltage (V)","",v=>start=v,"e.g. 12.8");voltage.querySelector("input").inputMode="decimal";
+        section.append(h("label",{class:"desk-field"},h("span",{text:ready.length+" available · least recently used first"}),select),voltage,
+          button("Assign battery",()=>{
+            const b=availableBatteries(loadNotes(),desk.matches).find(b=>b.id===select.value),v=measuredVoltage(start);
+            if(!b){warn("Select an available Ready battery first.");return;}
+            if(v===null){warn("Enter the actual starting voltage (0–20 V).");return;}
+            const signedBy=match.signedBy,signedAt=match.signedAt,check=match.checks[1];
+            match.battery={id:b.id,label:b.label,startVoltage:v,endVoltage:"",assignedAt:new Date().toISOString(),returnedAt:""};
+            match.signedBy="";match.signedAt="";match.checks[1]=false;
+            if(persist()){usageChanged();draw();}
+            else {delete match.battery;match.signedBy=signedBy;match.signedAt=signedAt;match.checks[1]=check;warn(message);}
+          },"desk-button primary"));
+        if(!ready.length) section.append(h("p",{class:"desk-message",text:"Register batteries and mark charged batteries Ready in the Battery tab."}));
+      } else if(log){
+        section.append(h("strong",{class:"desk-battery-name",text:log.label}));
+        let start=log.startVoltage,end=log.endVoltage;
+        const before=input("Starting voltage (V)",start,v=>start=v,"12.8");before.querySelector("input").inputMode="decimal";
+        const after=input("Ending voltage (V)",end,v=>end=v,"12.0");after.querySelector("input").inputMode="decimal";
+        section.append(before,after);
+        if(!log.endVoltage) {
+          if(!historical) section.append(button("Save starting voltage",()=>{
+            const value=measuredVoltage(start);
+            if(value===null){warn("Enter the actual starting voltage.");return;}
+            const previous=log.startVoltage;
+            if(previous===value){warn("Starting voltage already recorded.");return;}
+            const signedBy=match.signedBy,signedAt=match.signedAt,check=match.checks[1];
+            log.startVoltage=value;match.signedBy="";match.signedAt="";match.checks[1]=false;
+            if(persist()){usageChanged();draw();}else{log.startVoltage=previous;match.signedBy=signedBy;match.signedAt=signedAt;match.checks[1]=check;warn(message);}
+          }));
+          section.append(button("Save readings & return to charger",()=>{
+            const a=measuredVoltage(start),b=measuredVoltage(end);
+            if(a===null||b===null){warn("Enter the actual starting and ending voltages.");return;}
+            const roster=loadNotes().batteries.find(x=>x.id===log.id);
+            // If the roster entry was retired, retain the historical match log.
+            // Otherwise put it in Charging first; a failed match write cannot
+            // accidentally free a battery for selection.
+            if(roster){
+              const notes=loadNotes(),record=notes.batteries.find(x=>x.id===log.id);
+              record.voltage=b;record.status="charging";
+              if(!saveNotes(notes)){warn("Could not save battery status. Retry.");return;}
+            }
+            const previous={...log};
+            Object.assign(log,{startVoltage:a,endVoltage:b,returnedAt:new Date().toISOString()});
+            if(persist()){usageChanged();draw();}else{Object.assign(log,previous);warn(message);}
+          },"desk-button primary"));
+          if(!historical) section.append(button("Release unused battery",()=>{
+            if(!window.confirm("Release "+log.label+" only if it was NOT used in this match?"))return;
+            delete match.battery;match.signedBy="";match.signedAt="";match.checks[1]=false;
+            if(persist()){usageChanged();draw();}else{match.battery=log;warn(message);}
+          },"desk-button danger"));
+        } else {
+          section.append(h("p",{class:"desk-message",text:"Returned to charger · "+log.endVoltage+" V recorded"}),button("Correct recorded voltages",()=>{
+            const a=measuredVoltage(start),b=measuredVoltage(end);
+            if(a===null||b===null){warn("Enter valid measured voltages.");return;}
+            const previous={...log};Object.assign(log,{startVoltage:a,endVoltage:b});
+            if(persist()){usageChanged();draw();}else{Object.assign(log,previous);warn(message);}
+          }));
+        }
+      } else section.append(h("p",{class:"desk-message",text:"No battery was logged for this match."}));
+      section.append(info);return section;
+    };
     const importTba=async()=>{
       const eventCode=clean(window.prompt("Enter the TBA event code (e.g. 2027miya). Internet is needed only for this import.")||"",30);
       if(!eventCode)return;
@@ -103,16 +178,16 @@ export function createEventDeskCard() {
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,checks);
-        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>{if(!window.confirm("Mark "+current.label+" completed and advance to the next match?"))return;current.finished=true;persist();draw();},"desk-button next"));
+        main.append(batteryPanel(current),progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(loadNotes().batteries.some(b=>b.label.trim())&&!current.battery){message="Assign a ready battery and enter starting voltage before sign-off.";draw();return;}if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>{if(current.battery&&!current.battery.endVoltage){if(!window.confirm("Ending voltage is missing. Advance anyway? This battery will remain unavailable until you record its ending voltage in Edit match."))return;}else if(!current.battery&&loadNotes().batteries.some(b=>b.label.trim())){if(!window.confirm("No battery was assigned. Complete this match without a battery log?"))return;}else if(!window.confirm("Mark "+current.label+" completed and advance to the next match?"))return;current.finished=true;if(persist()){usageChanged();draw();}},"desk-button next"));
       }
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
-        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger"));list.append(row);
+        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery?" · "+m.battery.label+" "+m.battery.startVoltage+"→"+(m.battery.endVoltage||"?")+" V":"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger"));list.append(row);
       });
       const file=h("input",{type:"file",accept:".csv,.json,text/csv,application/json",style:"display:none",onchange:async(e)=>{
         try{const f=e.target.files?.[0];if(!f)return;if(f.size>2*1024*1024)throw Error("Schedule file too large");let incoming;const data=await f.text();if(f.name.toLowerCase().endsWith(".json"))incoming=normalizeDesk(JSON.parse(data)).matches;else incoming=parseCsv(data);
           if(!incoming.length)throw Error("No valid matches found");if(!window.confirm("Append "+incoming.length+" matches to the queue?"))return;
-          desk.matches.push(...incoming.map(m=>({...m,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false})));desk=normalizeDesk(desk);persist();message="Imported "+incoming.length+" matches.";draw();
+          desk.matches.push(...incoming.map(m=>{const {battery,...schedule}=m;void battery;return {...schedule,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false};}));desk=normalizeDesk(desk);persist();message="Imported "+incoming.length+" matches.";draw();
         }catch(err){message=err.message;draw();}
       }});
       root.replaceChildren(heading,eventName,main,h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),h("p",{class:"desk-message",text:message||"CSV columns: match,time,alliance,partners,opponents"}),list);
@@ -120,8 +195,10 @@ export function createEventDeskCard() {
     const editor=(existing)=>{
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
-      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
+      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery||existing?.finished?[batteryPanel(existing,true)]:[]),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
     };
+    const refreshBatteries=()=>{if(!element.isConnected){window.removeEventListener(NOTES_EVENT,refreshBatteries);return;}if(!root.contains(document.activeElement))draw();};
+    window.addEventListener(NOTES_EVENT,refreshBatteries);
     draw();
   }};
 }

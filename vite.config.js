@@ -52,7 +52,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,woff2,mp3,png,svg,wasm,json,urdf,glb,webmanifest}"],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: "index.html",
-        navigateFallbackDenylist: [/googlef.*\.html$/, /viewer\.html$/, /\/test\//],
+        navigateFallbackDenylist: [/viewer\.html$/, /\/test\//],
         cleanupOutdatedCaches: true,
       },
     }),

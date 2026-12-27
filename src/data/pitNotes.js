@@ -5,6 +5,7 @@
 // note cards is migrated once and the old keys are left untouched as a backup.
 
 import { readJson, writeJson } from "../core/storage.js";
+import { outstandingBatteryAssignments, matchBatteryLogs, prioritizeRotation } from "./batteryWorkflow.js";
 
 export const NOTES_KEY = "pitNotes";
 export const NOTES_EVENT = "pitbeacon:notes-changed";
@@ -18,7 +19,7 @@ const LEGACY_KEYS = {
 };
 
 export const TASK_STATUSES = ["pending", "in-progress", "completed"];
-export const BATTERY_STATUSES = ["ready", "charging", "dead"];
+export const BATTERY_STATUSES = ["ready", "charging", "dead", "unverified"];
 
 export function newId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -148,6 +149,68 @@ export function removeItem(section, id) {
   const before = notes[section].length;
   notes[section] = notes[section].filter((item) => item.id !== id);
   if (notes[section].length !== before) saveNotes(notes);
+}
+
+
+// The existing synchronized battery records are the roster. Register the
+// name once; do not generate additional blank rows for the same battery.
+export function batteryNameKey(value) {
+  return String(value ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en-US");
+}
+export function availableBatteries(notes = loadNotes(), matches = matchBatteryLogs()) {
+  const active = outstandingBatteryAssignments(matches);
+  const counts = new Map();
+  for (const item of notes.batteries) {
+    const key = batteryNameKey(item.label);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return prioritizeRotation(notes.batteries.filter(b => batteryNameKey(b.label) && counts.get(batteryNameKey(b.label)) === 1 && b.status === "ready" && !b.flagged && !active.has(b.id)), matches);
+}
+const validRosterName = name => name.length > 0 && name.length <= 80 && !Array.from(name).some(c => c.charCodeAt(0) < 32);
+export function registerBatteries(text) {
+  const notes = loadNotes();
+  const requested = String(text ?? "").split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+  if (!requested.length) return { ok: false, message: "Enter at least one battery name." };
+  if (requested.some(v => !validRosterName(v))) return { ok: false, message: "Battery names must be 1–80 printable characters." };
+  const keys = new Set(notes.batteries.map(b => batteryNameKey(b.label)));
+  let added = 0, skipped = 0;
+  for (const label of requested) {
+    const key = batteryNameKey(label);
+    if (key.length > 112) return { ok: false, message: "Battery name is too long after normalization." };
+    if (keys.has(key)) { skipped++; continue; }
+    // Identical names independently registered on disconnected tablets
+    // refer to the same new record; causal sync will review divergent edits.
+    const id = "battery:" + key;
+    if (notes.batteries.some(b => b.id === id)) return { ok: false, message: "That battery name was previously used. Rename the existing record first." };
+    notes.batteries.push(normalizeItem("batteries", { id, label, voltage: "", cycles: "0", status: "unverified" }));
+    keys.add(key);
+    added++;
+  }
+  if (notes.batteries.length > 1000) return { ok: false, message: "Battery roster limit reached." };
+  if (added && !saveNotes(notes)) return { ok: false, message: "Could not save roster. Free device storage and retry." };
+  return { ok: true, added, skipped, message: `${added} added; ${skipped} already registered.` };
+}
+export function markRosterCharged() {
+  const notes = loadNotes(), active = outstandingBatteryAssignments();
+  let changed = 0;
+  for (const b of notes.batteries) {
+    if (b.label.trim() && !b.flagged && b.status !== "dead" && !active.has(b.id) && b.status !== "ready") {
+      b.status = "ready"; changed++;
+    }
+  }
+  if (changed && !saveNotes(notes)) return { ok: false, message: "Could not save charged status." };
+  return { ok: true, message: `${changed} batteries marked Ready. Flagged, dead and in-use batteries were left unchanged.` };
+}
+
+export function renameBattery(id, text) {
+  const label = String(text ?? "").trim();
+  if (!validRosterName(label)) return { ok: false, message: "Enter a valid battery name (1–80 characters)." };
+  const notes = loadNotes();
+  const item = notes.batteries.find(b => b.id === id);
+  if (!item) return { ok: false, message: "Battery no longer exists." };
+  if (notes.batteries.some(b => b.id !== id && batteryNameKey(b.label) === batteryNameKey(label))) return { ok: false, message: "That name is already registered." };
+  item.label = label;
+  return saveNotes(notes) ? { ok: true, message: "Battery name saved." } : { ok: false, message: "Could not save battery name." };
 }
 
 export function isLowStock(part) {
