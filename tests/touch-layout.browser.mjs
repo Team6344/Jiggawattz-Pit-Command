@@ -1,3 +1,4 @@
+/* global URL, localStorage, console */
 // SPDX-License-Identifier: GPL-3.0-only
 // Real-browser layout check for the Android-bundled web surface. Native
 // toolbar, Android keyboard and radio still require a physical Lab tablet.
