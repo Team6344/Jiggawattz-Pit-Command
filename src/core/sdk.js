@@ -326,8 +326,6 @@ export class SDK {
   getConfig(key) {
     const exposedKeys = [
       "teamNumber",
-      "match13apikey",
-      "match13ProxyUrl",
       "matchAlarmSound",
       "noteAlarmSound",
       "noteAlarmToggle",
@@ -337,7 +335,7 @@ export class SDK {
     // 1. If no key is provided, return the filtered object
     if (key === undefined) {
       const safeConfig = {};
-      for (const k of exposedKeys.filter((name) => name !== "match13apikey")) {
+      for (const k of exposedKeys) {
         if (k in this._config) safeConfig[k] = this._config[k];
       }
       return safeConfig; // Return the actual object

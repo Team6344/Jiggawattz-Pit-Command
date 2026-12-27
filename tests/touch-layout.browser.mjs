@@ -1,0 +1,216 @@
+/* global URL, localStorage, console, window, process */
+// SPDX-License-Identifier: GPL-3.0-only
+// Real-browser layout check for the Android-bundled web surface. Native
+// toolbar, Android keyboard and radio still require a physical Lab tablet.
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { chromium } from "playwright";
+import { releaseBadgeText } from "../src/app/releaseChannel.js";
+
+const origin = "https://appassets.androidplatform.net";
+const dist = resolve("dist");
+const expectedBadge=releaseBadgeText(JSON.parse(await readFile("package.json","utf8")).version);
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH}: {}) });
+try {
+  for (const [width, height, scale] of [[1280,800,1], [800,1280,1], [960,600,2], [600,960,2]]) {
+    const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: scale, hasTouch: true });
+    await context.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || !url.pathname.startsWith("/app/")) return route.abort();
+      const file = resolve(dist, "." + url.pathname.slice(4));
+      if (!file.startsWith(dist + sep)) return route.abort();
+      try { await route.fulfill({ body: await readFile(file), contentType: types[extname(file)] || "application/octet-stream" }); }
+      catch { await route.fulfill({ status: 404, body: "" }); }
+    });
+    // The native URL never registers a service worker. Seed only its top page;
+    // the intentional sandboxed custom-card iframe has no storage access.
+    await context.addInitScript(() => {
+      if (window.top !== window) return;
+      if (!localStorage.getItem("testFixture")) {
+        localStorage.setItem("testFixture", "true");
+        localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",time:"10:45 AM",alliance:"red",partners:"254, 1678",opponents:"118, 2056, 1323",checks:[false,false,false,false,false]}] }));
+        localStorage.setItem("pitNotes", JSON.stringify({version:2,tasks:[],batteries:[{id:"doc",label:"Emmett Brown",voltage:"12.8",cycles:"2",status:"ready"}],parts:[],checkins:[]}));
+        localStorage.setItem("pitNotesSection","batteries");
+      }
+    });
+    const page = await context.newPage();
+    const startupErrors = [];
+    page.on("pageerror", error => { startupErrors.push(error.message); console.error("App error:",error.message); });
+    await page.goto(origin + "/app/index.html");
+    assert.equal(await page.locator("#container").count(),1,"Required app mount");
+    assert.equal(await page.locator("#errorcontainer").count(),1,"Required notification mount");
+    await page.waitForSelector(".desk-checkbox");
+    await page.waitForSelector(".batt-id");
+    assert.equal(await page.locator("#labReleaseBadge").textContent(),expectedBadge);
+    assert.equal(await page.locator("#labReleaseBadge").isVisible(),Boolean(expectedBadge));
+    const header = page.locator(".desk-match-header");
+    assert.match(await header.innerText(),/NEXT MATCH/);
+    assert.match(await header.innerText(),/RED ALLIANCE/);
+    assert.match(await header.innerText(),/10:45 AM/);
+    assert.match(await header.innerText(),/254, 1678/);
+    assert.match(await header.innerText(),/118, 2056, 1323/);
+    const compactBox=await header.boundingBox();
+    assert.ok(compactBox&&compactBox.height<125,`Match header too tall: ${JSON.stringify(compactBox)}`);
+    assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Match header must not overflow horizontally");
+    console.log(`Match header: ${width}×${height}: ${compactBox.height}px`);
+    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
+    assert.equal(await page.locator(".event-desk").getByLabel("Event",{exact:true}).count(),0);
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    for(const label of ["+ Add match","Import CSV/JSON","Load TBA event"]){
+      assert.equal(await page.getByRole("button",{name:label,exact:true}).isVisible(),true);
+    }
+    await page.getByRole("button",{name:"+ Add match",exact:true}).click();
+    await page.getByLabel("Match number",{exact:true}).fill("Temporary");
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
+    await page.locator("#settingsBtn").click();
+    assert.equal(await page.locator("#eventName").inputValue(),"Lab");
+    await page.locator("#eventName").fill("Yale practice");
+    await page.locator("#savebutton").click();
+    assert.equal(await page.locator(".desk-event-name").innerText(),"Yale practice");
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);
+    async function minimum(locator, target, checkWidth = true) {
+      const box = await locator.boundingBox();
+      assert.ok(box && box.height >= target - 1 && (!checkWidth || box.width >= target - 1),
+        `${width}x${height}: target ${target}; actual ${JSON.stringify(box)}`);
+    }
+    for (const [size,target] of [["standard",48],["large",56],["extra-large",64]]) {
+      await page.locator("#settingsBtn").click();
+      await page.locator("#touchSize").selectOption(size);
+      await page.locator("#savebutton").click();
+      assert.equal(await page.locator("html").getAttribute("data-touch-size"),size);
+      for (const selector of [".desk-checks label",".desk-current .desk-button.primary",".pit-del-btn",".flag-toggle","#settingsBtn"]) {
+        await minimum(page.locator(selector).first(), target);
+      }
+      await minimum(page.locator(".batt-id"),target,false);
+      await minimum(page.getByRole("button",{name:"Schedule",exact:true}),target);
+      assert.equal(await page.locator("#labReleaseBadge").isVisible(),Boolean(expectedBadge));
+      await minimum(page.locator(".desk-readiness select[aria-label=\"Match battery\"]"),target,false);
+    }
+    await page.reload();
+    await page.waitForSelector(".batt-id");
+    assert.equal(await page.locator("html").getAttribute("data-touch-size"),"extra-large");
+    assert.equal(await page.locator(".batt-id").innerText(),"Emmett Brown");
+    // Simulate the native clock message: this tablet's wall clock is 60s fast.
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now()-60000,source:"conduit",age:0}));
+    assert.match(await page.locator("#time-display").innerText(),/ · CJ$/);
+    assert.ok(await page.locator("#header").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Synchronized header fits");
+
+    await page.locator(".batt-id").click();
+    await page.getByLabel("Battery names").fill("Dr. Emmett Brown");
+    await page.getByRole("button",{name:"Save name",exact:true}).click();
+    assert.equal(await page.locator(".batt-id").innerText(),"Dr. Emmett Brown");
+    assert.equal(await page.getByLabel("Select battery").locator("option").count(),3);
+    assert.equal(await page.locator(".pit-card input[inputmode=decimal]").count(),2);
+    assert.equal(await page.locator(".pit-card [data-field=cycles]").count(),0);
+    assert.equal(await page.locator(".battery-flag").innerText(),"Flag");
+    await page.locator(".battery-flag input").check();
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    await page.locator(".battery-flag input").uncheck();
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).locator('option[value="doc"]').evaluate(el=>el.disabled),true);
+    const startVoltage=page.getByLabel("Battery starting voltage (V)",{exact:true});
+    assert.equal(await startVoltage.getAttribute("type"),"number");
+    assert.equal(await startVoltage.getAttribute("inputmode"),"decimal");
+    await startVoltage.pressSequentially("abc-e+12.8");
+    assert.equal(await startVoltage.inputValue(),"12.8");
+    assert.equal(await page.getByLabel("Battery ending voltage (V)",{exact:true}).isDisabled(),true);
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    assert.equal(await page.locator(".desk-readiness").getByLabel("Match battery").count(),1);
+    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).inputValue(),"doc");
+    assert.equal(await page.locator(".event-desk").getByLabel(/voltage/i).count(),0);
+    assert.equal(await page.locator(".event-desk").getByRole("button",{name:"Assign battery",exact:true}).count(),0);
+    page.once("dialog",dialog=>dialog.dismiss());
+    await page.getByLabel("Match battery",{exact:true}).selectOption("");
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).inputValue(),"doc");
+    for (const label of await page.locator(".desk-checks label").all()) await label.click();
+    await page.getByLabel("Sign-off initials").fill("LAB");
+    await page.getByRole("button",{name:"Sign off",exact:true}).click();
+    assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    const prompt=page.getByRole("dialog",{name:"Record ending voltage"});
+    assert.equal(await prompt.isVisible(),true);
+    assert.equal(await prompt.getByLabel("Ending voltage (V)").getAttribute("inputmode"),"decimal");
+    await prompt.getByRole("button",{name:"Cancel",exact:true}).click();
+    assert.equal(await prompt.count(),0);
+    const endVoltage=page.getByLabel("Battery ending voltage (V)",{exact:true});
+    assert.equal(await endVoltage.getAttribute("type"),"number");
+    assert.equal(await endVoltage.getAttribute("inputmode"),"decimal");
+    await endVoltage.pressSequentially("abc+e-12.1");
+    assert.equal(await endVoltage.inputValue(),"12.1");
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    assert.ok(!(await page.locator(".event-desk").innerText()).includes("12.1"));
+    await page.locator(".battery-history summary").click();
+    assert.match(await page.locator(".battery-history").innerText(),/12.8 → 12.1 V/);
+    const batteryCsv=await page.evaluate(()=>window.PitCommandBatteryCsv());
+    assert.match(batteryCsv,/starting_voltage_v","ending_voltage_v","voltage_drop_v"/);
+    assert.match(batteryCsv,/"Yale practice","match","doc","Dr. Emmett Brown"/);
+    assert.match(batteryCsv,/,12.8,12.1,0.7,1,1,"charging",/);
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.getByRole("button",{name:"Remove",exact:true}).click();
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);
+    // Exercise both offline imports through the actual menu.
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.csv",mimeType:"text/csv",buffer:Buffer.from("match,time,alliance,partners,opponents\nQ2,11:00 AM,blue,254,118")});
+    await page.locator(".desk-row").filter({hasText:"Q2"}).waitFor();
+    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3"}]}))});
+    await page.locator(".desk-row").filter({hasText:"Q3"}).waitFor();
+    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    page.once("dialog",dialog=>dialog.dismiss());
+    await page.getByRole("button",{name:"Load TBA event",exact:true}).click();
+    // The native document picker passes selected, bounded file bytes to
+    // exactly the same importer. A wildcard picker must never accept .txt.
+    assert.equal(await page.evaluate(()=>window.PitCommandImportSchedule("sample.txt","match\nQ4")),false);
+    assert.equal(await page.locator(".desk-row").filter({hasText:"Q4"}).count(),0);
+    page.once("dialog",dialog=>dialog.accept());
+    assert.equal(await page.evaluate(()=>window.PitCommandImportSchedule("sample.CSV","\ufeffmatch,time,alliance\nQ4,12:00 PM,red")),true);
+    await page.locator(".desk-row").filter({hasText:"Q4"}).waitFor();
+    // Finish the first recorded match, prepare the same pack for a test
+    // next match, and exercise the ending-voltage prompt through save/advance.
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q2/);
+    await page.getByRole("button",{name:"Ready",exact:true}).click();
+    await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.7");
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    const endPrompt=page.getByRole("dialog",{name:"Record ending voltage"});
+    const promptField=endPrompt.getByLabel("Ending voltage (V)",{exact:true});
+    await promptField.fill("21");
+    await endPrompt.getByRole("button",{name:"Save & next match",exact:true}).click();
+    assert.equal(await endPrompt.isVisible(),true);
+    await promptField.fill("");
+    await promptField.pressSequentially("e-12.13");
+    assert.equal(await promptField.inputValue(),"12.13");
+    await endPrompt.getByRole("button",{name:"Save & next match",exact:true}).click();
+    assert.equal(await endPrompt.count(),0);
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
+    const resultingCsv=await page.evaluate(()=>window.PitCommandBatteryCsv());
+    assert.match(resultingCsv,/,12.7,12.13,0.57,2,2,"charging",/);
+    const corrected=await page.evaluate(()=>{
+      const q=window.PitCommandBackup().event.matches.find(m=>m.label==="Q1");
+      const now=Date.now();
+      return [q.battery.assignedAt,q.battery.returnedAt,q.signedAt].map(t=>now-Date.parse(t));
+    });
+    for(const elapsed of corrected)assert.ok(elapsed>=59000&&elapsed<90000,"Audit timestamp uses Junction time: "+elapsed);
+    const q2Offset=await page.evaluate(()=>Date.now()-Date.parse(window.PitCommandBackup().event.matches.find(m=>m.label==="Q2").battery.returnedAt));
+    assert.ok(q2Offset>=59000&&q2Offset<90000,"Completion prompt records Junction time");
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now()-60000,source:"conduit",age:121000}));
+    assert.match(await page.locator("#time-display").innerText(),/CJ hold$/);
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"waiting",age:0}));
+    assert.match(await page.locator("#time-display").innerText(),/Local$/);
+
+    assert.deepEqual(startupErrors, [], "No uncaught app errors");
+    console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
+    await context.close();
+  }
+} finally { await browser.close(); }

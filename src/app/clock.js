@@ -1,5 +1,6 @@
 import { config, stateManager, audioFiles } from "./context.js";
 import { displayMessage } from "../core/notifications.js";
+import { clockSource, setAppClock } from "../core/junctionTime.js";
 import { findMatchAlert, getNow } from "../core/clock.js";
 
 export { getNow };
@@ -29,7 +30,11 @@ function checkMatchAlert(state, now) {
 export function updateTimeDisplay() {
   const now = getNow(config);
   const display = document.getElementById("time-display");
-  if (display) display.textContent = now.toLocaleTimeString("en-US", { hour12: true });
+  if (display) {
+    const source=clockSource();
+    display.textContent=now.toLocaleTimeString("en-US",{hour12:true})+(source?" · "+source:"");
+    display.title=source==="CJ hold"?"Junction time (last known; reconnect to refresh)":source==="Local"?"Awaiting Junction; local time":source==="CJ"?"Junction time":"Local time";
+  }
 
   stateManager.update({ fullDate: now, isTestMode: Boolean(config.testMode) });
 
@@ -38,6 +43,7 @@ export function updateTimeDisplay() {
 }
 
 export function startClock() {
+  if(window.location.hostname==="appassets.androidplatform.net")window.PitCommandClock=(sample)=>{if(setAppClock(sample))updateTimeDisplay();};
   updateTimeDisplay();
   return setInterval(updateTimeDisplay, 1000);
 }

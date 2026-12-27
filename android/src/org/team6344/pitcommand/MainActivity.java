@@ -6,9 +6,12 @@
 package org.team6344.pitcommand;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.TextUtils;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
+import android.view.ViewGroup;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -28,10 +31,15 @@ import org.json.*;
 public class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String ROOT="https://"+HOST+"/app/";
-    private static final int EXPORT=100, IMPORT=101, PICK=102;
+    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
     private LinearLayout bar;
+    private GridLayout toolbar;
+    private Button[] toolbarButtons;
+    private TextView toolbarStatus;
+    private int touchTarget=48;
+    private WebMessagePort touchSizePort;
     private boolean keyboardVisible=false;
     private BluetoothSync bluetoothSync;
     private String pendingExport;
@@ -56,25 +64,20 @@ public class MainActivity extends Activity {
             });
         }
         bar=new LinearLayout(this); bar.setOrientation(LinearLayout.VERTICAL); bar.setBackgroundColor(Color.rgb(24,29,50));
-        bar.setPadding(dp(10),dp(4),dp(10),dp(4));
-        LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
-        Button exp=backupButton("Export backup"); exp.setOnClickListener(v->exportBackup());
-        Button imp=backupButton("Import backup"); imp.setOnClickListener(v->importBackup());
-        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); note.setPadding(dp(2),dp(3),dp(2),dp(3));
-        LinearLayout.LayoutParams exportParams=new LinearLayout.LayoutParams(-2,dp(48)); exportParams.rightMargin=dp(6);
-        LinearLayout.LayoutParams importParams=new LinearLayout.LayoutParams(-2,dp(48)); importParams.rightMargin=dp(8);
-        actions.addView(exp,exportParams); actions.addView(imp,importParams);
+        bar.setPadding(dp(6),dp(1),dp(6),dp(1));
+        toolbar=new GridLayout(this);
+        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); note.setPadding(dp(5),dp(1),dp(5),dp(1)); note.setEllipsize(TextUtils.TruncateAt.END); toolbarStatus=note;
         Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
         sync.setTooltipText("Sync now or start/stop the Central Junction.");
         sync.setOnLongClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();return true;});
-        note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.diagnostics();});
-        LinearLayout.LayoutParams syncParams=new LinearLayout.LayoutParams(-2,dp(48)); syncParams.rightMargin=dp(8);
-        actions.addView(sync,syncParams);
         Button syncSettings=backupButton("Sync Settings");
         syncSettings.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
-        actions.addView(syncSettings,new LinearLayout.LayoutParams(-2,dp(48)));
-        bar.addView(actions,new LinearLayout.LayoutParams(-1,-2));
-        bar.addView(note,new LinearLayout.LayoutParams(-1,-2));
+        Button more=backupButton("More");
+        more.setContentDescription("More: backups, battery history, and sync details");
+        more.setOnClickListener(v->showMore());
+        toolbarButtons=new Button[]{sync,syncSettings,more};
+        layoutToolbar();
+        bar.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
         base.addView(bar);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(16,19,36));
@@ -85,6 +88,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url) {
                 sendNativeLayout();
+                connectTouchSize(url);
+                if(url.startsWith(ROOT)&&bluetoothSync!=null)bluetoothSync.publishClock();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u=request.getUrl(); return request.isForMainFrame() && !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));
@@ -106,7 +111,15 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params){
-                if(chooser!=null) chooser.onReceiveValue(null); chooser=callback;
+                if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}
+                if(isScheduleChooser(params.getAcceptTypes())){
+                    // The system may classify a CSV as text/plain, octet-stream,
+                    // or a vendor spreadsheet MIME. Do not filter it out.
+                    callback.onReceiveValue(null);
+                    chooseSchedule();
+                    return true;
+                }
+                chooser=callback;
                 try {startActivityForResult(params.createIntent(),PICK); return true;}
                 catch(Exception ex){chooser.onReceiveValue(null); chooser=null; return false;}
             }
@@ -127,6 +140,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        layoutToolbar();
         sendNativeLayout();
     }
 
@@ -144,10 +158,72 @@ public class MainActivity extends Activity {
         web.post(() -> { if(web!=null) web.evaluateJavascript(script,null); });
     }
 
+    // UI-only message channel, delivered to the bundled, exact origin.
+    // No JavaScript interface, Bluetooth or storage access is exposed.
+    private void connectTouchSize(String url) {
+        if(!url.startsWith(ROOT))return;
+        if(touchSizePort!=null)touchSizePort.close();
+        WebMessagePort[] ports=web.createWebMessageChannel();
+        touchSizePort=ports[0];
+        touchSizePort.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+            @Override public void onMessage(WebMessagePort port,WebMessage message){
+                if(port!=touchSizePort)return;
+                String size=message.getData();
+                int target="extra-large".equals(size)?64:"large".equals(size)?56:"standard".equals(size)?48:0;
+                if(target!=0&&target!=touchTarget){touchTarget=target;layoutToolbar();}
+            }
+        });
+        web.postWebMessage(new WebMessage("jiggagrid:touch-size",new WebMessagePort[]{ports[1]}),Uri.parse("https://"+HOST));
+    }
+
+    private void layoutToolbar() {
+        if(toolbar==null||toolbarButtons==null)return;
+        // Always keep primary Sync, Sync Settings and More reachable.
+        // On wide tablets place status alongside; on narrower tablets
+        // it is one compact row below. Full details are in More.
+        Configuration cfg=getResources().getConfiguration();
+        boolean inline=cfg.screenWidthDp>=Math.round(900*Math.max(1f,cfg.fontScale));
+        int columns=inline?4:3;
+        // Reset old explicit row/column specs before changing column count.
+        toolbar.removeAllViews();
+        toolbar.setColumnCount(columns);
+        for(int i=0;i<toolbarButtons.length;i++){
+            Button button=toolbarButtons[i];
+            button.setMinimumHeight(dp(touchTarget));
+            button.setMinHeight(dp(touchTarget));
+            button.setSingleLine(false);
+            GridLayout.LayoutParams params=new GridLayout.LayoutParams(
+                GridLayout.spec(i/columns,1),GridLayout.spec(i%columns,1,1f));
+            params.width=0;
+            params.height=ViewGroup.LayoutParams.WRAP_CONTENT;
+            params.setGravity(Gravity.FILL);
+            params.setMargins(dp(2),dp(2),dp(2),dp(2));
+            toolbar.addView(button,params);
+        }
+        GridLayout.LayoutParams statusParams=new GridLayout.LayoutParams(
+            GridLayout.spec(inline?0:1,1),GridLayout.spec(inline?3:0,inline?1:3,inline?2f:1f));
+        statusParams.width=0;
+        statusParams.height=ViewGroup.LayoutParams.WRAP_CONTENT;
+        statusParams.setGravity(Gravity.FILL);
+        toolbarStatus.setMaxLines(inline?2:1);
+        toolbar.addView(toolbarStatus,statusParams);
+    }
+
+    private void showMore(){
+        new AlertDialog.Builder(this).setTitle("More")
+            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Import match schedule","Sync details"},(dialog,which)->{
+                if(which==0)exportBackup();
+                else if(which==1)importBackup();
+                else if(which==2)exportBatteryHistory();
+                else if(which==3)chooseSchedule();
+                else if(bluetoothSync!=null)bluetoothSync.diagnostics();
+            }).setNegativeButton("Close",null).show();
+    }
+
     private Button backupButton(String label) {
         Button button=new Button(this); button.setText(label); button.setAllCaps(false);
         button.setTextSize(14); button.setTextColor(Color.rgb(239,242,250));
-        button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(12),0,dp(12),0);
+        button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(6),0,dp(6),0);
         GradientDrawable shape=new GradientDrawable(); shape.setColor(Color.rgb(36,43,69));
         shape.setCornerRadius(dp(8)); shape.setStroke(dp(1),Color.rgb(55,65,93));
         button.setBackground(new android.graphics.drawable.RippleDrawable(
@@ -179,6 +255,64 @@ public class MainActivity extends Activity {
             } catch(Exception e){toast("App not ready for export");}
         });
     }
+    private void exportBatteryHistory(){
+        // Read-only bundled app API; the user chooses a local document through SAF.
+        web.evaluateJavascript("window.PitCommandBatteryCsv ? window.PitCommandBatteryCsv() : null", value->{
+            try {
+                Object parsed=new JSONTokener(value).nextValue();
+                if(!(parsed instanceof String)||((String)parsed).isEmpty())throw new IOException();
+                pendingExport=(String)parsed;
+                if(pendingExport.getBytes(StandardCharsets.UTF_8).length>MAX_FILE)throw new IOException();
+                String stamp=new java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss",java.util.Locale.US).format(new java.util.Date());
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");
+                i.putExtra(Intent.EXTRA_TITLE,"jiggagrid-battery-history-"+stamp+".csv");
+                startActivityForResult(i,BATTERY_EXPORT);
+            } catch(Exception e){pendingExport=null;toast("Could not prepare battery history CSV");}
+        });
+    }
+    private static boolean isScheduleChooser(String[] acceptTypes){
+        if(acceptTypes!=null)for(String type:acceptTypes){
+            if(type!=null&&type.toLowerCase(java.util.Locale.ROOT).contains("csv"))return true;
+        }
+        return false;
+    }
+    private void chooseSchedule(){
+        try{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(i,SCHEDULE_PICK);
+        }catch(Exception e){toast("Could not open the document picker");}
+    }
+    private void readSchedule(Uri uri){
+        // Only read the explicit document granted by Android's picker. No
+        // storage permission or broad WebView content access is required.
+        try{
+            if(!"content".equals(uri.getScheme()))throw new IOException();
+            String name=null;
+            try(android.database.Cursor cursor=getContentResolver().query(uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+                if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
+            }
+            if(name==null)throw new IOException();
+            String lower=name.toLowerCase(java.util.Locale.ROOT);
+            if(!lower.endsWith(".csv")&&!lower.endsWith(".json")){toast("Choose a .csv or .json schedule file");return;}
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                if(in==null)throw new IOException();
+                byte[] buffer=new byte[8192];int n;
+                while((n=in.read(buffer))!=-1){
+                    if(bytes.size()+n>2*1024*1024){toast("Schedule file too large");return;}
+                    bytes.write(buffer,0,n);
+                }
+            }
+            String text=bytes.toString("UTF-8");
+            web.evaluateJavascript("window.PitCommandImportSchedule ? window.PitCommandImportSchedule("+JSONObject.quote(name)+","+JSONObject.quote(text)+") : null",
+                response->{if("null".equals(response))toast("Open Event Desk before importing a schedule");});
+        }catch(Exception e){toast("Could not read the selected schedule");}
+    }
     private void importBackup(){
         new android.app.AlertDialog.Builder(this).setTitle("Restore backup").setMessage("The chosen backup replaces the current event and pit notes. Export your current records first if you need them.")
         .setNegativeButton("Cancel",null).setPositiveButton("Choose backup",(d,w)->{
@@ -187,12 +321,13 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==SCHEDULE_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)readSchedule(data.getData());return;}
         if(request==PICK && chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data)); chooser=null; return;}
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();
         try{
-            if(request==EXPORT && pendingExport!=null){
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast("Backup saved");
+            if((request==EXPORT||request==BATTERY_EXPORT) && pendingExport!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
             } else if(request==IMPORT) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_FILE)throw new IOException("Backup too large");bytes.write(buf,0,n);}}
@@ -200,7 +335,7 @@ public class MainActivity extends Activity {
                 new JSONObject(json); // validate before invoking the app, and quote as a JS string
                 web.evaluateJavascript("window.PitCommandRestore ? window.PitCommandRestore(JSON.parse("+JSONObject.quote(json)+")) : false", response->{if("true".equals(response)){toast("Backup restored");web.reload();}else toast("Invalid or incompatible backup");});
             }
-        } catch(Exception e){pendingExport=null;toast("Could not read or write backup");}
+        } catch(Exception e){pendingExport=null;toast(request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
@@ -208,5 +343,5 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(bluetoothSync!=null)bluetoothSync.resume();}
     @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.pause();super.onStop();}
-    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(web!=null)web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
 }

@@ -7,9 +7,10 @@ public final class SyncCadenceTest {
     public static void main(String[] args){
         SyncCadence s=new SyncCadence();s.reset("r0",0);
         expect(!s.observe("r0",false,0),"first observation waits");
-        expect(s.observe("r0",false,2000),"initial pull");
-        s.success("r0",2000);
-        expect(!s.observe("r0",false,3000),"no echo after successful sync");
+        expect(!s.observe("r0",false,799),"quiet period boundary");
+        expect(s.observe("r0",false,800),"initial pull");
+        s.success("r0",800);
+        expect(!s.observe("r0",false,2399),"no echo after successful sync");
         expect(!s.observe("r1",false,4000),"debounced first edit");
         expect(!s.observe("r2",false,5000),"second edit restarts debounce");
         expect(!s.observe("r2",true,8000),"active editing defers");
@@ -24,13 +25,14 @@ public final class SyncCadenceTest {
         expect(!s.conflict(),"manual success resumes");
         expect(!s.pending("r2"),"acknowledged local revision");
         expect(s.pending("r3"),"later local edit remains pending");
-        expect(!s.observe("r2",false,84000),"quiet until four-second check");
-        expect(s.observe("r2",false,84001),"four-second change check");
-        expect(s.canProbe("r2",84001),"no local edits; may probe");
-        s.checked(84001);
-        expect(!s.observe("r2",false,88000),"no repeated probe before interval");
-        expect(s.observe("r2",false,88001),"next lightweight check");
-        expect(!s.canProbe("r3",88001),"local edits require full merge");
+        expect(SyncCadence.POLL_INTERVAL==800&&SyncCadence.DEBOUNCE==800&&SyncCadence.CHECK_INTERVAL==1600,"shortened cadence");
+        expect(!s.observe("r2",false,81600),"quiet until 1.6-second check");
+        expect(s.observe("r2",false,81601),"1.6-second change check");
+        expect(s.canProbe("r2",81601),"no local edits; may probe");
+        s.checked(81601);
+        expect(!s.observe("r2",false,83200),"no repeated probe before interval");
+        expect(s.observe("r2",false,83201),"next lightweight check");
+        expect(!s.canProbe("r3",83201),"local edits require full merge");
         expect(!s.canProbe("r2",140001),"full reconciliation at minute even if probes succeed");
         expect(SyncCadence.probeMatches("r0","r0"),"matching revision skips record transfer");
         expect(!SyncCadence.probeMatches("r0","r1"),"changed revision requests full transfer");

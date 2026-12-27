@@ -1,9 +1,14 @@
+import { appNow } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
-import { loadNotes, saveNotes, normalizeItem, SECTIONS } from "../../data/pitNotes.js";
+import { loadNotes, saveNotes, normalizeItem, availableBatteries, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
 
-const KEY = "team6344-event-desk-v1";
+import { installVoltageInputGuard } from "../../ui/voltageInput.js";
+import { currentBatteryCsv } from "../../data/batteryCsv.js";
+import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
+
+const KEY = EVENT_DESK_KEY;
 const CHECKS = ["Mechanical inspection", "Electrical / battery", "Software & controls", "Bumpers and inspection", "Drive team ready"];
 const clean = (value, length = 100) => String(value ?? "").trim().slice(0, length);
 export function normalizeDesk(raw) {
@@ -13,11 +18,22 @@ export function normalizeDesk(raw) {
     partners: clean(m.partners), opponents: clean(m.opponents),
     checks: CHECKS.map((_, n) => Boolean(m.checks?.[n])), signedBy: clean(m.signedBy, 60),
     finished: Boolean(m.finished), signedAt: clean(m.signedAt, 40),
+    ...(normalizeBatteryLog(m.battery) ? { battery: normalizeBatteryLog(m.battery) } : {}),
   })).filter((m)=>m.label) : [];
   return {name: clean(raw?.name, 120), matches};
 }
 const load = () => normalizeDesk(readJson(KEY, {}));
 const save = (desk) => writeJson(KEY, normalizeDesk(desk));
+const EVENT_NAME_CHANGED = "jiggagrid:event-name-changed";
+export const getEventName = () => load().name;
+export function setEventName(value) {
+  const desk=load(), name=clean(value,120);
+  if(desk.name===name)return true;
+  desk.name=name;
+  if(!save(desk))return false;
+  window.dispatchEvent(new CustomEvent(EVENT_NAME_CHANGED));
+  return true;
+}
 export function isReady(m) { return Boolean(m && m.signedBy && m.checks?.length === CHECKS.length && m.checks.every(Boolean)); }
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -63,9 +79,87 @@ export function createEventDeskCard() {
   return {id:"event-desk-card",label:"Event Desk",icon:"tool",builtin:true,render(element) {
     if(element.querySelector(".event-desk"))return;
     const root=h("div",{class:"event-desk"});element.replaceChildren(root);
+    installVoltageInputGuard(root,"[data-end-match-voltage]");
     let desk=load();
     let message="";
-    const persist=()=>{if(!save(desk))message="Warning: local storage could not save. Export a backup."};
+    const persist=()=>{const ok=save(desk);if(!ok)message="Warning: local storage could not save. Export a backup.";return ok;};
+    const usageChanged=()=>window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT));
+    const batteryPicker=match=>{
+      const log=match.battery;
+      const ready=log?[]:availableBatteries(loadNotes(),desk.matches);
+      const measured=ready.some(b=>measuredVoltage(b.nextStartVoltage)!==null);
+      const select=h("select",{"aria-label":"Match battery",disabled:log?Boolean(log.endVoltage):!ready.length},
+        ...(log?[h("option",{value:log.id,text:log.label}),...(!log.endVoltage?[h("option",{value:"",text:"Release unused battery…"})]:[])]:
+          [h("option",{value:"",text:ready.length?(measured?"Choose a ready battery":"Save starting voltage in Batteries"):"No ready batteries"}),...ready.map(b=>{const valid=measuredVoltage(b.nextStartVoltage)!==null;return h("option",{value:b.id,disabled:!valid,text:b.label+(valid?"":" · needs starting voltage")});})]));
+      select.value=log?.id||"";
+      const info=h("p",{class:"desk-message",role:"status","data-battery-message":"",hidden:""});
+      const warn=text=>{info.textContent=text;info.hidden=false;select.value=log?.id||"";};
+      select.addEventListener("change",()=>{
+        if(log){
+          if(select.value!==""||log.endVoltage){select.value=log.id;return;}
+          if(!window.confirm("Release "+log.label+" only if it was NOT used in this match?")){select.value=log.id;return;}
+          const signedBy=match.signedBy,signedAt=match.signedAt,check=match.checks[1];
+          delete match.battery;match.signedBy="";match.signedAt="";match.checks[1]=false;
+          if(persist()){usageChanged();draw();}
+          else{match.battery=log;match.signedBy=signedBy;match.signedAt=signedAt;match.checks[1]=check;warn(message);}
+          return;
+        }
+        if(!select.value)return;
+        const b=availableBatteries(loadNotes(),desk.matches).find(b=>b.id===select.value),v=measuredVoltage(b?.nextStartVoltage);
+        if(!b){warn("Choose an available Ready battery.");return;}
+        if(v===null){warn("Save the starting reading in Batteries first.");return;}
+        const signedBy=match.signedBy,signedAt=match.signedAt,check=match.checks[1];
+        match.battery={id:b.id,label:b.label,startVoltage:v,endVoltage:"",assignedAt:appNow().toISOString(),returnedAt:""};
+        match.signedBy="";match.signedAt="";match.checks[1]=false;
+        if(persist()){usageChanged();draw();}
+        else{delete match.battery;match.signedBy=signedBy;match.signedAt=signedAt;match.checks[1]=check;warn(message);}
+      });
+      return h("div",{class:"desk-battery-picker"},h("label",{class:"desk-field desk-battery-select"},h("span",{text:"Match battery"}),select),info);
+    };
+    const advanceMatch=matchId=>{
+      const latest=load(), current=latest.matches.find(m=>!m.finished);
+      if(!current||current.id!==matchId){desk=latest;message="Match changed. Review the current match.";draw();return;}
+      current.finished=true;
+      if(!save(latest)){message="Could not complete the match. Retry.";draw();return;}
+      desk=latest;message="Match "+current.label+" completed.";usageChanged();draw();
+    };
+    const promptEndingVoltage=match=>{
+      if(root.querySelector(".desk-end-dialog"))return;
+      const log=match.battery;
+      const dialog=h("dialog",{class:"desk-end-dialog","aria-label":"Record ending voltage"});
+      const field=h("input",{type:"number",inputmode:"decimal",min:"0",max:"20",step:"0.001",autocomplete:"off","aria-label":"Ending voltage (V)","data-end-match-voltage":"",placeholder:"Not recorded"});
+      const info=h("p",{class:"desk-message",role:"status","aria-live":"polite"});
+      const dismiss=()=>{if(typeof dialog.close==="function"&&dialog.open)dialog.close();dialog.remove();};
+      const submit=()=>{
+        const end=measuredVoltage(field.value);
+        if(end===null){info.textContent="Enter the actual ending voltage (0–20 V).";field.focus();return;}
+        const result=saveBatteryReadings(log.id,match.id,log.startVoltage,end,{completeMatch:true});
+        if(!result.ok){info.textContent=result.message;return;}
+        // The shared save writes both the reading and completion to the
+        // same match log; the roster event may already have redrawn this card.
+        dismiss();desk=load();message=result.message;draw();
+      };
+      field.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();submit();}});
+      dialog.append(h("h3",{text:"Finish "+match.label+" · "+log.label}),
+        h("p",{text:"Measure the battery before putting it on the charger."}),
+        h("label",{class:"desk-field"},h("span",{text:"Ending voltage (V)"}),field),info,
+        h("div",{class:"desk-actions"},button("Save & next match",submit,"desk-button primary"),button("Cancel",dismiss)),
+        button("Record later",()=>{
+          if(!window.confirm("Advance without an ending reading? The battery remains reserved until recorded in Batteries."))return;
+          dismiss();advanceMatch(match.id);
+        }));
+      dialog.addEventListener("cancel",event=>{event.preventDefault();dismiss();});
+      root.append(dialog);
+      if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+      field.focus();
+    };
+    const finishMatch=match=>{
+      if(match.battery&&!match.battery.endVoltage){promptEndingVoltage(match);return;}
+      if(!match.battery&&loadNotes().batteries.some(b=>b.label.trim())){
+        if(!window.confirm("No battery was assigned. Complete this match without a battery log?"))return;
+      }else if(!window.confirm("Mark "+match.label+" completed and advance to the next match?"))return;
+      advanceMatch(match.id);
+    };
     const importTba=async()=>{
       const eventCode=clean(window.prompt("Enter the TBA event code (e.g. 2027miya). Internet is needed only for this import.")||"",30);
       if(!eventCode)return;
@@ -88,10 +182,13 @@ export function createEventDeskCard() {
       const current=desk.matches.find(m=>!m.finished);
       const ready=isReady(current);
       const status=h("div",{class:"desk-status "+(ready?"good":"not-ready"),role:"status",text:current?(ready?"SIGNED OFF · ROBOT READY":"ROBOT NOT READY"):"NO UPCOMING MATCH"});
-      const eventName=input("Event",desk.name,(v)=>{desk.name=v;persist();},"Competition name");
-      const heading=h("div",{class:"desk-heading"},h("strong",{text:"Event desk"}),h("span",{class:"desk-offline",text:"Offline"}));
+      const heading=h("div",{class:"desk-heading"},
+        h("div",{class:"desk-heading-name"},h("strong",{text:"Event desk"}),...(desk.name?[h("span",{class:"desk-event-name",text:desk.name,title:desk.name})]:[])),
+        h("div",{class:"desk-heading-tools"},h("span",{class:"desk-offline",text:"Offline"})));
       const matchTitle=h("div",{class:"desk-match-title"},h("span",{text:current?"NEXT MATCH":"MATCH QUEUE"}),h("h2",{text:current?current.label:"Add or import a match"}));
-      const main=h("div",{class:"desk-current"},h("div",{class:"desk-match-top"},matchTitle,status));
+      const matchTop=h("div",{class:"desk-match-top"},matchTitle,status);
+      const matchHeader=h("div",{class:"desk-match-header"+(current?"":" no-match")},matchTop);
+      const main=h("div",{class:"desk-current"},matchHeader);
       if(current) {
         const signed=h("span",{class:"desk-signed",text:current.signedBy?"Signed by "+current.signedBy:"Not signed off"});
         const progress=h("progress",{class:"desk-progress",max:CHECKS.length,value:current.checks.filter(Boolean).length,"aria-label":"Readiness checks complete"});
@@ -99,34 +196,82 @@ export function createEventDeskCard() {
         const sign=h("input",{placeholder:"Student initials / name","aria-label":"Sign-off initials",value:current.signedBy});
         const invalidate=()=>{if(current.signedBy)sign.value="";current.signedBy="";current.signedAt="";persist();status.className="desk-status not-ready";status.textContent="ROBOT NOT READY";signed.textContent="Not signed off";progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";};
         const alliance=h("span",{class:"desk-alliance "+(current.alliance||"unassigned"),text:current.alliance?current.alliance.toUpperCase()+" ALLIANCE":"ALLIANCE TBD"});
-        main.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})),h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
+        matchTitle.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})));
+        matchHeader.append(h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
-        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,checks);
-        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>{if(!window.confirm("Mark "+current.label+" completed and advance to the next match?"))return;current.finished=true;persist();draw();},"desk-button next"));
+        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,batteryPicker(current),checks);
+        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(loadNotes().batteries.some(b=>b.label.trim())&&!current.battery){message="Save the starting reading in Batteries and select a ready battery before sign-off.";draw();return;}if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=appNow().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>finishMatch(current),"desk-button next"));
       }
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
-        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger"));list.append(row);
+        const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery?" · "+m.battery.label:"")}),button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger"));list.append(row);
       });
       const file=h("input",{type:"file",accept:".csv,.json,text/csv,application/json",style:"display:none",onchange:async(e)=>{
-        try{const f=e.target.files?.[0];if(!f)return;if(f.size>2*1024*1024)throw Error("Schedule file too large");let incoming;const data=await f.text();if(f.name.toLowerCase().endsWith(".json"))incoming=normalizeDesk(JSON.parse(data)).matches;else incoming=parseCsv(data);
-          if(!incoming.length)throw Error("No valid matches found");if(!window.confirm("Append "+incoming.length+" matches to the queue?"))return;
-          desk.matches.push(...incoming.map(m=>({...m,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false})));desk=normalizeDesk(desk);persist();message="Imported "+incoming.length+" matches.";draw();
+        try{
+          const f=e.target.files?.[0];if(!f)return;
+          if(f.size>2*1024*1024)throw Error("Schedule file too large");
+          importSchedule(f.name,await f.text());
         }catch(err){message=err.message;draw();}
       }});
-      root.replaceChildren(heading,eventName,main,h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),h("p",{class:"desk-message",text:message||"CSV columns: match,time,alliance,partners,opponents"}),list);
+      const schedulePanel=h("div",{class:"desk-schedule-panel",hidden:"",role:"group","aria-label":"Schedule setup"},
+        h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),
+          button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),
+        h("p",{class:"desk-message",text:"CSV columns: match,time,alliance,partners,opponents"}));
+      const scheduleToggle=button("Schedule ▾",()=>{
+        schedulePanel.hidden=!schedulePanel.hidden;
+        scheduleToggle.setAttribute("aria-expanded",String(!schedulePanel.hidden));
+      },"desk-button desk-schedule-toggle");
+      scheduleToggle.setAttribute("aria-label","Schedule");
+      scheduleToggle.setAttribute("aria-expanded","false");
+      schedulePanel.addEventListener("keydown",e=>{if(e.key==="Escape"){schedulePanel.hidden=true;scheduleToggle.setAttribute("aria-expanded","false");scheduleToggle.focus();}});
+      heading.querySelector(".desk-heading-tools").append(scheduleToggle);
+      root.replaceChildren(heading,schedulePanel,main,...(message?[h("p",{class:"desk-message",role:"status",text:message})]:[]),list);
     };
+    const importSchedule=(filename,text)=>{
+      if(!element.isConnected)return false;
+      try{
+        const name=String(filename||"").toLowerCase();
+        if(!name.endsWith(".csv")&&!name.endsWith(".json"))throw Error("Choose a .csv or .json schedule file.");
+        if(typeof text!=="string"||text.length>2*1024*1024)throw Error("Schedule file too large or unreadable.");
+        const data=text.replace(/^\ufeff/,"");
+        const incoming=name.endsWith(".json")?normalizeDesk(JSON.parse(data)).matches:parseCsv(data);
+        if(!incoming.length)throw Error("No valid matches found");
+        if(!window.confirm("Append "+incoming.length+" matches to the queue?")){message="Import cancelled.";draw();return false;}
+        const previous=desk;
+        desk=normalizeDesk({...desk,matches:[...desk.matches,...incoming.map(m=>{
+          const {battery,...schedule}=m;void battery;
+          return {...schedule,id:crypto.randomUUID(),checks:[false,false,false,false,false],signedAt:"",signedBy:"",finished:false};
+        })]});
+        if(!persist()){desk=previous;draw();return false;}
+        message="Imported "+incoming.length+" matches.";draw();return true;
+      }catch(err){message=err.message;draw();return false;}
+    };
+    window.PitCommandImportSchedule=importSchedule;
     const editor=(existing)=>{
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
-      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
+      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
     };
+    const refreshBatteries=()=>{if(!element.isConnected){window.removeEventListener(NOTES_EVENT,refreshBatteries);return;}if(!root.contains(document.activeElement))draw();};
+    const refreshMatchReadings=event=>{
+      if(!element.isConnected){window.removeEventListener(BATTERY_MATCH_EVENT,refreshMatchReadings);return;}
+      if(event.detail?.source==="roster"){desk=load();draw();}
+    };
+    const refreshEventName=()=>{
+      if(!element.isConnected){window.removeEventListener(EVENT_NAME_CHANGED,refreshEventName);return;}
+      desk.name=getEventName();
+      if(!root.querySelector('[aria-label="Match number"]'))draw();
+    };
+    window.addEventListener(EVENT_NAME_CHANGED,refreshEventName);
+    window.addEventListener(BATTERY_MATCH_EVENT,refreshMatchReadings);
+    window.addEventListener(NOTES_EVENT,refreshBatteries);
     draw();
   }};
 }
 export function installBackupApi() {
-  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v1",date:new Date().toISOString(),event:load(),notes:loadNotes()});
+  window.PitCommandBatteryCsv=currentBatteryCsv;
+  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v1",date:appNow().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup)=>{
     if(backup?.format!=="team6344-pitcommand-v1"||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
     const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};

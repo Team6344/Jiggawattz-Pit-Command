@@ -9,14 +9,14 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 1.1.0 — stable for two tablets
+## JiggaGrid 1.3.0 — stable two-tablet release
 
-The first JiggaGrid-branded release builds on Jiggawattz Pit Command 1.0.0.
+This production release promotes the accepted 1.2.0 Lab Beta 16 to 1.3.0.
 Download the signed production APK and corresponding GPL source from
-[Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.1.0).
+[Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
 Android 9 or newer is required. The production package ID and signing
-certificate are unchanged, so 1.0.0 can be updated in place; export a JSON
-backup before upgrading.
+certificate are unchanged, so existing production 1.0.0/1.1.0 can be updated in place; export a JSON
+backup before upgrading. Lab uses separate local records, package ID and Bluetooth service; do not mix Lab and production tablets. Install 1.3.0 on each production tablet.
 
 **Read the [JiggaGrid sync setup and operations guide](docs/SYNC.md)** for
 setup, roles, data flow, timing, troubleshooting, and physical validation.
@@ -35,7 +35,16 @@ setup, roles, data flow, timing, troubleshooting, and physical validation.
 For contributors and test builds, see the separate [developer and testing
 guide](docs/DEVELOPMENT.md).
 
-## Android features (1.0.0 baseline)
+## What changed in 1.3.0
+
+- Adjustable Standard/Large/Extra Large touch controls; compact header and match panel, with event settings and schedule actions moved out of the main work area.
+- Named battery roster and manual rotation: save actual starting voltage before selecting a battery, record ending voltage on match completion or in Batteries, then explicitly mark Ready after charging. Retain per-match history and export it as CSV for analysis.
+- Removed unused inherited setup/rotation/provider features; optional TBA schedule import, CSV/JSON picker and planned Statbotics placeholder remain.
+- Foreground Bluetooth check cadence: 0.8-second poll/quiet period and 1.6-second idle revision checks; full reconciliation and failure backoff remain unchanged. Actual two-tablet faster sync was confirmed.
+- Central Junction is the offline app time authority. Conduit corrects its own displayed app clock and new match/battery timestamps over Bluetooth; Android clock is not modified. See the sync guide for time setup and holdover behavior.
+- Physical two-tablet testing is the supported deployment scope. Multi-Conduit, extended shift power/range, and field-specific time-offset verification should be tested before competition. Role-based pit crew sign-offs are a separate planned 2.0 beta; retirement diagnostics and training documentation are future enhancements.
+
+## Android features
 
 The APK bundles the frontend and its dependencies. Android serves the local
 assets from its embedded WebView; no website, account, service worker cache or
@@ -46,7 +55,7 @@ navy and orange are sampled from that artwork. Team artwork identifies the
 team and is not a grant of trademark rights.
 When typing on Android, the keyboard hides the backup toolbar and dashboard
 header and scrolls the active field into view without changing orientation.
-Battery names have a full-width field and a separate row for voltage/cycles.
+Battery names live in the Batteries roster. Record actual starting/ending voltages, charging status and per-match history; usage counts are derived from recorded matches.
 The refreshed tablet dashboard uses flat midnight-navy surfaces, orange
 primary actions, large readiness checkboxes and a live check completion bar.
 Settings → About & licenses displays the GPL and third-party notices offline.
@@ -65,11 +74,11 @@ third-party catalog and proxy services are disabled.
   `{"matches":[{"label":"Q1","time":"9:30 AM","alliance":"red","partners":"123, 456","opponents":"789, 111, 222"}]}`.
 - Optional TBA import uses an event code and the read key configured on the
   device. No API key is committed to this repository.
-- Use the Android toolbar's Export backup / Import backup to transfer event
+- Use the Android toolbar’s More → Export backup / Import backup to transfer event
   records and Pit Notes as JSON. Import replaces those records; export first.
   Backups intentionally omit credentials, custom cards, settings and CAD files.
 - Manual two-way Bluetooth sync: pair two tablets in Android Bluetooth
-  settings; on the first Pit Command Sync, confirm the partner and choose
+  settings; on the first JiggaGrid Sync, confirm the partner and choose
   Tablet A on one device and Tablet B on the other. After that, students tap
   Sync on both in either order; the partner and role are remembered and
   ordinary changes merge without extra dialogs. Tap Sync Settings to change setup. Each tablet can edit while disconnected;
@@ -110,59 +119,10 @@ export PIT_KEYSTORE_PASS=your-private-password
 Use the same signing key for updates. Never put the key or password in Git.
 The output is under `android/output/`.
 
-## Upstream documentation
+## Local cards and optional integrations
 
-# PitBeacon
-
-A pit display for FRC teams: match countdown and alerts, rankings, team stats,
-Pit Notes (robot tasks, batteries, parts, check-ins), a built-in 3D robot
-viewer, and community cards.
-
-## Using it
-
-Open the site once with a good connection. After that it loads from the
-device's cache and keeps working without Wi-Fi. Settings → Offline shows what
-is saved (app, last event data, robot model). The last data from The Blue
-Alliance is kept for 14 days and shown with an "Offline" chip when the
-connection drops.
-
-Load your robot model in the **Robot Viewer** card (`.glb`, `.gltf` with its
-files, or a `.urdf` with all referenced STL, OBJ, or DAE mesh files selected
-together. For URDF exports, **Load URDF folder** can select the complete export
-folder and preserve mesh paths; Draco and Meshopt compression work offline for
-glTF). Until you load a model, the viewer shows a small lift-and-intake example
-with sample poses; its files are in `public/examples/`. URDF joints
-are imported as mate connectors: revolute and continuous joints rotate,
-prismatic joints slide, and fixed joints are shown without a control. Joint
-motion follows standard URDF kinematics: the child link and its descendants
-move relative to the parent link from the joint's origin frame. For other
-models, add a connector to one individual part and choose its local rotation or
-linear travel axis.
-
-Pit Notes link to individual named parts in the model, not to connectors.
-Tap a part in the viewer to open its notes, or use **locate** on a linked
-Pit Notes task to focus it. Parts with open tasks get a coloured box in the
-viewer (red flagged, yellow in progress, blue to do).
-
-All card management (your cards, the community catalog, and the card editor)
-lives behind the single **Cards** button.
-
-## Development
-
-```
-npm ci
-npm run dev        # local dev server
-npm run lint
-npm test
-npm run build      # outputs dist/ (also builds the service worker)
-npm run preview    # serve dist/ locally
-```
-
-- `index.html` + `src/main.js`: the app. `viewer.html` + `src/viewer/`: the 3D
-  viewer, loaded by the Robot Viewer card in a same-origin iframe.
-- `src/app/`: app modules (settings, profiles, layout editor, cards modal,
-  polling, offline). `src/core/`, `src/data/`: logic with unit tests in `tests/`.
-- `src/cards/builtin/`: built-in cards. Community cards run in a sandbox; see
-  `pitbeacon-developer-editor-guide.md`.
-- Pushes to `main` deploy to the site root and pushes to `test` deploy to
-  `/test`, via `.github/workflows/preview.yaml`.
+Add or switch layouts manually. The optional Robot Viewer can load local CAD
+files; local custom cards can be created or imported/exported without a server.
+The Blue Alliance supports optional schedule import. Statbotics analytics are
+a planned integration; no key or network is required for core operations.
+See the upstream credit above and the [developer guide](docs/DEVELOPMENT.md).

@@ -1,18 +1,12 @@
 import { config, devCardRuntime, docsModal, registry, renderLayout } from "./context.js";
 import { initCardManager, renderCardManager } from "./cardsManager.js";
-import {
-  refreshUploadOptions,
-  renderCardCatalog,
-  setupCardUpload,
-} from "./cardsCatalog.js";
 import { getCardSettingValues } from "./cardSettings.js";
 import { detectConfigurableSettings } from "../data/cardCatalog.js";
 
-const TABS = ["mine", "catalog", "create"];
+const TABS = ["mine", "create"];
 
 let modal;
 let editorReady = false;
-let catalogLoaded = false;
 let activeTab = "mine";
 
 function panel(name) {
@@ -28,7 +22,7 @@ function ensureEditor() {
   return editor;
 }
 
-export function selectTab(name, { reload = false } = {}) {
+export function selectTab(name) {
   if (!TABS.includes(name)) name = "mine";
   activeTab = name;
 
@@ -42,10 +36,6 @@ export function selectTab(name, { reload = false } = {}) {
   });
 
   if (name === "mine") renderCardManager();
-  if (name === "catalog" && (!catalogLoaded || reload)) {
-    catalogLoaded = true;
-    renderCardCatalog(modal);
-  }
   if (name === "create") {
     const editor = ensureEditor();
     // The editor resets to its "new / existing" picker whenever it becomes active.
@@ -63,9 +53,6 @@ export function openCardsModal(tab = "mine") {
 
 export function closeCardsModal() {
   modal.classList.remove("active");
-  // Stop live card previews running in the background.
-  modal.querySelector("#cardCatalogList").innerHTML = "";
-  catalogLoaded = false;
 }
 
 function editCard(id) {
@@ -83,7 +70,6 @@ function onCardSaved({ detail }) {
     def.settings = detectConfigurableSettings(def.js);
   }
   def.settingsValues = getCardSettingValues({ id, ...def });
-  refreshUploadOptions();
   if (activeTab === "mine") renderCardManager();
 }
 
@@ -92,7 +78,6 @@ export function initCardsModal() {
   if (!modal) return;
 
   initCardManager(panel("mine"), { onEdit: editCard });
-  setupCardUpload(document.getElementById("cardUploadModal"));
 
   modal.querySelectorAll(".cards-tab").forEach((tab, index, tabs) => {
     tab.addEventListener("click", () => selectTab(tab.dataset.tab));
@@ -111,42 +96,13 @@ export function initCardsModal() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !modal.classList.contains("active")) return;
-    // Escape closes the top-most dialog first.
-    const nested = document.querySelector(
-      "#cardCatalogDetailModal.active, #cardUploadModal.active, #cardUpdateModal.active",
-    );
-    if (nested) nested.classList.remove("active");
-    else closeCardsModal();
+    closeCardsModal();
   });
 
   modal.querySelector("#devCardGuide").addEventListener("click", () => docsModal.open());
-  modal.querySelector("#cardCatalogSubmit").addEventListener("click", () => {
-    refreshUploadOptions();
-    document.getElementById("cardUploadModal").classList.add("active");
-  });
-
   window.addEventListener("pitbeacon:card-saved", onCardSaved);
-
-  // Sub-dialogs (card details, submit, request update) keep their own close handling.
-  const closeOnBackdrop = (id) => {
-    const element = document.getElementById(id);
-    element?.addEventListener("click", (event) => {
-      if (event.target === element) element.classList.remove("active");
-    });
-  };
-  ["cardCatalogDetailModal", "cardUploadModal"].forEach(closeOnBackdrop);
-  const closeButton = (buttonId, dialogId) =>
-    document.getElementById(buttonId)?.addEventListener("click", () => {
-      document.getElementById(dialogId).classList.remove("active");
-    });
-  closeButton("cardCatalogDetailClose", "cardCatalogDetailModal");
-  closeButton("cardUploadClose", "cardUploadModal");
-  document.getElementById("cardUpdateClose")?.addEventListener("click", () => {
-    document.getElementById("cardUpdateCancel")?.click();
-  });
-
   document.getElementById("cardsBtn")?.addEventListener("click", () => openCardsModal("mine"));
-  // Newly installed catalog cards should show up in My Cards straight away.
+  // Newly imported local cards should show up in My Cards straight away.
   window.addEventListener("pitbeacon:cards-changed", () => {
     if (activeTab === "mine") renderCardManager();
   });

@@ -1,4 +1,4 @@
-# JiggaGrid 1.1.0 — Bluetooth setup and operations
+# JiggaGrid 1.3.0 — Bluetooth setup and operations
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
 
 ## 1. What it does
@@ -33,9 +33,9 @@ on that configuration at an event.
 
 ## 2. Install or update
 
-1. On a computer, download **JiggaGrid-1.1.0.apk** from the
-   [v1.1.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.1.0).
-2. If upgrading from Jiggawattz Pit Command 1.0.0, first use **Export backup**
+1. On a computer, download **JiggaGrid-1.3.0.apk** from the
+   [v1.3.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
+2. If upgrading from production 1.0.0 or 1.1.0, first use **Export backup**
    and keep the JSON somewhere safe. The package ID is unchanged, so an
    in-place update with the official signing certificate should retain data.
 3. Enable USB debugging only as required for installation, connect each
@@ -43,14 +43,14 @@ on that configuration at an event.
 
    ```sh
    adb devices
-   adb install -r ~/Downloads/JiggaGrid-1.1.0.apk
+   adb install -r ~/Downloads/JiggaGrid-1.3.0.apk
    ```
 
    With two devices connected at once, use `adb -s <serial> install -r ...`
    to select each. Android Settings → Install unknown apps is another
    option if sideloading directly. No rooting or Google account is needed.
 4. Open **JiggaGrid** on every tablet. Install the same released version
-   on each tablet before setting up Bluetooth sync.
+   on each tablet before setting up Bluetooth sync. Lab is a separate app; use the same production release on both.
 
 ## 3. Set up Bluetooth once
 
@@ -113,18 +113,19 @@ need to know Bluetooth connection details in routine operation.
 
 | Trigger | What happens |
 | --- | --- |
-| EC saves a changed record | A small local revision token changes. The scheduler checks about every two seconds and waits for a two-second quiet period; normally the EC starts a full merge in roughly 2–4 seconds, plus Bluetooth transfer time. |
-| CJ saves a changed record | An EC checks the CJ revision approximately every four seconds when idle and connected. If different, a full merge starts on that connection. |
+| EC saves a changed record | A small local revision token changes. The scheduler checks about every 0.8 seconds and waits for a 0.8-second quiet period; normally the EC starts a full merge in roughly 0.8–1.6 seconds, plus Bluetooth transfer time. |
+| CJ saves a changed record | An EC checks the CJ revision approximately every 1.6 seconds when idle and connected. If different, a full merge starts on that connection. |
 | No records changed | A lightweight revision check exchanges no pit record payload; only **Check** updates. |
 | One minute since last full exchange | A full reconciliation is attempted as a safety net, even when unchanged. |
 | User enters text | Auto-sync defers while the input is active to avoid overwriting an in-progress edit. Save and leave the field. |
-| Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than four seconds. |
+| Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than 1.6 seconds. |
 | Conflicting edits | Auto-sync pauses; explicit manual review is required. |
 
 These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. The 4-second check interval
-balances responsiveness against frequent Bluetooth connections and battery
-use. No tablets receive live updates while JiggaGrid is closed or while
+input focus, and competing ECs affect latency. The 1.6-second target is 60% shorter than the original four-second check.
+Verify it on the paired tablets before competition; it may increase radio
+connection frequency and battery use. Error backoff and full reconciliation
+intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
 outside working Bluetooth range.
 
 ## 5. What is synchronized?
@@ -220,3 +221,32 @@ by design, not a tested hardware claim.
 
 This is an offline pit aid, not official competition timing, safety or
 inspection equipment. Always follow official field instructions.
+
+### Offline event clock
+
+Set correct date, time and matching time zone on the Central Junction and
+Conduits before an event. The Junction is the authority for **JiggaGrid's app
+clock**, not an NTP server; Android settings are never changed. Each approved
+Conduit obtains Junction UTC in existing full sync and lightweight check replies,
+using two Junction timestamps and a monotonic round-trip estimate. No extra
+Bluetooth connections or Internet requests are required. Slow or malformed
+samples are ignored (maximum estimated network round trip: 2 seconds);
+record sync continues unchanged and retains causal conflict resolution.
+
+The header displays CJ when using Junction time, Local while waiting for the
+first sample, and CJ hold when the last valid sample is over two minutes old.
+The Conduit keeps advancing the last estimate while disconnected; reopening
+the app after a process restart falls back to local time until a new sample.
+Sync Settings → Clock status (or More → sync details) shows offset and sample
+age. Manual Tablet A/B sync does not elect a clock authority. Test Mode still
+uses its configured date. Match countdowns, readiness sign-offs, battery
+assignment/return and export timestamps use the app clock; existing records
+are not retroactively modified. Set matching Android time zones; UTC offset
+correction does not replace time zone configuration.
+
+To verify on the paired tablets: turn off automatic time on a Conduit (leave time zone
+unchanged), set it a minute fast, start Junction and enable Conduit auto sync.
+Compare the app clocks; Clock status should show approximately -60 s. Retry
+with the Conduit a minute slow (+60 s), disconnect/reconnect, verify CJ hold
+after two minutes, confirm battery and readiness records and check that Android
+system clocks were not changed. Restore Android automatic time afterward if desired.
