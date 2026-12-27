@@ -3,6 +3,7 @@ import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
 import { loadNotes, saveNotes, normalizeItem, availableBatteries, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
 
+import { currentBatteryCsv } from "../../data/batteryCsv.js";
 import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
 
 const KEY = EVENT_DESK_KEY;
@@ -200,6 +201,7 @@ export function createEventDeskCard() {
   }};
 }
 export function installBackupApi() {
+  window.PitCommandBatteryCsv=currentBatteryCsv;
   window.PitCommandBackup=()=>({format:"team6344-pitcommand-v1",date:new Date().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup)=>{
     if(backup?.format!=="team6344-pitcommand-v1"||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;

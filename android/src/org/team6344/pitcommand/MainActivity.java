@@ -31,7 +31,7 @@ import org.json.*;
 public class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String ROOT="https://"+HOST+"/app/";
-    private static final int EXPORT=100, IMPORT=101, PICK=102;
+    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
     private LinearLayout bar;
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         Button syncSettings=backupButton("Sync Settings");
         syncSettings.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
         Button more=backupButton("More");
-        more.setContentDescription("More: backup and sync details");
+        more.setContentDescription("More: backups, battery history, and sync details");
         more.setOnClickListener(v->showMore());
         toolbarButtons=new Button[]{sync,syncSettings,more};
         layoutToolbar();
@@ -202,9 +202,10 @@ public class MainActivity extends Activity {
 
     private void showMore(){
         new AlertDialog.Builder(this).setTitle("More")
-            .setItems(new String[]{"Export backup","Import backup","Sync details"},(dialog,which)->{
+            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Sync details"},(dialog,which)->{
                 if(which==0)exportBackup();
                 else if(which==1)importBackup();
+                else if(which==2)exportBatteryHistory();
                 else if(bluetoothSync!=null)bluetoothSync.diagnostics();
             }).setNegativeButton("Close",null).show();
     }
@@ -244,6 +245,22 @@ public class MainActivity extends Activity {
             } catch(Exception e){toast("App not ready for export");}
         });
     }
+    private void exportBatteryHistory(){
+        // Read-only bundled app API; the user chooses a local document through SAF.
+        web.evaluateJavascript("window.PitCommandBatteryCsv ? window.PitCommandBatteryCsv() : null", value->{
+            try {
+                Object parsed=new JSONTokener(value).nextValue();
+                if(!(parsed instanceof String)||((String)parsed).isEmpty())throw new IOException();
+                pendingExport=(String)parsed;
+                if(pendingExport.getBytes(StandardCharsets.UTF_8).length>MAX_FILE)throw new IOException();
+                String stamp=new java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss",java.util.Locale.US).format(new java.util.Date());
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");
+                i.putExtra(Intent.EXTRA_TITLE,"jiggagrid-battery-history-"+stamp+".csv");
+                startActivityForResult(i,BATTERY_EXPORT);
+            } catch(Exception e){pendingExport=null;toast("Could not prepare battery history CSV");}
+        });
+    }
     private void importBackup(){
         new android.app.AlertDialog.Builder(this).setTitle("Restore backup").setMessage("The chosen backup replaces the current event and pit notes. Export your current records first if you need them.")
         .setNegativeButton("Cancel",null).setPositiveButton("Choose backup",(d,w)->{
@@ -256,8 +273,8 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();
         try{
-            if(request==EXPORT && pendingExport!=null){
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast("Backup saved");
+            if((request==EXPORT||request==BATTERY_EXPORT) && pendingExport!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
             } else if(request==IMPORT) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_FILE)throw new IOException("Backup too large");bytes.write(buf,0,n);}}
@@ -265,7 +282,7 @@ public class MainActivity extends Activity {
                 new JSONObject(json); // validate before invoking the app, and quote as a JS string
                 web.evaluateJavascript("window.PitCommandRestore ? window.PitCommandRestore(JSON.parse("+JSONObject.quote(json)+")) : false", response->{if("true".equals(response)){toast("Backup restored");web.reload();}else toast("Invalid or incompatible backup");});
             }
-        } catch(Exception e){pendingExport=null;toast("Could not read or write backup");}
+        } catch(Exception e){pendingExport=null;toast(request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);

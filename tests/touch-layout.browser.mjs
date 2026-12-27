@@ -129,6 +129,10 @@ try {
     assert.ok(!(await page.locator(".event-desk").innerText()).includes("12.1"));
     await page.locator(".battery-history summary").click();
     assert.match(await page.locator(".battery-history").innerText(),/12.8 → 12.1 V/);
+    const batteryCsv=await page.evaluate(()=>window.PitCommandBatteryCsv());
+    assert.match(batteryCsv,/starting_voltage_v","ending_voltage_v","voltage_drop_v"/);
+    assert.match(batteryCsv,/"Yale practice","match","doc","Dr. Emmett Brown"/);
+    assert.match(batteryCsv,/,12.8,12.1,0.7,1,1,"charging",/);
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button",{name:"Remove",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);

@@ -144,3 +144,22 @@ Competition event name is set in Settings → Team & data. Event Desk displays
 the saved event name without an editable field. The Schedule disclosure in
 the Event Desk header holds manual Add match, CSV/JSON import and Load TBA
 event; it starts closed and closes after a schedule operation.
+
+### Battery history CSV
+
+Android: More → Export battery history (CSV), then choose the save location.
+Web: Batteries → Export battery history (CSV). No network or account needed.
+Exports all stored match records with measured readings, stable battery IDs,
+match IDs, assigned/returned UTC timestamps, and numeric start/end/drop
+columns. Unreturned packs have empty end/drop fields, not zero. Each pack also
+includes current roster status, flagged state, and recorded uses in the
+export; batteries with no match get a roster_only row. Legacy single readings
+are not promoted to match voltages. Removed roster entries remain in match
+history as not_in_roster. The event name and roster fields are snapshots at
+export time, while match names and readings come from the match log.
+Export after each event before changing the event name or clearing the queue.
+Combine files by battery_id, match_id and assigned_at_utc; deduplicate repeated
+exports of the same match. Counts are for stored matches, not lifetime cycles.
+Voltage drop alone cannot determine retirement; compare measurements made
+under comparable conditions and separately track actual capacity and internal
+resistance from appropriate battery testing equipment.

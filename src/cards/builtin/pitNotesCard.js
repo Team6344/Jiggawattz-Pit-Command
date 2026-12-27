@@ -23,6 +23,7 @@ import { icon } from "../../lib/icons.js";
 import { escapeHtml as esc } from "../../lib/html.js";
 import { readString, writeString } from "../../core/storage.js";
 import { BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount, matchBatteryLogs, normalizeBatteryLog } from "../../data/batteryWorkflow.js";
+import { downloadBatteryCsv } from "../../data/batteryCsv.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
 
 export const FOCUS_PART_EVENT = "pitbeacon:focus-part";
@@ -291,7 +292,7 @@ function mount(element, sdk, cardId) {
         <option value="ready">Available batteries (${available.length})</option>
         <optgroup label="Available — Ready">${available.map(option).join("")}</optgroup>
         <optgroup label="Other batteries">${others.map(option).join("")}</optgroup>
-      </select></label><button type="button" class="desk-button" data-action="roster-charged">Mark charged batteries Ready</button>`;
+      </select></label><button type="button" class="desk-button" data-action="roster-charged">Mark charged batteries Ready</button>${location.hostname!=="appassets.androidplatform.net"?'<button type="button" class="desk-button" data-action="export-battery-csv">Export battery history (CSV)</button>':""}`;
       if (ctx.batterySelection.startsWith("id:") && !notes.batteries.some(b => "id:"+b.id === ctx.batterySelection)) ctx.batterySelection = "all";
       if (ctx.batterySelection === "ready") items = items.filter(b => readyIds.has(b.id));
       else if (ctx.batterySelection.startsWith("id:")) items = items.filter(b => "id:"+b.id === ctx.batterySelection);
@@ -346,6 +347,8 @@ function mount(element, sdk, cardId) {
       if (!found) return;
       ctx.rosterMode = { id: found.id }; ctx.rosterMessage = ""; draw();
       root.querySelector("[data-battery-names]")?.focus();
+    } else if (action === "export-battery-csv") {
+      downloadBatteryCsv();
     } else if (action === "roster-charged") {
       if(!window.confirm("Confirm the roster batteries are physically charged. Flagged, dead and assigned batteries will not change."))return;
       const result=save(markRosterCharged);ctx.rosterMode=null;ctx.rosterMessage=result.message;draw();
