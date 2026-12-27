@@ -227,7 +227,7 @@ try {
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).count(),0);
     await page.locator("#settingsBtn").click();
     assert.equal(await page.locator("#eventName").isEnabled(),false);
-    await page.keyboard.press("Escape");
+    await page.locator("#savebutton").click();
     assert.equal(await page.locator("#settingscontainer").isVisible(),false);
     assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
     await page.getByLabel("Mechanical inspection",{exact:true}).check();
