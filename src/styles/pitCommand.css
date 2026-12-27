@@ -421,3 +421,12 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
 .desk-schedule-toggle { padding:6px 10px; font-size:14px; }
 .desk-schedule-panel:not([hidden]) { display:flex; flex-direction:column; gap:8px; padding:8px; background:var(--bg-raised); border:1px solid var(--border); border-radius:8px; }
 .desk-schedule-panel[hidden] { display:none !important; }
+
+/* Lab is visibly different from competition builds, even at compact sizes. */
+.logo .lab-release-badge:not([hidden]) {
+  display:inline-block; align-self:flex-start; margin:0; padding:3px 7px;
+  border-radius:4px; background:#ffb24d; color:#251407; border:1px solid #ffce88;
+  font-size:12px; font-weight:850; line-height:1.1; letter-spacing:.03em;
+  white-space:nowrap; max-width:100%;
+}
+.logo .lab-release-badge[hidden] { display:none!important; }

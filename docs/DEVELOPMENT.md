@@ -173,3 +173,13 @@ chosen document through the system content resolver, and invokes the same
 offline parser/confirmation as the web importer. Other file pickers are
 unchanged. More → Import match schedule is an additional native entry point.
 No broad storage permissions or WebView content access are enabled.
+
+### Lab vs stable builds
+
+Prerelease versions show a prominent LAB · BETA (or DEV/RC) badge in
+the main header; the Lab Android launcher is labeled JiggaGrid Lab BETA.
+Stable releases have no badge and keep the production package/launcher.
+The Android build script refuses a prerelease version without PIT_LAB_BUILD=1
+and refuses a stable version with that Lab flag. The manifest and package.json
+versions must agree. Lab and production remain separate package IDs and Bluetooth
+service UUIDs; install the same accepted build on both test tablets.

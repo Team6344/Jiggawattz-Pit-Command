@@ -38,6 +38,7 @@ import { loadSettings, setupSettingsListeners } from "./app/settings.js";
 import { initOrientation } from "./app/orientation.js";
 import { initCardStatus } from "./app/cardStatus.js";
 import { initNextMatchBanner } from "./app/nextMatchBanner.js";
+import { renderReleaseBadge } from "./app/releaseChannel.js";
 import { initOfflineStatus, registerServiceWorker, requestPersistentStorage } from "./app/offline.js";
 
 installNotificationBridge();
@@ -52,6 +53,7 @@ registry.register("stats-card", createStatsCard());
 registry.register("__fallback__", FallbackCard);
 
 function setupHeader() {
+  renderReleaseBadge(__APP_VERSION__,document.getElementById("labReleaseBadge"));
   const version = document.getElementById("version");
   if (version) version.textContent = `Version ${__APP_VERSION__}`;
   const settingsVersion = document.getElementById("settingsVersion");

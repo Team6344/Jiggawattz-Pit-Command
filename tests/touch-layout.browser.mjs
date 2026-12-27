@@ -7,9 +7,11 @@ import { Buffer } from "node:buffer";
 import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { chromium } from "playwright";
+import { releaseBadgeText } from "../src/app/releaseChannel.js";
 
 const origin = "https://appassets.androidplatform.net";
 const dist = resolve("dist");
+const expectedBadge=releaseBadgeText(JSON.parse(await readFile("package.json","utf8")).version);
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH}: {}) });
 try {
@@ -42,6 +44,8 @@ try {
     assert.equal(await page.locator("#errorcontainer").count(),1,"Required notification mount");
     await page.waitForSelector(".desk-checkbox");
     await page.waitForSelector(".batt-id");
+    assert.equal(await page.locator("#labReleaseBadge").textContent(),expectedBadge);
+    assert.equal(await page.locator("#labReleaseBadge").isVisible(),Boolean(expectedBadge));
     const header = page.locator(".desk-match-header");
     assert.match(await header.innerText(),/NEXT MATCH/);
     assert.match(await header.innerText(),/RED ALLIANCE/);
@@ -83,6 +87,7 @@ try {
       }
       await minimum(page.locator(".batt-id"),target,false);
       await minimum(page.getByRole("button",{name:"Schedule",exact:true}),target);
+      assert.equal(await page.locator("#labReleaseBadge").isVisible(),Boolean(expectedBadge));
       await minimum(page.locator(".desk-readiness select[aria-label=\"Match battery\"]"),target,false);
     }
     await page.reload();
