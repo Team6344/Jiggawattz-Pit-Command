@@ -125,10 +125,15 @@ export function createEventDeskCard() {
       });
       return h("div",{class:"desk-battery-picker"},h("label",{class:"desk-field desk-battery-select"},h("span",{text:"Match battery"}),select),info);
     };
+    const completionPermission=()=>canManageMatch(loadRole())&&(loadRole()!=="drive"||isJunctionTablet());
+    const junctionRequired="Only Drive Team at the Central Junction advances matches. Check Sync Settings.";
+    const endingRequired=match=>"Electrical must save the ending voltage for "+match.label+" ("+match.battery.label+") before Drive Team completes the match. Sync and check Ending reading status.";
     const advanceMatch=matchId=>{
-      if(!canManageMatch(loadRole())||(loadRole()==="drive"&&!isJunctionTablet())){message="Only Drive Team at the Junction advances matches.";draw();return;}
-      const latest=load(), current=latest.matches.find(m=>!m.finished);
-      if(!current||current.id!==matchId){desk=latest;message="Match changed. Review the current match.";draw();return;}
+      const latest=load(), current=latest.matches.find(m=>!m.finished);desk=latest;
+      if(!completionPermission()){message=junctionRequired;draw();return;}
+      if(!current||current.id!==matchId){message="Match changed. Review the current match.";draw();return;}
+      // Recheck at commit time, not just when the confirmation opened.
+      if(loadRole()==="drive"&&current.battery&&measuredVoltage(current.battery.endVoltage)===null){message=endingRequired(current);draw();return;}
       current.finished=true;
       if(!save(latest)){message="Could not complete the match. Retry.";draw();return;}
       desk=latest;message="Match "+current.label+" completed.";usageChanged();draw();
@@ -163,13 +168,31 @@ export function createEventDeskCard() {
       if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
       field.focus();
     };
-    const finishMatch=match=>{
+    const confirmDriveCompletion=match=>{
+      if(root.querySelector(".desk-complete-dialog"))return;
+      const dialog=h("dialog",{class:"desk-end-dialog desk-complete-dialog","aria-label":"Complete match"});
+      const dismiss=()=>{if(typeof dialog.close==="function"&&dialog.open)dialog.close();dialog.remove();};
+      const detail=match.battery?"Ending reading saved for "+match.battery.label+".":"No battery was assigned. Complete without a battery log?";
+      dialog.append(h("h3",{text:"Complete "+match.label}),
+        h("p",{text:detail}),h("p",{text:"Advance to the next scheduled match?"}),
+        h("div",{class:"desk-actions"},button("Complete & next match",()=>{dismiss();advanceMatch(match.id);},"desk-button primary"),button("Cancel",dismiss)));
+      dialog.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
+      root.append(dialog);if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+      dialog.querySelector("button").focus();
+    };
+    const finishMatch=displayed=>{
+      // A Bluetooth merge can update storage before the existing card is
+      // replaced. Do not trust the battery log captured by an old button.
+      desk=load();
+      const match=desk.matches.find(m=>!m.finished);
       const role=loadRole();
-      if(!canManageMatch(role)||(role==="drive"&&!isJunctionTablet())){message="Only Drive Team at the Junction advances matches.";draw();return;}
-      if(match.battery&&!match.battery.endVoltage){
-        if(!canEditBattery(role)){message="Electrical must save the ending voltage in Batteries before Drive Team completes the match.";draw();return;}
-        promptEndingVoltage(match);return;
+      if(!completionPermission()){message=junctionRequired;draw();return;}
+      if(!match||match.id!==displayed.id){message="Match changed. Review the current match.";draw();return;}
+      if(match.battery&&measuredVoltage(match.battery.endVoltage)===null){
+        if(!canEditBattery(role)){message=endingRequired(match);draw();return;}
+        draw();promptEndingVoltage(match);return;
       }
+      if(role==="drive"){draw();confirmDriveCompletion(match);return;}
       if(!match.battery&&loadNotes().batteries.some(b=>b.label.trim())){
         if(!window.confirm("No battery was assigned. Complete this match without a battery log?"))return;
       }else if(!window.confirm("Mark "+match.label+" completed and advance to the next match?"))return;
@@ -226,7 +249,7 @@ export function createEventDeskCard() {
           progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";
           if(roleWorkflow)draw();
         }}),h("span",{text:label}))));
-        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...(canEditBattery(role)?[batteryPicker(current)]:role==="drive"?[h("div",{class:"desk-battery-summary",text:"Battery: "+(current.battery?.label||"Awaiting Electrical")})]:[]),checks);
+        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...(canEditBattery(role)?[batteryPicker(current)]:role==="drive"?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||"Awaiting Electrical")+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
         if(roleWorkflow){
           const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.map(r=>{
             const complete=crewRoleSigned(current,r),who=current.crew?.[r]?.by;

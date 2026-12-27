@@ -46,7 +46,7 @@ final class BluetoothSync {
     private boolean configureAfterPermission,foreground=false,pollInFlight=false,autoPausedForConflict=false;
     private int generation=0;
     private String lastRevision="", stateHint="", lastError="", pollHint="Waiting for app";
-    private long lastAttempt=0;
+    private long lastAttempt=0,lastAuthorityPublish=0;
     private final String localId;
     private final Runnable pollTask=this::poll;
     BluetoothSync(Activity activity,WebView web,TextView status,Button syncButton){
@@ -82,7 +82,8 @@ final class BluetoothSync {
         boolean known=spokeMode()&&junctionClock.known();
         String source=hubMode()?"junction":spokeMode()?(known?"conduit":"waiting"):"local";
         String data="{epoch:"+appTime()+",source:"+JSONObject.quote(source)+",age:"+(known?junctionClock.age(elapsed):0)+"}";
-        web.evaluateJavascript("if(window.PitCommandClock)window.PitCommandClock("+data+")",null);
+        lastAuthorityPublish=elapsed;
+        web.evaluateJavascript("window.PitCommandNativeClockSample="+data+";if(window.PitCommandClock)window.PitCommandClock(window.PitCommandNativeClockSample)",null);
     }
     private void acceptClock(BluetoothDevice peer,JSONObject frame,long sent,long received){
         long hubReceived=frame.optLong("junctionReceivedMs",-1),hubSent=frame.optLong("junctionSentMs",-1);
@@ -282,6 +283,9 @@ final class BluetoothSync {
     private void poll(){
         if(!foreground)return;
         main.postDelayed(pollTask,SyncCadence.POLL_INTERVAL);
+        // The Junction does not run spoke auto-polls. Refresh its authoritative
+        // role message after a WebView reload or foreground transition.
+        if(hubMode()&&SystemClock.elapsedRealtime()-lastAuthorityPublish>=2400)publishClock();
         if(!autoMode()||running!=null||hub!=null||pollInFlight)return;
         if(!permitted()){pollHint="Nearby devices permission missing";updateStatus();return;}
         final int pollGeneration=generation;pollInFlight=true;
@@ -322,7 +326,7 @@ final class BluetoothSync {
         Set<String> allowed=approved();
         if(allowed.isEmpty()){message("Set up Central Junction first","Open Sync Settings and approve paired Energy Conduit Tablets.");return;}
         if(allowed.size()>3){message("Too many tablets","Open Sync Settings and approve no more than three Energy Conduit Tablets.");return;}
-        stateHint="";HubLoop loop=new HubLoop(a,allowed);hub=loop;updateStatus();new Thread(loop,"pit-bluetooth-hub").start();
+        publishClock();stateHint="";HubLoop loop=new HubLoop(a,allowed);hub=loop;updateStatus();new Thread(loop,"pit-bluetooth-hub").start();
     }
     private void stopHub(){
         HubLoop loop=hub;if(loop!=null){loop.stop();stateHint="";updateStatus();}

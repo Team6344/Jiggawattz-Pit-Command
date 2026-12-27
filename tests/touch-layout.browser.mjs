@@ -1,4 +1,4 @@
-/* global URL, localStorage, console, window, process, document, indexedDB */
+/* global URL, localStorage, console, window, process, document, indexedDB, sessionStorage */
 // SPDX-License-Identifier: GPL-3.0-only
 // Real-browser layout check for the Android-bundled web surface. Native
 // toolbar, Android keyboard and radio still require a physical Lab tablet.
@@ -29,6 +29,7 @@ try {
     // the intentional sandboxed custom-card iframe has no storage access.
     await context.addInitScript(() => {
       if (window.top !== window) return;
+      if(sessionStorage.getItem("testNativeJunction"))window.PitCommandNativeClockSample={source:"junction",epoch:Date.now(),age:0};
       if (!localStorage.getItem("testFixture")) {
         localStorage.setItem("testFixture", "true");
         localStorage.setItem("team6344-event-desk-v1", JSON.stringify({ name: "Lab", matches: [{id:"q1",label:"Q1",time:"10:45 AM",alliance:"red",partners:"254, 1678",opponents:"118, 2056, 1323",checks:[false,false,false,false,false]}] }));
@@ -332,8 +333,17 @@ try {
     await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.2");
     await page.getByRole("button",{name:"Save readings",exact:true}).click();
     await role("drive");
-    page.once("dialog",dialog=>dialog.accept());
+    await page.evaluate(()=>sessionStorage.setItem("testNativeJunction","1"));
+    await page.reload();await page.waitForSelector(".desk-checkbox");
+    assert.match(await page.locator("#time-display").innerText(),/ · CJ$/);
+    assert.match(await page.locator(".desk-battery-summary").innerText(),/Ending reading saved/);
     await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    const completion=page.getByRole("dialog",{name:"Complete match"});
+    assert.equal(await completion.isVisible(),true);
+    await completion.getByRole("button",{name:"Cancel",exact:true}).click();
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    await completion.getByRole("button",{name:"Complete & next match",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q4/);
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);

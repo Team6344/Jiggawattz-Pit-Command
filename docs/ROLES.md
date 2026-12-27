@@ -117,3 +117,15 @@ Omarchy with a USB-connected tablet:
 `adb push ~/Downloads/JiggaGrid-Test-Robot.glb /sdcard/Download/`.
 Then navigate to Downloads when loading the model. ADB /sdcard is internal
 shared storage, not a requirement for a removable card.
+
+### Beta 3: completion after a synced ending voltage
+
+Drive's assigned-battery line now reports **Ending reading saved** or
+**Ending reading pending** for the displayed match. Match Complete reads the
+latest committed match record and opens an in-app confirmation (not a system
+JavaScript confirmation). Cancel leaves it unchanged; Complete & next match
+rechecks the ending reading and Junction role before saving. A background
+merge waits while this short confirmation is open, avoiding interruption.
+If the ending is still pending, the message names the exact match and pack;
+Electrical should save that match's reading and sync again. Junction authority
+is refreshed after page reloads.

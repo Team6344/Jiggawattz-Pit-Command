@@ -43,7 +43,10 @@ export function updateTimeDisplay() {
 }
 
 export function startClock() {
-  if(window.location.hostname==="appassets.androidplatform.net")window.PitCommandClock=(sample)=>{if(setAppClock(sample))updateTimeDisplay();};
+  if(window.location.hostname==="appassets.androidplatform.net"){
+    window.PitCommandClock=(sample)=>{if(setAppClock(sample))updateTimeDisplay();};
+    if(window.PitCommandNativeClockSample)setAppClock(window.PitCommandNativeClockSample);
+  }
   updateTimeDisplay();
   return setInterval(updateTimeDisplay, 1000);
 }
