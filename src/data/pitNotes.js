@@ -1,3 +1,4 @@
+import { appNow } from "../core/junctionTime.js";
 // Pit Notes data: robot tasks, batteries, parts and check-in items in one store.
 //
 // Every item has a stable id, so other cards (the 3D viewer) can refer to it and
@@ -253,7 +254,7 @@ export function saveBatteryReadings(id, matchId, starting, ending, {completeMatc
   if (!log.endVoltage && end === null && start !== log.startVoltage) {
     match.signedBy=""; match.signedAt=""; if (Array.isArray(match.checks)) match.checks[1]=false;
   }
-  match.battery={...log,startVoltage:start,endVoltage:end ?? "",returnedAt:log.returnedAt || (end !== null ? new Date().toISOString() : "")};
+  match.battery={...log,startVoltage:start,endVoltage:end ?? "",returnedAt:log.returnedAt || (end !== null ? appNow().toISOString() : "")};
   if(completeMatch)match.finished=true;
   if (!writeJson(EVENT_DESK_KEY,desk)) return fail("Could not save match readings. Retry.");
   window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));

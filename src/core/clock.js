@@ -1,3 +1,4 @@
+import { appNow } from "./junctionTime.js";
 // Pure time helpers: Test Mode dates and match-alert selection.
 
 /** "YYYY-MM-DD" as a local calendar date (new Date("2026-04-26") would be UTC and drift a day in the US). */
@@ -11,7 +12,7 @@ export function parseTestDate(value) {
 }
 
 /** The moment the app should treat as "now": the real clock, or the test date at today's time of day. */
-export function getNow({ testMode, testDate } = {}, real = new Date()) {
+export function getNow({ testMode, testDate } = {}, real = appNow()) {
   if (!testMode) return real;
   const date = parseTestDate(testDate);
   if (!date) return real;

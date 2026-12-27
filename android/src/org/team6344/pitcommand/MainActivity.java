@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view,String url) {
                 sendNativeLayout();
                 connectTouchSize(url);
+                if(url.startsWith(ROOT)&&bluetoothSync!=null)bluetoothSync.publishClock();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u=request.getUrl(); return request.isForMainFrame() && !(HOST.equals(u.getHost()) && "https".equals(u.getScheme()));

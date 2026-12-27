@@ -1,3 +1,4 @@
+import { appNow } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
@@ -108,7 +109,7 @@ export function createEventDeskCard() {
         if(!b){warn("Choose an available Ready battery.");return;}
         if(v===null){warn("Save the starting reading in Batteries first.");return;}
         const signedBy=match.signedBy,signedAt=match.signedAt,check=match.checks[1];
-        match.battery={id:b.id,label:b.label,startVoltage:v,endVoltage:"",assignedAt:new Date().toISOString(),returnedAt:""};
+        match.battery={id:b.id,label:b.label,startVoltage:v,endVoltage:"",assignedAt:appNow().toISOString(),returnedAt:""};
         match.signedBy="";match.signedAt="";match.checks[1]=false;
         if(persist()){usageChanged();draw();}
         else{delete match.battery;match.signedBy=signedBy;match.signedAt=signedAt;match.checks[1]=check;warn(message);}
@@ -200,7 +201,7 @@ export function createEventDeskCard() {
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,batteryPicker(current),checks);
-        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(loadNotes().batteries.some(b=>b.label.trim())&&!current.battery){message="Save the starting reading in Batteries and select a ready battery before sign-off.";draw();return;}if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>finishMatch(current),"desk-button next"));
+        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(loadNotes().batteries.some(b=>b.label.trim())&&!current.battery){message="Save the starting reading in Batteries and select a ready battery before sign-off.";draw();return;}if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=appNow().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>finishMatch(current),"desk-button next"));
       }
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
@@ -270,7 +271,7 @@ export function createEventDeskCard() {
 }
 export function installBackupApi() {
   window.PitCommandBatteryCsv=currentBatteryCsv;
-  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v1",date:new Date().toISOString(),event:load(),notes:loadNotes()});
+  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v1",date:appNow().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup)=>{
     if(backup?.format!=="team6344-pitcommand-v1"||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
     const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};

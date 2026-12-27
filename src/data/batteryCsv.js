@@ -1,3 +1,4 @@
+import { appNow } from "../core/junctionTime.js";
 // SPDX-License-Identifier: GPL-3.0-only
 // Analysis-only export of the existing roster and actual match measurements.
 // No estimates, thresholds, or changes to the stored records.
@@ -28,7 +29,7 @@ const numberOrBlank = value => {
   const n=measuredVoltage(value);
   return n===null?null:Number(n);
 };
-export function buildBatteryCsv(event, notes, exportedAt = new Date().toISOString()) {
+export function buildBatteryCsv(event, notes, exportedAt = appNow().toISOString()) {
   const matches=Array.isArray(event?.matches)?event.matches:[];
   const roster=Array.isArray(notes?.batteries)?notes.batteries:[];
   const byId=new Map(roster.map(b=>[b.id,b]));
@@ -70,7 +71,7 @@ export function downloadBatteryCsv() {
   const url=URL.createObjectURL(new Blob([currentBatteryCsv()],{type:"text/csv;charset=utf-8"}));
   const link=document.createElement("a");
   link.href=url;
-  link.download="jiggagrid-battery-history-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";
+  link.download="jiggagrid-battery-history-"+appNow().toISOString().replace(/[:.]/g,"-")+".csv";
   document.body.appendChild(link);
   link.click();
   link.remove();

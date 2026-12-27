@@ -221,3 +221,32 @@ by design, not a tested hardware claim.
 
 This is an offline pit aid, not official competition timing, safety or
 inspection equipment. Always follow official field instructions.
+
+### Offline event clock (Lab Beta 16)
+
+Set correct date, time and matching time zone on the Central Junction and
+Conduits before an event. The Junction is the authority for **JiggaGrid's app
+clock**, not an NTP server; Android settings are never changed. Each approved
+Conduit obtains Junction UTC in existing full sync and lightweight check replies,
+using two Junction timestamps and a monotonic round-trip estimate. No extra
+Bluetooth connections or Internet requests are required. Slow or malformed
+samples are ignored (maximum estimated network round trip: 2 seconds);
+record sync continues unchanged and retains causal conflict resolution.
+
+The header displays CJ when using Junction time, Local while waiting for the
+first sample, and CJ hold when the last valid sample is over two minutes old.
+The Conduit keeps advancing the last estimate while disconnected; reopening
+the app after a process restart falls back to local time until a new sample.
+Sync Settings → Clock status (or More → sync details) shows offset and sample
+age. Manual Tablet A/B sync does not elect a clock authority. Test Mode still
+uses its configured date. Match countdowns, readiness sign-offs, battery
+assignment/return and export timestamps use the app clock; existing records
+are not retroactively modified. Set matching Android time zones; UTC offset
+correction does not replace time zone configuration.
+
+Test on both Lab tablets: turn off automatic time on a Conduit (leave time zone
+unchanged), set it a minute fast, start Junction and enable Conduit auto sync.
+Compare the app clocks; Clock status should show approximately -60 s. Retry
+with the Conduit a minute slow (+60 s), disconnect/reconnect, verify CJ hold
+after two minutes, confirm battery and readiness records and check that Android
+system clocks were not changed. Restore Android automatic time afterward if desired.

@@ -94,6 +94,11 @@ try {
     await page.waitForSelector(".batt-id");
     assert.equal(await page.locator("html").getAttribute("data-touch-size"),"extra-large");
     assert.equal(await page.locator(".batt-id").innerText(),"Emmett Brown");
+    // Simulate the native clock message: this tablet's wall clock is 60s fast.
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now()-60000,source:"conduit",age:0}));
+    assert.match(await page.locator("#time-display").innerText(),/ · CJ$/);
+    assert.ok(await page.locator("#header").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Synchronized header fits");
+
     await page.locator(".batt-id").click();
     await page.getByLabel("Battery names").fill("Dr. Emmett Brown");
     await page.getByRole("button",{name:"Save name",exact:true}).click();
@@ -191,6 +196,19 @@ try {
     assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
     const resultingCsv=await page.evaluate(()=>window.PitCommandBatteryCsv());
     assert.match(resultingCsv,/,12.7,12.13,0.57,2,2,"charging",/);
+    const corrected=await page.evaluate(()=>{
+      const q=window.PitCommandBackup().event.matches.find(m=>m.label==="Q1");
+      const now=Date.now();
+      return [q.battery.assignedAt,q.battery.returnedAt,q.signedAt].map(t=>now-Date.parse(t));
+    });
+    for(const elapsed of corrected)assert.ok(elapsed>=59000&&elapsed<90000,"Audit timestamp uses Junction time: "+elapsed);
+    const q2Offset=await page.evaluate(()=>Date.now()-Date.parse(window.PitCommandBackup().event.matches.find(m=>m.label==="Q2").battery.returnedAt));
+    assert.ok(q2Offset>=59000&&q2Offset<90000,"Completion prompt records Junction time");
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now()-60000,source:"conduit",age:121000}));
+    assert.match(await page.locator("#time-display").innerText(),/CJ hold$/);
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"waiting",age:0}));
+    assert.match(await page.locator("#time-display").innerText(),/Local$/);
+
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();
