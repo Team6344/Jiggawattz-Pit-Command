@@ -113,18 +113,19 @@ need to know Bluetooth connection details in routine operation.
 
 | Trigger | What happens |
 | --- | --- |
-| EC saves a changed record | A small local revision token changes. The scheduler checks about every two seconds and waits for a two-second quiet period; normally the EC starts a full merge in roughly 2–4 seconds, plus Bluetooth transfer time. |
-| CJ saves a changed record | An EC checks the CJ revision approximately every four seconds when idle and connected. If different, a full merge starts on that connection. |
+| EC saves a changed record | A small local revision token changes. The scheduler checks about every 1.35 seconds and waits for a 1.35-second quiet period; normally the EC starts a full merge in roughly 1.35–2.7 seconds, plus Bluetooth transfer time. |
+| CJ saves a changed record | An EC checks the CJ revision approximately every 2.7 seconds when idle and connected. If different, a full merge starts on that connection. |
 | No records changed | A lightweight revision check exchanges no pit record payload; only **Check** updates. |
 | One minute since last full exchange | A full reconciliation is attempted as a safety net, even when unchanged. |
 | User enters text | Auto-sync defers while the input is active to avoid overwriting an in-progress edit. Save and leave the field. |
-| Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than four seconds. |
+| Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than 2.7 seconds. |
 | Conflicting edits | Auto-sync pauses; explicit manual review is required. |
 
 These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. The 4-second check interval
-balances responsiveness against frequent Bluetooth connections and battery
-use. No tablets receive live updates while JiggaGrid is closed or while
+input focus, and competing ECs affect latency. The 2.7-second target is 32.5% shorter than the previous four-second check.
+Verify it on the paired tablets before promotion; it may increase radio
+connection frequency and battery use. Error backoff and full reconciliation
+intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
 outside working Bluetooth range.
 
 ## 5. What is synchronized?

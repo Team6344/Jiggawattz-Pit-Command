@@ -244,14 +244,14 @@ final class BluetoothSync {
     private void message(String title,String body){
         if(foreground&&!activity.isFinishing())new AlertDialog.Builder(activity).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();
     }
-    void resume(){foreground=true;generation++;main.removeCallbacks(pollTask);main.postDelayed(pollTask,2000);updateStatus();}
+    void resume(){foreground=true;generation++;main.removeCallbacks(pollTask);main.postDelayed(pollTask,SyncCadence.POLL_INTERVAL);updateStatus();}
     void pause(){
         foreground=false;generation++;pollInFlight=false;main.removeCallbacks(pollTask);stopHub();Session s=running;if(s!=null)s.cancel();
     }
     void cancel(){pause();}
     private void poll(){
         if(!foreground)return;
-        main.postDelayed(pollTask,2000);
+        main.postDelayed(pollTask,SyncCadence.POLL_INTERVAL);
         if(!autoMode()||running!=null||hub!=null||pollInFlight)return;
         if(!permitted()){pollHint="Nearby devices permission missing";updateStatus();return;}
         final int pollGeneration=generation;pollInFlight=true;

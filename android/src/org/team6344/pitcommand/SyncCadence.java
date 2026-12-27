@@ -3,7 +3,10 @@ package org.team6344.pitcommand;
 
 /** Foreground-only scheduler; timestamps use elapsed realtime, not wall time. */
 final class SyncCadence {
-    static final long DEBOUNCE=2000, CHECK_INTERVAL=4000, FULL_INTERVAL=60000, MAX_BACKOFF=60000;
+    // Lab 1.2: reduce the foreground polling/quiet period and idle check
+    // by approximately one third, without shortening failure backoffs or
+    // changing the full-reconciliation deadline or Bluetooth timeouts.
+    static final long POLL_INTERVAL=1350, DEBOUNCE=1350, CHECK_INTERVAL=2700, FULL_INTERVAL=60000, MAX_BACKOFF=60000;
     private String observed="", confirmed="";
     private long stableSince, lastSuccess=-FULL_INTERVAL, lastCheck=-CHECK_INTERVAL, retryAfter;
     private int failures;
