@@ -327,3 +327,40 @@ html.native-shell:is([data-touch-size="large"],[data-touch-size="extra-large"]) 
   max-height: none !important;
   overflow: visible !important;
 }
+
+/* Compact pit header (#5). Keep all primary hit areas at the selected size;
+   reclaim vertical padding and redundant labels, not usable button space.
+   Version is still visible in Settings > About & licenses. */
+html.native-shell[data-touch-size] #header {
+  min-height: calc(var(--touch-target) + 4px);
+  padding: 2px 6px;
+  gap: 6px;
+}
+html.native-shell[data-touch-size] #header .logo-img {
+  box-sizing: border-box;
+  width: max(74px, var(--touch-target));
+  flex-basis: max(74px, var(--touch-target));
+  height: var(--touch-target);
+  max-height: var(--touch-target);
+  padding: 2px;
+}
+html.native-shell[data-touch-size] #header .logo { flex: 1 1 105px; gap: 2px; }
+html.native-shell[data-touch-size] #header .logo .frc7250 { font-size: 14px; line-height: 1.1; }
+html.native-shell[data-touch-size] #header .logo .version { display: none; }
+html.native-shell[data-touch-size] #header .net-status { font-size: .7rem; padding: 1px 6px; align-self: flex-start; }
+html.native-shell[data-touch-size] #header .time-display { font-size: 15px; white-space: nowrap; }
+html.native-shell[data-touch-size] #header .buttons { gap: 2px; flex-wrap: nowrap; }
+html.native-shell[data-touch-size] #header .profile-switcher:empty { display: none; }
+html.native-shell[data-touch-size] #header .profile-switcher {
+  grid-template-rows: 1fr;
+  height: calc(var(--touch-target) + 4px);
+  padding: 2px;
+  margin: 0;
+}
+html.native-shell[data-touch-size] #header .profile-btn { min-height: var(--touch-target); }
+html.native-shell[data-touch-size] #header .profile-btn .proftoggle { flex-shrink: 0; }
+html.native-shell[data-touch-size] #nextMatchBanner:not([hidden]) { height: auto; min-height: 26px; padding: 2px 8px; gap: 8px; }
+@media (max-width: 460px) {
+  html.native-shell[data-touch-size] #header .logo { flex: 1 0 100px; }
+  html.native-shell[data-touch-size] #header .buttons { margin-left: auto; }
+}

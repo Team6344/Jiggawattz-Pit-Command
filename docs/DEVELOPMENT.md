@@ -71,7 +71,11 @@ page while its original corresponding-source archive remains unchanged.
 Settings → Appearance → Touch control size → Save. Standard (48), Large
 (56), Extra large (64) are minimum CSS-pixel targets (dp equivalents in
 the Android WebView), not page zoom. The Android backup/sync toolbar uses
-the same minimum dp height and wraps into two rows on a narrow screen.
+the same minimum dp height, with Sync, Sync Settings and More in one row.
+More contains backup import/export and full sync diagnostics. The condensed
+status is on the same row on wider tablets, below on narrower screens. The
+web header is slimmed down without shrinking its touch targets; version
+is in Settings → About & licenses.
 Native Android dialogs and system controls follow Android display settings.
 
 Preferences are local to the device and not part of a profile, Bluetooth

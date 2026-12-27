@@ -6,6 +6,8 @@
 package org.team6344.pitcommand;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.TextUtils;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.view.View;
@@ -35,6 +37,7 @@ public class MainActivity extends Activity {
     private LinearLayout bar;
     private GridLayout toolbar;
     private Button[] toolbarButtons;
+    private TextView toolbarStatus;
     private int touchTarget=48;
     private WebMessagePort touchSizePort;
     private boolean keyboardVisible=false;
@@ -61,21 +64,20 @@ public class MainActivity extends Activity {
             });
         }
         bar=new LinearLayout(this); bar.setOrientation(LinearLayout.VERTICAL); bar.setBackgroundColor(Color.rgb(24,29,50));
-        bar.setPadding(dp(10),dp(4),dp(10),dp(4));
+        bar.setPadding(dp(6),dp(1),dp(6),dp(1));
         toolbar=new GridLayout(this);
-        Button exp=backupButton("Export backup"); exp.setOnClickListener(v->exportBackup());
-        Button imp=backupButton("Import backup"); imp.setOnClickListener(v->importBackup());
-        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); note.setPadding(dp(2),dp(3),dp(2),dp(3));
+        TextView note=new TextView(this); note.setText("Not synced"); note.setTextColor(Color.rgb(193,203,224)); note.setTextSize(13); note.setGravity(Gravity.START|Gravity.CENTER_VERTICAL); note.setPadding(dp(5),dp(1),dp(5),dp(1)); note.setEllipsize(TextUtils.TruncateAt.END); toolbarStatus=note;
         Button sync=backupButton("Sync"); sync.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.open();});
         sync.setTooltipText("Sync now or start/stop the Central Junction.");
         sync.setOnLongClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();return true;});
-        note.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.diagnostics();});
         Button syncSettings=backupButton("Sync Settings");
         syncSettings.setOnClickListener(v->{if(bluetoothSync!=null)bluetoothSync.configure();});
-        toolbarButtons=new Button[]{exp,imp,sync,syncSettings};
+        Button more=backupButton("More");
+        more.setContentDescription("More: backup and sync details");
+        more.setOnClickListener(v->showMore());
+        toolbarButtons=new Button[]{sync,syncSettings,more};
         layoutToolbar();
         bar.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
-        bar.addView(note,new LinearLayout.LayoutParams(-1,-2));
         base.addView(bar);
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(16,19,36));
@@ -167,10 +169,12 @@ public class MainActivity extends Activity {
 
     private void layoutToolbar() {
         if(toolbar==null||toolbarButtons==null)return;
-        // Equal-width buttons, two rows on narrower or high-font-scale
-        // screens. Wrap text rather than clip the dynamic Junction label.
+        // Always keep primary Sync, Sync Settings and More reachable.
+        // On wide tablets place status alongside; on narrower tablets
+        // it is one compact row below. Full details are in More.
         Configuration cfg=getResources().getConfiguration();
-        int columns=cfg.screenWidthDp>=Math.round((touchTarget==64?720:640)*Math.max(1f,cfg.fontScale))?4:2;
+        boolean inline=cfg.screenWidthDp>=Math.round(900*Math.max(1f,cfg.fontScale));
+        int columns=inline?4:3;
         // Reset old explicit row/column specs before changing column count.
         toolbar.removeAllViews();
         toolbar.setColumnCount(columns);
@@ -184,15 +188,31 @@ public class MainActivity extends Activity {
             params.width=0;
             params.height=ViewGroup.LayoutParams.WRAP_CONTENT;
             params.setGravity(Gravity.FILL);
-            params.setMargins(dp(3),dp(3),dp(3),dp(3));
+            params.setMargins(dp(2),dp(2),dp(2),dp(2));
             toolbar.addView(button,params);
         }
+        GridLayout.LayoutParams statusParams=new GridLayout.LayoutParams(
+            GridLayout.spec(inline?0:1,1),GridLayout.spec(inline?3:0,inline?1:3,inline?2f:1f));
+        statusParams.width=0;
+        statusParams.height=ViewGroup.LayoutParams.WRAP_CONTENT;
+        statusParams.setGravity(Gravity.FILL);
+        toolbarStatus.setMaxLines(inline?2:1);
+        toolbar.addView(toolbarStatus,statusParams);
+    }
+
+    private void showMore(){
+        new AlertDialog.Builder(this).setTitle("More")
+            .setItems(new String[]{"Export backup","Import backup","Sync details"},(dialog,which)->{
+                if(which==0)exportBackup();
+                else if(which==1)importBackup();
+                else if(bluetoothSync!=null)bluetoothSync.diagnostics();
+            }).setNegativeButton("Close",null).show();
     }
 
     private Button backupButton(String label) {
         Button button=new Button(this); button.setText(label); button.setAllCaps(false);
         button.setTextSize(14); button.setTextColor(Color.rgb(239,242,250));
-        button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(12),0,dp(12),0);
+        button.setMinWidth(0); button.setMinimumWidth(0); button.setPadding(dp(6),0,dp(6),0);
         GradientDrawable shape=new GradientDrawable(); shape.setColor(Color.rgb(36,43,69));
         shape.setCornerRadius(dp(8)); shape.setStroke(dp(1),Color.rgb(55,65,93));
         button.setBackground(new android.graphics.drawable.RippleDrawable(

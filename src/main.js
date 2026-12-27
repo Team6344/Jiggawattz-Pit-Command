@@ -64,6 +64,8 @@ registry.register("__fallback__", FallbackCard);
 function setupHeader() {
   const version = document.getElementById("version");
   if (version) version.textContent = `Version ${__APP_VERSION__}`;
+  const settingsVersion = document.getElementById("settingsVersion");
+  if (settingsVersion) settingsVersion.textContent = `Version ${__APP_VERSION__}`;
 
   const logo = document.querySelector(".logo-img");
   logo?.addEventListener("click", toggleEasterEggs);

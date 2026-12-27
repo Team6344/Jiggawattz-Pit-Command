@@ -102,7 +102,7 @@ final class BluetoothSync {
             else if(!stateHint.isEmpty())text+=" · "+stateHint;
         }
         String full=role()+" · "+localName()+" #"+localId+"\n"+text+" · Check: "+lastCheck()+" · Sync: "+lastSync();
-        status.setText(full);status.setContentDescription("Sync details. "+full);
+        status.setText(role()+" · "+text+" · Sync: "+lastSync());status.setContentDescription(full);
     }
     void diagnostics(){
         String bluetooth="Unavailable";
