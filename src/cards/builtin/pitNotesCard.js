@@ -24,6 +24,7 @@ import { escapeHtml as esc } from "../../lib/html.js";
 import { readString, writeString } from "../../core/storage.js";
 import { BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount, matchBatteryLogs, normalizeBatteryLog } from "../../data/batteryWorkflow.js";
 import { downloadBatteryCsv } from "../../data/batteryCsv.js";
+import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
 
 export const FOCUS_PART_EVENT = "pitbeacon:focus-part";
@@ -418,19 +419,7 @@ function mount(element, sdk, cardId) {
     }
   });
 
-  // Numeric type + decimal input mode requests the Android decimal keypad.
-  // Some number controls still accept scientific notation and signs; block
-  // those explicitly while permitting normal editing and decimal readings.
-  const isVoltageInput = target => target.matches?.("[data-start-voltage],[data-end-voltage]");
-  root.addEventListener("keydown", event => {
-    if(isVoltageInput(event.target)&&/^[eE+-]$/.test(event.key))event.preventDefault();
-  });
-  root.addEventListener("beforeinput", event => {
-    if(isVoltageInput(event.target)&&event.inputType?.startsWith("insert")&&event.data!=null&&!/^\d*(?:\.\d*)?$/.test(event.data))event.preventDefault();
-  });
-  root.addEventListener("paste", event => {
-    if(isVoltageInput(event.target)&&!/^\d*(?:\.\d*)?$/.test(event.clipboardData?.getData("text")||""))event.preventDefault();
-  });
+  installVoltageInputGuard(root,"[data-start-voltage],[data-end-voltage]");
 
   root.addEventListener("input", (event) => {
     const target = event.target;

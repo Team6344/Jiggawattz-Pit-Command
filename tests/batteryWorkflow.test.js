@@ -1,7 +1,7 @@
 import { expect, it, beforeEach, vi } from "vitest";
 import { createEventDeskCard, installBackupApi, normalizeDesk } from "../src/cards/builtin/eventDeskCard.js";
 import { createPitNotesCard } from "../src/cards/builtin/pitNotesCard.js";
-import { registerBatteries, markRosterCharged, loadNotes, availableBatteries, updateItem } from "../src/data/pitNotes.js";
+import { registerBatteries, markRosterCharged, loadNotes, availableBatteries, updateItem, saveBatteryReadings } from "../src/data/pitNotes.js";
 import { measuredVoltage, outstandingBatteryAssignments, prioritizeRotation } from "../src/data/batteryWorkflow.js";
 import { emptyPeer, capturePeer, materializePeer, planPeer } from "../src/core/pitSync.js";
 
@@ -19,6 +19,7 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   const picker=()=>el.querySelector('.desk-readiness select[aria-label="Match battery"]');
   const choose=value=>{picker().value=value;picker().dispatchEvent(new Event("change",{bubbles:true}));};
   expect(picker()).not.toBeNull();
+  expect([...picker().options].find(o=>o.value===doc.id).disabled).toBe(true);
   choose(doc.id);
   expect(window.PitCommandBackup().event.matches[0].battery).toBeUndefined();
   expect(picker().value).toBe("");
@@ -70,7 +71,7 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   expect(row().querySelector("[data-end-voltage]").disabled).toBe(true);
   expect(row().querySelector(".battery-history").textContent).toContain("12.80 → 12.12 V");
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
-  try{click("Match complete → next");expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");}
+  try{click("Match complete → next");expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");expect(el.querySelector(".desk-end-dialog")).toBeNull();}
   finally{confirm.mockRestore();el.remove();roster.remove();}
   expect(window.PitCommandBackup().event.matches[0].battery).toEqual(recorded);
 });
@@ -94,4 +95,54 @@ it("syncs match battery histories and rejects two outstanding allocations of one
   expect(materializePeer(a).event.matches[0].battery).toEqual(b);
   expect(()=>planPeer(a,c)).toThrow(/assigned to multiple/);
   expect(normalizeDesk({matches:[{id:"old",label:"Q0"}]}).matches[0]).not.toHaveProperty("battery");
+});
+
+
+it("prompts only on completing a match missing ending voltage, validates and saves it atomically with advancement",()=>{
+  registerBatteries("Doc Brown\nMarty");markRosterCharged();
+  const [doc]=loadNotes().batteries;
+  expect(saveBatteryReadings(doc.id,"","12.80","").ok).toBe(true);
+  localStorage.setItem("team6344-event-desk-v1",JSON.stringify({matches:[{id:"q1",label:"Q1"},{id:"q2",label:"Q2"}]}));
+  const el=document.createElement("div");document.body.append(el);createEventDeskCard().render(el);installBackupApi();
+  const click=name=>[...el.querySelectorAll("button")].find(b=>b.textContent===name).click();
+  const picker=el.querySelector('[aria-label="Match battery"]');
+  picker.value=doc.id;picker.dispatchEvent(new Event("change",{bubbles:true}));
+  expect(el.querySelector(".desk-end-dialog")).toBeNull();
+  click("Match complete → next");expect(el.querySelector(".desk-end-dialog").open).toBe(true);
+  click("Cancel");expect(el.querySelector(".desk-end-dialog")).toBeNull();
+  expect(window.PitCommandBackup().event.matches[0].finished).toBe(false);
+  expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
+  click("Match complete → next");
+  const end=el.querySelector("[data-end-match-voltage]");
+  expect(end.type).toBe("number");expect(end.getAttribute("inputmode")).toBe("decimal");
+  end.value="21";click("Save & next match");
+  expect(el.querySelector(".desk-end-dialog").textContent).toContain("0–20 V");
+  expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
+  expect(window.PitCommandBackup().event.matches[0].finished).toBe(false);
+  end.value="12.123";click("Save & next match");
+  expect(el.querySelector(".desk-end-dialog")).toBeNull();
+  expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");
+  expect(window.PitCommandBackup().event.matches[0]).toMatchObject({finished:true,battery:{id:doc.id,startVoltage:"12.80",endVoltage:"12.123"}});
+  expect(loadNotes().batteries[0]).toMatchObject({status:"charging",voltage:"12.123"});
+  expect(outstandingBatteryAssignments().size).toBe(0);
+  el.remove();
+});
+it("record later advances only with explicit confirmation and preserves reservation until a real reading",()=>{
+  registerBatteries("Doc");markRosterCharged();const [doc]=loadNotes().batteries;
+  saveBatteryReadings(doc.id,"","12.8","");
+  localStorage.setItem("team6344-event-desk-v1",JSON.stringify({matches:[{id:"q1",label:"Q1"},{id:"q2",label:"Q2"}]}));
+  const el=document.createElement("div");document.body.append(el);createEventDeskCard().render(el);installBackupApi();
+  const click=name=>[...el.querySelectorAll("button")].find(b=>b.textContent===name).click();
+  const picker=el.querySelector('[aria-label="Match battery"]');picker.value=doc.id;picker.dispatchEvent(new Event("change",{bubbles:true}));
+  click("Match complete → next");
+  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+  try{
+    click("Record later");expect(el.querySelector(".desk-end-dialog").open).toBe(true);
+    confirm.mockReturnValue(true);click("Record later");
+    expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");
+    expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);expect(availableBatteries()).toEqual([]);
+    expect(saveBatteryReadings(doc.id,"q1","12.8","12.1").ok).toBe(true);
+    expect(outstandingBatteryAssignments().size).toBe(0);
+    expect(window.PitCommandBackup().event.matches[0].battery.endVoltage).toBe("12.1");
+  }finally{confirm.mockRestore();el.remove();}
 });

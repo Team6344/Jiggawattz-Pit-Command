@@ -1,8 +1,9 @@
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
-import { loadNotes, saveNotes, normalizeItem, availableBatteries, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
+import { loadNotes, saveNotes, normalizeItem, availableBatteries, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
 
+import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { currentBatteryCsv } from "../../data/batteryCsv.js";
 import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
 
@@ -77,6 +78,7 @@ export function createEventDeskCard() {
   return {id:"event-desk-card",label:"Event Desk",icon:"tool",builtin:true,render(element) {
     if(element.querySelector(".event-desk"))return;
     const root=h("div",{class:"event-desk"});element.replaceChildren(root);
+    installVoltageInputGuard(root,"[data-end-match-voltage]");
     let desk=load();
     let message="";
     const persist=()=>{const ok=save(desk);if(!ok)message="Warning: local storage could not save. Export a backup.";return ok;};
@@ -84,9 +86,10 @@ export function createEventDeskCard() {
     const batteryPicker=match=>{
       const log=match.battery;
       const ready=log?[]:availableBatteries(loadNotes(),desk.matches);
+      const measured=ready.some(b=>measuredVoltage(b.nextStartVoltage)!==null);
       const select=h("select",{"aria-label":"Match battery",disabled:log?Boolean(log.endVoltage):!ready.length},
         ...(log?[h("option",{value:log.id,text:log.label}),...(!log.endVoltage?[h("option",{value:"",text:"Release unused battery…"})]:[])]:
-          [h("option",{value:"",text:ready.length?"Choose a ready battery":"No ready batteries"}),...ready.map(b=>h("option",{value:b.id,text:b.label}))]));
+          [h("option",{value:"",text:ready.length?(measured?"Choose a ready battery":"Save starting voltage in Batteries"):"No ready batteries"}),...ready.map(b=>{const valid=measuredVoltage(b.nextStartVoltage)!==null;return h("option",{value:b.id,disabled:!valid,text:b.label+(valid?"":" · needs starting voltage")});})]));
       select.value=log?.id||"";
       const info=h("p",{class:"desk-message",role:"status","data-battery-message":"",hidden:""});
       const warn=text=>{info.textContent=text;info.hidden=false;select.value=log?.id||"";};
@@ -111,6 +114,50 @@ export function createEventDeskCard() {
         else{delete match.battery;match.signedBy=signedBy;match.signedAt=signedAt;match.checks[1]=check;warn(message);}
       });
       return h("div",{class:"desk-battery-picker"},h("label",{class:"desk-field desk-battery-select"},h("span",{text:"Match battery"}),select),info);
+    };
+    const advanceMatch=matchId=>{
+      const latest=load(), current=latest.matches.find(m=>!m.finished);
+      if(!current||current.id!==matchId){desk=latest;message="Match changed. Review the current match.";draw();return;}
+      current.finished=true;
+      if(!save(latest)){message="Could not complete the match. Retry.";draw();return;}
+      desk=latest;message="Match "+current.label+" completed.";usageChanged();draw();
+    };
+    const promptEndingVoltage=match=>{
+      if(root.querySelector(".desk-end-dialog"))return;
+      const log=match.battery;
+      const dialog=h("dialog",{class:"desk-end-dialog","aria-label":"Record ending voltage"});
+      const field=h("input",{type:"number",inputmode:"decimal",min:"0",max:"20",step:"0.001",autocomplete:"off","aria-label":"Ending voltage (V)","data-end-match-voltage":"",placeholder:"Not recorded"});
+      const info=h("p",{class:"desk-message",role:"status","aria-live":"polite"});
+      const dismiss=()=>{if(typeof dialog.close==="function"&&dialog.open)dialog.close();dialog.remove();};
+      const submit=()=>{
+        const end=measuredVoltage(field.value);
+        if(end===null){info.textContent="Enter the actual ending voltage (0–20 V).";field.focus();return;}
+        const result=saveBatteryReadings(log.id,match.id,log.startVoltage,end,{completeMatch:true});
+        if(!result.ok){info.textContent=result.message;return;}
+        // The shared save writes both the reading and completion to the
+        // same match log; the roster event may already have redrawn this card.
+        dismiss();desk=load();message=result.message;draw();
+      };
+      field.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();submit();}});
+      dialog.append(h("h3",{text:"Finish "+match.label+" · "+log.label}),
+        h("p",{text:"Measure the battery before putting it on the charger."}),
+        h("label",{class:"desk-field"},h("span",{text:"Ending voltage (V)"}),field),info,
+        h("div",{class:"desk-actions"},button("Save & next match",submit,"desk-button primary"),button("Cancel",dismiss)),
+        button("Record later",()=>{
+          if(!window.confirm("Advance without an ending reading? The battery remains reserved until recorded in Batteries."))return;
+          dismiss();advanceMatch(match.id);
+        }));
+      dialog.addEventListener("cancel",event=>{event.preventDefault();dismiss();});
+      root.append(dialog);
+      if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+      field.focus();
+    };
+    const finishMatch=match=>{
+      if(match.battery&&!match.battery.endVoltage){promptEndingVoltage(match);return;}
+      if(!match.battery&&loadNotes().batteries.some(b=>b.label.trim())){
+        if(!window.confirm("No battery was assigned. Complete this match without a battery log?"))return;
+      }else if(!window.confirm("Mark "+match.label+" completed and advance to the next match?"))return;
+      advanceMatch(match.id);
     };
     const importTba=async()=>{
       const eventCode=clean(window.prompt("Enter the TBA event code (e.g. 2027miya). Internet is needed only for this import.")||"",30);
@@ -153,7 +200,7 @@ export function createEventDeskCard() {
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],onchange:(e)=>{current.checks[index]=e.target.checked;invalidate();}}),h("span",{text:label}))));
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,batteryPicker(current),checks);
-        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(loadNotes().batteries.some(b=>b.label.trim())&&!current.battery){message="Save the starting reading in Batteries and select a ready battery before sign-off.";draw();return;}if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>{if(current.battery&&!current.battery.endVoltage){if(!window.confirm("Ending voltage is missing. Advance anyway? This battery will remain unavailable until you record its ending voltage in Batteries."))return;}else if(!current.battery&&loadNotes().batteries.some(b=>b.label.trim())){if(!window.confirm("No battery was assigned. Complete this match without a battery log?"))return;}else if(!window.confirm("Mark "+current.label+" completed and advance to the next match?"))return;current.finished=true;if(persist()){usageChanged();draw();}},"desk-button next"));
+        main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{if(loadNotes().batteries.some(b=>b.label.trim())&&!current.battery){message="Save the starting reading in Batteries and select a ready battery before sign-off.";draw();return;}if(!current.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;} current.signedBy=clean(sign.value,60);current.signedAt=new Date().toISOString();persist();message="Readiness recorded.";draw();},"desk-button primary"))),button("Match complete → next",()=>finishMatch(current),"desk-button next"));
       }
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{

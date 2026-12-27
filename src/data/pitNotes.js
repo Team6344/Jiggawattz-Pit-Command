@@ -225,7 +225,7 @@ export function batteryReadingContext(item, matches = matchBatteryLogs()) {
     .filter(x => x.log?.id === item.id && x.log.endVoltage)
     .sort((a,b) => (Date.parse(b.log.returnedAt)||0) - (Date.parse(a.log.returnedAt)||0))[0] || null;
 }
-export function saveBatteryReadings(id, matchId, starting, ending) {
+export function saveBatteryReadings(id, matchId, starting, ending, {completeMatch=false}={}) {
   const notes = loadNotes(), item = notes.batteries.find(b => b.id === id);
   const fail = message => ({ok:false,message});
   if (!item) return fail("Battery no longer exists.");
@@ -234,6 +234,10 @@ export function saveBatteryReadings(id, matchId, starting, ending) {
   const desk = readJson(EVENT_DESK_KEY,{matches:[]});
   const context = batteryReadingContext(item, desk.matches || []);
   if ((context?.match.id || "") !== matchId) return fail("Battery assignment changed. Refresh and try again.");
+  if (completeMatch && (!context || context.log.endVoltage || end===null || context.match.finished ||
+      desk.matches.find(m=>!m.finished)?.id!==matchId || start!==context.log.startVoltage)) {
+    return fail("Match or battery changed. Return to Event Desk and try again.");
+  }
   if (!context) {
     if (item.status !== "ready" || item.flagged || end !== null) return fail("Only a Ready battery can record a new starting voltage.");
     item.nextStartVoltage = start; item.voltage = start;
@@ -250,9 +254,10 @@ export function saveBatteryReadings(id, matchId, starting, ending) {
     match.signedBy=""; match.signedAt=""; if (Array.isArray(match.checks)) match.checks[1]=false;
   }
   match.battery={...log,startVoltage:start,endVoltage:end ?? "",returnedAt:log.returnedAt || (end !== null ? new Date().toISOString() : "")};
+  if(completeMatch)match.finished=true;
   if (!writeJson(EVENT_DESK_KEY,desk)) return fail("Could not save match readings. Retry.");
   window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));
-  return {ok:true,message:end !== null ? "Match readings saved." : "Starting voltage saved."};
+  return {ok:true,message:completeMatch?"Ending voltage saved; match completed.":end !== null ? "Match readings saved." : "Starting voltage saved."};
 }
 
 export function isLowStock(part) {

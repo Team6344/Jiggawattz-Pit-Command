@@ -430,3 +430,15 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
   white-space:nowrap; max-width:100%;
 }
 .logo .lab-release-badge[hidden] { display:none!important; }
+
+/* Only appears at match completion when the battery has no ending reading. */
+.desk-end-dialog {
+  color:var(--text-primary);background:var(--bg-raised);border:1px solid var(--border);
+  border-radius:12px;padding:16px;width:min(92vw,420px);max-height:calc(100% - 24px);
+  overflow:auto;box-sizing:border-box;z-index:10000;font-size:16px;
+}
+.desk-end-dialog[open] { display:flex;flex-direction:column;gap:10px; }
+.desk-end-dialog::backdrop { background:rgba(0,0,0,.7); }
+.desk-end-dialog h3 { font-size:18px;overflow-wrap:anywhere; }
+.desk-end-dialog .desk-field input { width:100%;appearance:textfield;-moz-appearance:textfield; }
+.desk-end-dialog input::-webkit-inner-spin-button,.desk-end-dialog input::-webkit-outer-spin-button { -webkit-appearance:none;margin:0; }

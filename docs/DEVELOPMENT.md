@@ -183,3 +183,14 @@ The Android build script refuses a prerelease version without PIT_LAB_BUILD=1
 and refuses a stable version with that Lab flag. The manifest and package.json
 versions must agree. Lab and production remain separate package IDs and Bluetooth
 service UUIDs; install the same accepted build on both test tablets.
+
+### Match completion reminder
+
+A Ready battery without a saved measured starting voltage cannot be selected.
+Measure it in Batteries before assigning. After the match, either save the
+actual ending voltage in Batteries as before or tap Match complete → next;
+if missing, a numeric ending-voltage prompt opens. Save & next match records
+the reading, marks the battery Charging and advances the match together.
+Cancel leaves everything unchanged. Record later requires a separate explicit
+confirmation and leaves the battery reserved until its ending voltage is saved
+in Batteries. A previously recorded ending voltage never prompts twice.

@@ -105,6 +105,7 @@ try {
     await page.locator(".battery-flag input").check();
     assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
     await page.locator(".battery-flag input").uncheck();
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).locator('option[value="doc"]').evaluate(el=>el.disabled),true);
     const startVoltage=page.getByLabel("Battery starting voltage (V)",{exact:true});
     assert.equal(await startVoltage.getAttribute("type"),"number");
     assert.equal(await startVoltage.getAttribute("inputmode"),"decimal");
@@ -124,6 +125,12 @@ try {
     await page.getByLabel("Sign-off initials").fill("LAB");
     await page.getByRole("button",{name:"Sign off",exact:true}).click();
     assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    const prompt=page.getByRole("dialog",{name:"Record ending voltage"});
+    assert.equal(await prompt.isVisible(),true);
+    assert.equal(await prompt.getByLabel("Ending voltage (V)").getAttribute("inputmode"),"decimal");
+    await prompt.getByRole("button",{name:"Cancel",exact:true}).click();
+    assert.equal(await prompt.count(),0);
     const endVoltage=page.getByLabel("Battery ending voltage (V)",{exact:true});
     assert.equal(await endVoltage.getAttribute("type"),"number");
     assert.equal(await endVoltage.getAttribute("inputmode"),"decimal");
@@ -161,6 +168,29 @@ try {
     page.once("dialog",dialog=>dialog.accept());
     assert.equal(await page.evaluate(()=>window.PitCommandImportSchedule("sample.CSV","\ufeffmatch,time,alliance\nQ4,12:00 PM,red")),true);
     await page.locator(".desk-row").filter({hasText:"Q4"}).waitFor();
+    // Finish the first recorded match, prepare the same pack for a test
+    // next match, and exercise the ending-voltage prompt through save/advance.
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q2/);
+    await page.getByRole("button",{name:"Ready",exact:true}).click();
+    await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.7");
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    const endPrompt=page.getByRole("dialog",{name:"Record ending voltage"});
+    const promptField=endPrompt.getByLabel("Ending voltage (V)",{exact:true});
+    await promptField.fill("21");
+    await endPrompt.getByRole("button",{name:"Save & next match",exact:true}).click();
+    assert.equal(await endPrompt.isVisible(),true);
+    await promptField.fill("");
+    await promptField.pressSequentially("e-12.13");
+    assert.equal(await promptField.inputValue(),"12.13");
+    await endPrompt.getByRole("button",{name:"Save & next match",exact:true}).click();
+    assert.equal(await endPrompt.count(),0);
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
+    const resultingCsv=await page.evaluate(()=>window.PitCommandBatteryCsv());
+    assert.match(resultingCsv,/,12.7,12.13,0.57,2,2,"charging",/);
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();
