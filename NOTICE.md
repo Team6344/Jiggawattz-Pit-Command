@@ -51,6 +51,8 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 
 | 2026-12-27 | v1.3.0 production promotion: adjustable touch controls, compact UI, inherited-feature cleanup, named battery roster and per-match measured voltage workflow/CSV, schedule picker, faster Bluetooth checks and Junction-authoritative app clock. |
 
+| 2026-12-27 | Experimental v2.0 Lab: tablet-local Admin/crew roles, per-role readiness and causal match-section merging, separate test package and transport. |
+
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.
 

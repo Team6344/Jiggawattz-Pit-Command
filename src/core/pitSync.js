@@ -3,11 +3,12 @@
 // No wall-clock ordering or automatic last-writer-wins for competing edits.
 import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
 import { SECTIONS, normalizeItem, batteryNameKey } from "../data/pitNotes.js";
+import { MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
-const FORMAT="team6344-peer-v1";
-const STATE="pitCommand.peerState.v1", PENDING="pitCommand.peerPending.v1";
-const MAX_RECORDS=8000, MAX_CHARS=350000;
+const FORMAT="team6344-peer-v2";
+const STATE="pitCommand.peerState.v2", PENDING="pitCommand.peerPending.v2";
+const MAX_RECORDS=8000, MAX_CHARS=900000;
 const DEVICE=/^[a-f0-9-]{36}$/;
 const GROUPS=["match",...SECTIONS];
 const canonical=(v)=>JSON.stringify(v,(_key,value)=>value&&typeof value==="object"&&!Array.isArray(value)
@@ -58,6 +59,23 @@ export function emptyPeer(deviceId=crypto.randomUUID()) {
   if(!DEVICE.test(deviceId))fail("Invalid tablet identifier");
   return {format:FORMAT,deviceId,records:{}};
 }
+function validateClock(raw){
+  if(!object(raw))fail("Invalid revision history");
+  const clocks={},devices=sortedKeys(raw);
+  if(!devices.length||devices.length>16)fail("Invalid revision history");
+  for(const d of devices){const n=raw[d];if(!DEVICE.test(d)||!Number.isSafeInteger(n)||n<1||n>=Number.MAX_SAFE_INTEGER)fail("Invalid revision counter");clocks[d]=n;}
+  return clocks;
+}
+function partClocks(previous,value,device){
+  const next=matchParts(value),before=previous?.value?matchParts(previous.value):null;
+  return Object.fromEntries(MATCH_PARTS.map(part=>{
+    const old=previous?.parts?.[part]||previous?.clock||{};
+    return [part,before&&eq(before[part],next[part])?old:tick(old,device)];
+  }));
+}
+function mergedPartClocks(x,y){
+  return Object.fromEntries(MATCH_PARTS.map(part=>[part,mergeClock(x.parts?.[part]||x.clock,y.parts?.[part]||y.clock)]));
+}
 export function validatePeer(state) {
   if(!object(state)||state.format!==FORMAT||!DEVICE.test(state.deviceId)||!object(state.records))fail("Incompatible tablet sync data");
   if(JSON.stringify(state).length>MAX_CHARS)fail("Sync data too large; use a local backup instead");
@@ -69,21 +87,21 @@ export function validatePeer(state) {
     if(key!=="event"&&(!GROUPS.includes(groupOf(key))||!key.includes(":")))fail("Unknown record type");
     if(key!=="event")checkedId(key.slice(key.indexOf(":")+1));
     if(!object(r)||!Number.isSafeInteger(r.rank)||r.rank<0||!object(r.clock))fail("Invalid sync record");
-    const clock={};
-    const devices=sortedKeys(r.clock);
-    if(!devices.length||devices.length>16)fail("Invalid revision history");
-    for(const d of devices) {
-      const n=r.clock[d];if(!DEVICE.test(d)||!Number.isSafeInteger(n)||n<1||n>=Number.MAX_SAFE_INTEGER)fail("Invalid revision counter");
-      clock[d]=n;
-    }
+    const clock=validateClock(r.clock);
     const value=normalizeValue(key,r.value);
     if(!eq(value,r.value))fail("Invalid or noncanonical sync data");
-    records[key]={rank:r.rank,clock,value};
+    const parts=groupOf(key)==="match"&&value!==null?Object.fromEntries(MATCH_PARTS.map(part=>{
+      const c=validateClock(r.parts?.[part]);
+      for(const [d,n] of Object.entries(c))if(n>(clock[d]||0))fail("Invalid match role revision");
+      return [part,c];
+    })):undefined;
+    records[key]={rank:r.rank,clock,value,...(parts?{parts}:{})};
+
   }
   return {format:FORMAT,deviceId:state.deviceId,records};
 }
 function backupEntries(backup) {
-  if(backup?.format!=="team6344-pitcommand-v1"||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
+  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
   const out=new Map();
   out.set("event",{rank:0,value:{name:backup.event.name||""}});
   for(const g of GROUPS) {
@@ -109,10 +127,10 @@ export function capturePeer(previous,backup) {
     if(prior&&eq(prior.value,r.value))continue;
     const group=groupOf(key),rank=prior?.rank??Math.max(r.rank,nextRank[group]||0);
     nextRank[group]=Math.max(nextRank[group]||0,rank+1);
-    records[key]={rank,clock:tick(prior?.clock||{},device),value:r.value};
+    records[key]={rank,clock:tick(prior?.clock||{},device),value:r.value,...(group==="match"?{parts:partClocks(prior,r.value,device)}:{})};
   }
   for(const key of Object.keys(records))if(!current.has(key)&&records[key].value!==null)
-    records[key]={...records[key],clock:tick(records[key].clock,device),value:null};
+    records[key]={rank:records[key].rank,clock:tick(records[key].clock,device),value:null};
   return validatePeer({format:FORMAT,deviceId:device,records});
 }
 function describe(key,r) {
@@ -144,7 +162,50 @@ export function materializePeer(state) {
   }
   const notes={version:2};
   for(const g of SECTIONS){notes[g]=byGroup(g);if(notes[g].length>1000)fail("Too many "+g+" to merge");}
-  return {format:"team6344-pitcommand-v1",event:{name:v.records.event?.value?.name||"",matches},notes};
+  return {format:"team6344-pitcommand-v2",event:{name:v.records.event?.value?.name||"",matches},notes};
+}
+// Merge independent role sections, never using wall-clock order. Same-role
+// concurrent differences remain human-reviewed. Final approval is derived
+// from the exact three role-signature tokens and battery start assignment.
+function describePart(part,value){
+  if(part==="schedule")return value.label+" · "+(value.time||"TBD")+" · "+(value.alliance||"Unassigned")+" · "+(value.finished?"Complete":"Upcoming");
+  if(part==="mode")return value.crew?"Role-based checks":"Admin single sign-off";
+  const checked=part==="mechanical"?value.checks.filter(Boolean).length+"/2":(value.check?"1/1":"0/1");
+  const sign=value.signature?"Signed by "+value.signature.by+" ("+value.signature.at+")":value.signedBy?"Signed by "+value.signedBy:"Unsigned";
+  const battery=value.battery?" · Battery "+value.battery.label+" "+value.battery.startVoltage+"→"+(value.battery.endVoltage||"?")+" V":"";
+  return checked+" checked · "+sign+battery;
+}
+function mergeCrewMatch(key,x,y,a,b,choices,resolver,rank,clock,conflicts,resolved){
+  const xp=matchParts(x.value),yp=matchParts(y.value),out={},parts={};
+  const before=conflicts.length;
+  for(const part of MATCH_PARTS){
+    const cx=x.parts[part],cy=y.parts[part],relation=compare(cx,cy);
+    if(relation==="ahead"){out[part]=clone(xp[part]);parts[part]=cx;continue;}
+    if(relation==="behind"){out[part]=clone(yp[part]);parts[part]=cy;continue;}
+    const common=mergeClock(cx,cy);
+    if(eq(xp[part],yp[part])){out[part]=clone(xp[part]);parts[part]=common;continue;}
+    const pkey=key+"/"+part,pick=Object.hasOwn(choices,pkey)?choices[pkey]:null;
+    const label=x.value.label+" · "+part+"\n";
+    if(pick!==a.deviceId&&pick!==b.deviceId){
+      conflicts.push({key:pkey,local:label+describePart(part,xp[part]),remote:label+describePart(part,yp[part])});continue;
+    }
+    out[part]=clone(pick===a.deviceId?xp[part]:yp[part]);
+    // Manual resolution of a role does not certify that role. Require
+    // fresh initials; other non-conflicting roles stay untouched.
+    if(["mechanical","electrical","controls","drive"].includes(part)){
+      out[part].signature=null;
+      if(part==="drive"){out[part].signedBy="";out[part].signedAt="";}
+    }
+    parts[part]=tick(common,resolver);
+    resolved.push({key:pkey,chosen:label+describePart(part,out[part])});
+  }
+  if(conflicts.length!==before)return null;
+  const value=normalizeValue(key,combineMatchParts(out));
+  // Resolution increments both aggregate and selected section counters.
+  let nextClock=clock;
+  for(const c of Object.values(parts))nextClock=mergeClock(nextClock,c);
+  if(resolved.some(r=>r.key.startsWith(key+"/")))nextClock=tick(nextClock,resolver);
+  return {rank,clock:nextClock,value,parts};
 }
 // Both devices run the same merge. Concurrent differing records require an
 // explicit choice; for match conflicts, any surviving upcoming sign-off clears.
@@ -161,15 +222,24 @@ export function planPeer(local,remote,choices={},resolver=local.deviceId) {
     if(relation==="ahead"){records[key]=clone(x);continue;}
     if(relation==="behind"){records[key]=clone(y);continue;}
     const clock=mergeClock(x.clock,y.clock),rank=Math.min(x.rank,y.rank);
-    if(eq(x.value,y.value)){records[key]={rank,clock,value:clone(x.value)};continue;}
+    if(groupOf(key)==="match"&&x.value&&y.value&&(x.value.crew||y.value.crew)){
+      const merged=mergeCrewMatch(key,x,y,a,b,choices,resolver,rank,clock,conflicts,resolved);
+      if(merged)records[key]=merged;continue;
+    }
+    if(eq(x.value,y.value)){
+      records[key]={rank,clock,value:clone(x.value),...(groupOf(key)==="match"&&x.value?{parts:mergedPartClocks(x,y)}:{})};
+      continue;
+    }
     const pick=Object.hasOwn(choices,key)?choices[key]:null;
     if(pick!==a.deviceId&&pick!==b.deviceId){
       conflicts.push({key,local:describe(key,x),remote:describe(key,y)});
       continue;
     }
     let v=clone(pick===a.deviceId?x.value:y.value);
-    if(groupOf(key)==="match"&&v&&!v.finished){v.signedBy="";v.signedAt="";}
-    records[key]={rank,clock:tick(clock,resolver),value:v};
+    if(groupOf(key)==="match"&&v&&!v.finished){v.signedBy="";v.signedAt="";if(v.crew)delete v.crew.drive;}
+    const nextClock=tick(clock,resolver);
+    const value=normalizeValue(key,v);
+    records[key]={rank,clock:nextClock,value,...(groupOf(key)==="match"&&value?{parts:Object.fromEntries(MATCH_PARTS.map(part=>[part,nextClock]))}:{})};
     resolved.push({key,chosen:describe(key,records[key])});
   }
   if(conflicts.length)return {conflicts,resolved};

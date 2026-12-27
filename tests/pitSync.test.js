@@ -2,7 +2,7 @@ import { describe,it,expect,beforeEach } from "vitest";
 import { emptyPeer,capturePeer,planPeer,materializePeer,installPitSyncApi,validatePeer } from "../src/core/pitSync.js";
 import { installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
 const A="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",B="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
-const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v1",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
+const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v2",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
 const match=(id="q3",label="Q3",overrides={})=>({id,label,time:"11:30",alliance:"red",partners:"254",opponents:"",checks:[false,false,false,false,false],signedBy:"",finished:false,signedAt:"",...overrides});
 const battery=(id,label,status="ready")=>({id,label,voltage:"12.5",cycles:"0",status,flagged:false});
 const task=(id,task)=>({id,task,component:"",partId:null,status:"pending",flagged:false});
@@ -100,10 +100,10 @@ describe("durable local sync API",()=>{
    const local=window.PitCommandPeerCapture().value;
    const remote=capturePeer(emptyPeer(B),backup([match()],{batteries:[battery("b1","Marty")]}));
    const proposed=planPeer(local,remote).state;
-   localStorage.setItem("pitCommand.peerPending.v1",JSON.stringify(proposed));
+   localStorage.setItem("pitCommand.peerPending.v2",JSON.stringify(proposed));
    installPitSyncApi();
    expect(window.PitCommandBackup().notes.batteries[0].label).toBe("Marty");
-   expect(localStorage.getItem("pitCommand.peerPending.v1")).toBeNull();
+   expect(localStorage.getItem("pitCommand.peerPending.v2")).toBeNull();
  });
 });
 

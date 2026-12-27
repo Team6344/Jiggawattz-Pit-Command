@@ -18,6 +18,7 @@ import {
   TASK_STATUSES,
   updateItem,
 } from "../../data/pitNotes.js";
+import { loadRole, ROLE_EVENT, canEditBattery } from "../../core/pitRoles.js";
 import { findRobotPart, getRobotParts, ROBOT_PARTS_EVENT } from "../../data/robotParts.js";
 import { icon } from "../../lib/icons.js";
 import { escapeHtml as esc } from "../../lib/html.js";
@@ -249,7 +250,7 @@ function mount(element, sdk, cardId) {
 
   function activeSection(sections, settings) {
     const stored = readString("pitNotesSection");
-    const wanted = ctx.active ?? stored ?? settings.defaultSection;
+    const wanted = ctx.active ?? (loadRole()==="electrical"?"batteries":stored) ?? settings.defaultSection;
     return sections.includes(wanted) ? wanted : sections[0];
   }
 
@@ -274,6 +275,7 @@ function mount(element, sdk, cardId) {
 
     root.querySelector("[data-title]").textContent = SECTION_META[section].title;
     root.querySelector("[data-action=add]").textContent = SECTION_META[section].add;
+    root.querySelector("[data-action=add]").disabled = section==="batteries"&&!canEditBattery(loadRole());
 
     root.querySelector("datalist").innerHTML = getRobotParts()
       .map((part) => `<option value="${esc(part.name)}"></option>`)
@@ -306,6 +308,10 @@ function mount(element, sdk, cardId) {
       </div>` : "";
       body.innerHTML = picker + form + `<p class="desk-message" role="status">${esc(ctx.rosterMessage || (ctx.rosterMode ? "New batteries require a readiness check." : ""))}</p>` + (items.length ? items.map(item => ROW.batteries(item,{active})).join("") : '<p class="pit-empty">No batteries in this selection.</p>');
       body.querySelector("[data-battery-picker]").value = ctx.batterySelection;
+      if(!canEditBattery(loadRole())){
+        body.querySelectorAll("input,textarea,button").forEach(el=>{if(el.dataset.action!=="export-battery-csv")el.disabled=true;});
+        body.querySelector(".desk-message[role=status]").textContent="Battery records are read-only. Electrical manages measurements and rotation.";
+      }
       return;
     }
     if (!items.length) {
@@ -329,6 +335,7 @@ function mount(element, sdk, cardId) {
     if (!button || !root.contains(button)) return;
     const action = button.dataset.action;
     const section = ctx.active;
+    if(section==="batteries"&&!canEditBattery(loadRole())&&action!=="tab"&&action!=="export-battery-csv")return;
 
     if (action === "tab") {
       ctx.active = button.dataset.section;
@@ -400,6 +407,7 @@ function mount(element, sdk, cardId) {
     const found = rowOf(target);
     if (!found) return;
     const section = ctx.active;
+    if(section==="batteries"&&!canEditBattery(loadRole()))return;
 
     if (target.dataset.action === "flag") {
       const flagged = target.checked;
@@ -425,7 +433,7 @@ function mount(element, sdk, cardId) {
     const target = event.target;
     const field = target.dataset.field;
     const found = rowOf(target);
-    if (!field || !found || target.hasAttribute("data-part-link")) return;
+    if (!field || !found || target.hasAttribute("data-part-link") || (ctx.active==="batteries"&&!canEditBattery(loadRole()))) return;
     save(() => updateItem(ctx.active, found.id, { [field]: target.value }));
     if (target.hasAttribute("data-restock")) {
       // The badge catches up on blur (change), so the field keeps focus while typing.
@@ -452,6 +460,7 @@ function mount(element, sdk, cardId) {
     else draw();
   };
   const cleanup = () => {
+    window.removeEventListener(ROLE_EVENT,changeRole);
     window.removeEventListener(NOTES_EVENT, external);
     window.removeEventListener(BATTERY_MATCH_EVENT, external);
     window.removeEventListener(ROBOT_PARTS_EVENT, external);
@@ -460,6 +469,8 @@ function mount(element, sdk, cardId) {
   const onStorage = (event) => {
     if (event.key === null || event.key === "pitNotes" || event.key === "robotParts" || event.key === "cardSettings") external();
   };
+  const changeRole=()=>{if(!element.isConnected){cleanup();return;}ctx.rosterMode=null;if(loadRole()==="electrical")ctx.active="batteries";draw();};
+  window.addEventListener(ROLE_EVENT,changeRole);
   window.addEventListener(NOTES_EVENT, external);
   window.addEventListener(BATTERY_MATCH_EVENT, external);
   window.addEventListener(ROBOT_PARTS_EVENT, external);

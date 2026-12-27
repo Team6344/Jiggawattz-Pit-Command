@@ -1,3 +1,4 @@
+import { invalidateElectrical } from "../core/pitRoles.js";
 import { appNow } from "../core/junctionTime.js";
 // Pit Notes data: robot tasks, batteries, parts and check-in items in one store.
 //
@@ -251,9 +252,7 @@ export function saveBatteryReadings(id, matchId, starting, ending, {completeMatc
     item.voltage=end; item.status="charging"; delete item.nextStartVoltage;
     if (!saveNotes(notes)) return fail("Could not save battery status. Retry.");
   }
-  if (!log.endVoltage && end === null && start !== log.startVoltage) {
-    match.signedBy=""; match.signedAt=""; if (Array.isArray(match.checks)) match.checks[1]=false;
-  }
+  if (!match.finished && start !== log.startVoltage && Array.isArray(match.checks)) invalidateElectrical(match);
   match.battery={...log,startVoltage:start,endVoltage:end ?? "",returnedAt:log.returnedAt || (end !== null ? appNow().toISOString() : "")};
   if(completeMatch)match.finished=true;
   if (!writeJson(EVENT_DESK_KEY,desk)) return fail("Could not save match readings. Retry.");

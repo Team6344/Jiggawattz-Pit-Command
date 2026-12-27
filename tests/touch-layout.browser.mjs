@@ -209,6 +209,83 @@ try {
     await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"waiting",age:0}));
     assert.match(await page.locator("#time-display").innerText(),/Local$/);
 
+    async function role(value){
+      await page.locator("#settingsBtn").click();
+      await page.locator("#pitCrewRole").selectOption(value);
+      await page.locator("#savebutton").click();
+      assert.equal(await page.evaluate(()=>localStorage.getItem("pitCrewRole")),value);
+    }
+    async function signRole(label,initials){
+      await page.getByLabel("Sign-off initials").fill(initials);
+      await page.getByRole("button",{name:"Sign off "+label,exact:true}).click();
+    }
+    // Q3 is a clean match. Exercise every device role in the actual app
+    // (the simultaneous four-peer convergence test runs separately).
+    await role("mechanical");
+    assert.match(await page.locator("#pitCrewRoleBadge").innerText(),/Mechanical/);
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),2);
+    assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).count(),0);
+    await page.locator("#settingsBtn").click();
+    assert.equal(await page.locator("#eventName").isEnabled(),false);
+    await page.locator("#settingsBtn").click();
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    await page.getByLabel("Mechanical inspection",{exact:true}).check();
+    await page.getByLabel("Bumpers and inspection",{exact:true}).check();
+    await signRole("Mechanical","ME");
+    assert.match(await page.locator('[data-crew-role="mechanical"]').innerText(),/✓ ME/);
+    assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
+    await role("electrical");
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
+    await page.getByRole("button",{name:"Ready",exact:true}).click();
+    await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
+    await page.getByLabel("Electrical / battery",{exact:true}).check();
+    await signRole("Electrical","EL");
+    assert.match(await page.locator('[data-crew-role="electrical"]').innerText(),/✓ EL/);
+    await role("controls");
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
+    await page.getByLabel("Software & controls",{exact:true}).check();
+    await signRole("Controls","CO");
+    assert.match(await page.locator('[data-crew-role="controls"]').innerText(),/✓ CO/);
+    await role("drive");
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    await page.getByLabel("Drive team ready",{exact:true}).check();
+    await signRole("Drive team","DR");
+    assert.match(await page.locator(".event-desk > .desk-message").last().innerText(),/Central Junction/);
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"junction",age:0}));
+    await signRole("Drive team","DR");
+    assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
+    await role("mechanical");
+    await page.getByLabel("Mechanical inspection",{exact:true}).uncheck();
+    assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
+    await page.getByLabel("Mechanical inspection",{exact:true}).check();
+    await signRole("Mechanical","M2");
+    assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/Re-sign required/);
+    await role("drive");await signRole("Drive team","D2");
+    assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
+    await page.reload();await page.waitForSelector(".desk-checkbox");
+    assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Drive team");
+    assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
+    await role("all");
+    assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Admin");
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),5);
+    assert.equal(await page.locator(".crew-sign-actions button").count(),4);
+    assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).isVisible(),true);
+    await signRole("Drive team","ADMIN");
+    assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/✓ ADMIN/);
+    await role("drive");
+    await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"junction",age:0}));
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    assert.match(await page.locator(".event-desk > .desk-message").innerText(),/Electrical must save the ending voltage/);
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
+    await role("electrical");
+    await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.2");
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    await role("drive");
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    assert.match(await page.locator(".desk-current h2").innerText(),/Q4/);
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();

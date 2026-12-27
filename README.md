@@ -9,6 +9,14 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
+## JiggaGrid 2.0 Lab Beta 1 — role-based pit crew (test only)
+
+This branch experiments with tablet-local Admin, Mechanical, Electrical,
+Controls and Drive Team roles. It uses a separate Android package and Bluetooth
+service from both 1.x production and 1.x Lab. **Do not deploy at competition.**
+See [role setup and test plan](docs/ROLES.md). The current production release
+remains 1.3.0.
+
 ## JiggaGrid 1.3.0 — stable two-tablet release
 
 This production release promotes the accepted 1.2.0 Lab Beta 16 to 1.3.0.

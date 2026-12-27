@@ -442,3 +442,14 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
 .desk-end-dialog h3 { font-size:18px;overflow-wrap:anywhere; }
 .desk-end-dialog .desk-field input { width:100%;appearance:textfield;-moz-appearance:textfield; }
 .desk-end-dialog input::-webkit-inner-spin-button,.desk-end-dialog input::-webkit-outer-spin-button { -webkit-appearance:none;margin:0; }
+
+/* Role-based pit operations, v2 Lab. */
+.pit-role-badge {font-size:12px;font-weight:700;color:#f8a65a;white-space:nowrap;flex:0 0 auto;}
+.desk-check input:disabled + span {opacity:.85;}
+.crew-status {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0;}
+.crew-status > span {padding:5px 7px;border-radius:6px;background:#262b43;font-size:.85em;overflow-wrap:anywhere;}
+.crew-status > .crew-done {color:#a8e6b7;background:#173d30;}
+.crew-status > .crew-pending {color:#f9c38e;}
+.crew-sign-actions {display:flex;flex-wrap:wrap;gap:6px;}
+.crew-sign-actions button {flex:1;}
+@media(max-width:700px){.pit-role-badge{font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis;}}

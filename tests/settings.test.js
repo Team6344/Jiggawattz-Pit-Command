@@ -84,15 +84,17 @@ describe("device-local touch control size", () => {
   });
 });
 
-it("keeps saved profiles selectable manually without auto-rotation switches", () => {
+it("replaces settings profiles with a local pit role while retaining saved layouts", () => {
   localStorage.clear();
   loadAppHtml();
   localStorage.setItem("layoutProfiles", JSON.stringify({ Pit: {enabled:false,gridCols:3,gridRows:3,layout:{},hiddenCards:[]} }));
   localStorage.setItem("activeProfileName", "Pit");
   loadSettings();
-  const buttons = [...document.querySelectorAll("#profileSwitcher button")];
-  expect(buttons.map(b => b.textContent)).toEqual(["Default","Pit"]);
-  expect(buttons[1].getAttribute("aria-pressed")).toBe("true");
-  expect(document.querySelector("#profileSwitcher input")).toBeNull();
+  expect(document.getElementById("profileSelect")).toBeNull();
+  expect(document.getElementById("profileSwitcher")).toBeNull();
+  expect([...document.querySelectorAll("#pitCrewRole option")].map(o=>o.value)).toEqual(["all","mechanical","electrical","controls","drive"]);
+  expect(document.getElementById("pitCrewRole").value).toBe("all");
+  localStorage.setItem("pitCrewRole","mechanical");loadSettings();
+  expect(document.getElementById("pitCrewRoleBadge").textContent).toBe("Mechanical");
   expect(localStorage.getItem("layoutProfiles")).toContain('"Pit"');
 });

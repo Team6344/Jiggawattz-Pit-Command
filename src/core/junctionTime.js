@@ -22,3 +22,5 @@ export function clockSource(monotonic=performance.now()) {
   if(anchor?.source==="waiting")return "Local";
   return "";
 }
+
+export const isJunctionTablet=()=>anchor?.source==="junction";

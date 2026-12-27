@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 final class BluetoothSync {
     static final int REQUEST=6344;
-    private static final UUID SERVICE=UUID.fromString("c6344000-89fa-4da3-a6ab-571e61f06344");
-    private static final UUID LAB_SERVICE=UUID.fromString("c6344001-89fa-4da3-a6ab-571e61f06344");
+    private static final UUID SERVICE=UUID.fromString("c6344002-89fa-4da3-a6ab-571e61f06344");
+    private static final UUID LAB_SERVICE=UUID.fromString("c6344003-89fa-4da3-a6ab-571e61f06344");
     private static final int MAX_FRAME=2*1024*1024;
     private final Activity activity;
     private final WebView web;
@@ -59,7 +59,7 @@ final class BluetoothSync {
         updateStatus();
     }
     private SharedPreferences prefs(){return activity.getPreferences(Context.MODE_PRIVATE);}
-    private UUID service(){return activity.getPackageName().endsWith(".lab")?LAB_SERVICE:SERVICE;}
+    private UUID service(){return activity.getPackageName().endsWith(".lab.v2")?LAB_SERVICE:SERVICE;}
     private boolean hubMode(){return prefs().getBoolean("peerHubMode",false);}
     private boolean autoMode(){return !hubMode()&&prefs().getBoolean("peerSpoke",false)&&prefs().getBoolean("peerAuto",false);}
     private Set<String> approved(){return new HashSet<>(prefs().getStringSet("peerHubApproved",Collections.emptySet()));}
