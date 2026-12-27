@@ -18,6 +18,7 @@ import {
   TASK_STATUSES,
   updateItem,
 } from "../../data/pitNotes.js";
+import { registerPitRefresh } from "../../core/pitRefresh.js";
 import { loadRole, ROLE_EVENT, canEditBattery, roleSections } from "../../core/pitRoles.js";
 import { findRobotPart, getRobotParts, ROBOT_PARTS_EVENT } from "../../data/robotParts.js";
 import { icon } from "../../lib/icons.js";
@@ -480,6 +481,15 @@ function mount(element, sdk, cardId) {
     if (event.key === null || event.key === "pitNotes" || event.key === "robotParts" || event.key === "cardSettings") external();
   };
   const changeRole=()=>{if(!element.isConnected){cleanup();return;}ctx.rosterMode=null;ctx.active=roleSections(loadRole()).includes(ctx.active)?ctx.active:null;draw();};
+  registerPitRefresh(element,changes=>{
+    const visible=visibleSections(ctx.settings());
+    // In particular, a voltage update must not rebuild Drive's field image
+    // or Mechanical's CAD view just because the battery records changed.
+    if(!changes.sections.some(section=>visible.includes(section))&&!(changes.event&&ctx.active==="batteries"))return;
+    const body=root.querySelector("[data-body]"), scroll=body?.scrollTop||0;
+    draw();
+    if(body)body.scrollTop=scroll;
+  });
   window.addEventListener(ROLE_EVENT,changeRole);
   window.addEventListener(NOTES_EVENT, external);
   window.addEventListener(BATTERY_MATCH_EVENT, external);

@@ -1,3 +1,4 @@
+import { registerPitRefresh } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
 import { loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, preDriveReady, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
@@ -337,6 +338,19 @@ export function createEventDeskCard() {
       if(!root.querySelector('[aria-label="Match number"]'))draw();
     };
     const refreshRole=()=>{if(!element.isConnected){window.removeEventListener(ROLE_EVENT,refreshRole);return;}desk=load();draw();};
+    registerPitRefresh(element,changes=>{
+      if(!changes.event&&!(canEditBattery(loadRole())&&changes.sections.includes("batteries")))return;
+      const scroll=root.scrollTop;
+      const scheduleOpen=Boolean(root.querySelector(".desk-schedule-panel:not([hidden])"));
+      desk=load();
+      if(changes.event)message="";
+      draw();
+      if(scheduleOpen){
+        const panel=root.querySelector(".desk-schedule-panel"),toggle=root.querySelector(".desk-schedule-toggle");
+        if(panel&&toggle){panel.hidden=false;toggle.setAttribute("aria-expanded","true");}
+      }
+      root.scrollTop=scroll;
+    });
     window.addEventListener(ROLE_EVENT,refreshRole);
     window.addEventListener(EVENT_NAME_CHANGED,refreshEventName);
     window.addEventListener(BATTERY_MATCH_EVENT,refreshMatchReadings);
@@ -347,9 +361,9 @@ export function createEventDeskCard() {
 export function installBackupApi() {
   window.PitCommandBatteryCsv=currentBatteryCsv;
   window.PitCommandBackup=()=>({format:"team6344-pitcommand-v2",date:appNow().toISOString(),event:load(),notes:loadNotes()});
-  window.PitCommandRestore=(backup)=>{
+  window.PitCommandRestore=(backup,{silentNotes=false}={})=>{
     if(!["team6344-pitcommand-v1","team6344-pitcommand-v2"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
     const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};
-    return save(normalizeDesk(backup.event)) && saveNotes(notes);
+    return save(normalizeDesk(backup.event)) && saveNotes(notes,{notify:!silentNotes});
   };
 }

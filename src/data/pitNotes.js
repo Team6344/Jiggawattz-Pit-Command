@@ -116,9 +116,9 @@ export function loadNotes() {
   return notes;
 }
 
-export function saveNotes(notes) {
+export function saveNotes(notes,{notify=true}={}) {
   const ok = writeJson(NOTES_KEY, notes);
-  window.dispatchEvent(new CustomEvent(NOTES_EVENT));
+  if(notify)window.dispatchEvent(new CustomEvent(NOTES_EVENT));
   return ok;
 }
 

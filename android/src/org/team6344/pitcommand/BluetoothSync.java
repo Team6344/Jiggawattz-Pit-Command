@@ -290,7 +290,7 @@ final class BluetoothSync {
         if(!foreground)return;
         schedulePoll(SyncCadence.POLL_INTERVAL);
         // The Junction does not run spoke auto-polls. Refresh its authoritative
-        // role message after a WebView reload or foreground transition.
+        // role message after a WebView recovery reload or foreground transition.
         if(hubMode()&&SystemClock.elapsedRealtime()-lastAuthorityPublish>=2400)publishClock();
         if(!autoMode()||running!=null||hub!=null||pollInFlight)return;
         if(!permitted()){pollHint="Nearby devices permission missing";updateStatus();return;}
@@ -429,7 +429,7 @@ final class BluetoothSync {
                 result.set(json);
                 if("PitCommandPeerApplyLive".equals(function)){
                     try{Object v=new JSONTokener(json).nextValue();JSONObject reply=new JSONObject((String)v);
-                        if(reply.optBoolean("ok")&&reply.getJSONObject("value").optBoolean("dataChanged"))web.reload();
+                        if(reply.optBoolean("ok")&&reply.getJSONObject("value").optBoolean("reloadRequired"))web.reload();
                     }catch(Exception ignored){}
                 }
                 done.countDown();

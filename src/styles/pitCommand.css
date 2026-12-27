@@ -68,7 +68,7 @@
 .desk-field { display:flex; flex-direction:column; gap:5px; }
 .desk-button { min-height:44px; background:var(--bg-raised); color:var(--text-primary); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; }
 .desk-button.primary { background:var(--brand-orange); color:#181224; border-color:transparent; font-weight:750; }
-.desk-button.next { background:#211b51; border-color:#6559ad; color:#fff; }
+.desk-button.next { background:#211b51; border-color:#6559ad; color:#fff; align-self:flex-start; width:33.333%; min-width:min(100%,165px); max-width:100%; }
 .desk-button.danger { color:#ffc0bc; background:#36242c; border-color:#68404a; }
 .desk-button:focus-visible,.desk-checks input:focus-visible,.desk-field input:focus-visible,.desk-sign input:focus-visible { outline:2px solid var(--brand-orange); outline-offset:3px; }
 .desk-list { display:flex; flex-direction:column; gap:6px; }

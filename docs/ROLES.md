@@ -146,3 +146,12 @@ editing, connection availability, conflict and retry gates). Idle ECs
 probe the Junction one second after the previous exchange, with one-minute
 full reconciliation and unchanged failure backoff. CJ changes reach ECs on
 their next probe. Verify with the physical tablets before promotion.
+
+### Beta 5 smooth data refresh
+
+Normal Bluetooth merges refresh affected mounted cards only after the durable
+journal commits. The native WebView, top bar, fullscreen field/CAD and
+unchanged sign-off outline remain mounted, without a blank screen flash.
+Open match and battery-roster drafts defer background merges, as does
+active text entry or the Drive completion dialog. A recovery reload is
+retained only for a failed UI refresh or incomplete transaction.

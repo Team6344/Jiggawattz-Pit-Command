@@ -1,5 +1,6 @@
 import { describe,it,expect,beforeEach } from "vitest";
 import { emptyPeer,capturePeer,planPeer,materializePeer,installPitSyncApi,validatePeer } from "../src/core/pitSync.js";
+import { registerPitRefresh } from "../src/core/pitRefresh.js";
 import { installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
 const A="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",B="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
 const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v2",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
@@ -175,8 +176,40 @@ describe("foreground auto sync API",()=>{
    expect(applied.value.dataChanged).toBe(true);
    expect(applied.value.revision).toBe(window.PitCommandPeerInfo().value.revision);
    expect(window.PitCommandBackup().notes.tasks[0].task).toBe("Repair intake");
-   document.body.style.pointerEvents="";
+   expect(document.body.style.pointerEvents).toBe("");
+   expect(applied.value.reloadRequired).toBe(false);
    const next=window.PitCommandPeerCapture().value;
    expect(window.PitCommandPeerApplyLive(next,next,true).value.dataChanged).toBe(false);
+ });
+});
+
+describe("committed UI refresh",()=>{
+ beforeEach(()=>{localStorage.clear();document.body.replaceChildren();document.body.style.pointerEvents="";installBackupApi();installPitSyncApi();});
+ it("refreshes once, only after successful merge, and preserves unchanged views",()=>{
+   window.PitCommandRestore(backup([match()]));
+   const local=window.PitCommandPeerCapture().value;
+   const remote=capturePeer(emptyPeer(B),backup([],{tasks:[task("t1","Repair intake")]}));
+   const proposed=planPeer(local,remote).state;
+   const element=document.createElement("div");document.body.append(element);
+   const seen=[];registerPitRefresh(element,changes=>seen.push({changes,pointer:document.body.style.pointerEvents,committed:window.PitCommandBackup().notes.tasks[0]?.task,journal:localStorage.getItem("pitCommand.peerPending.v2")}));
+   expect(window.PitCommandPeerApplyLive(local,proposed,true).value).toMatchObject({dataChanged:true,reloadRequired:false});
+   expect(seen).toEqual([{changes:{event:false,sections:["tasks"]},pointer:"none",committed:"Repair intake",journal:null}]);
+   expect(document.body.style.pointerEvents).toBe("");
+   const acknowledged=window.PitCommandPeerCapture().value;
+   expect(window.PitCommandPeerApplyLive(acknowledged,acknowledged,true).value).toMatchObject({dataChanged:false,reloadRequired:false});
+   expect(seen).toHaveLength(1);element.remove();
+ });
+ it("requests a recovery reload and blocks stale controls if refresh fails",()=>{
+   window.PitCommandRestore(backup([match()]));
+   const local=window.PitCommandPeerCapture().value;
+   const remote=capturePeer(emptyPeer(B),backup([],{tasks:[task("t1","Repair intake")]}));
+   const element=document.createElement("div");document.body.append(element);
+   registerPitRefresh(element,()=>{throw new Error("paint failed");});
+   try{
+     const result=window.PitCommandPeerApplyLive(local,planPeer(local,remote).state,true);
+     expect(result.value).toMatchObject({dataChanged:true,reloadRequired:true});
+     expect(window.PitCommandBackup().notes.tasks[0].task).toBe("Repair intake");
+     expect(document.body.style.pointerEvents).toBe("none");
+   }finally{element.remove();document.body.style.pointerEvents="";}
  });
 });

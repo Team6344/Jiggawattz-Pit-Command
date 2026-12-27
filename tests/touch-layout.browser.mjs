@@ -131,7 +131,12 @@ try {
     await page.getByLabel("Sign-off initials").fill("LAB");
     await page.getByRole("button",{name:"Sign off",exact:true}).click();
     assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
-    await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
+    const completeButton=page.getByRole("button",{name:"Match complete → next",exact:true});
+    const completeBox=await completeButton.boundingBox(), deskBox=await page.locator(".desk-current").boundingBox();
+    assert.ok(completeBox&&deskBox&&completeBox.width<=Math.max(167,deskBox.width*.36),"Match completion button is compact");
+    assert.ok(completeBox.x-deskBox.x<20,"Match completion remains left-aligned");
+    assert.ok(completeBox.height>=48,"Match completion retains usable touch height");
+    await completeButton.click();
     const prompt=page.getByRole("dialog",{name:"Record ending voltage"});
     assert.equal(await prompt.isVisible(),true);
     assert.equal(await prompt.getByLabel("Ending voltage (V)").getAttribute("inputmode"),"decimal");
@@ -338,10 +343,39 @@ try {
     await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
     assert.match(await page.locator(".event-desk > .desk-message").innerText(),/Electrical must save the ending voltage/);
     assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
-    await role("electrical");
-    await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.2");
-    await page.getByRole("button",{name:"Save readings",exact:true}).click();
-    await role("drive");
+    if(width===1280){
+      // Reproduce Mike's physical scenario: Electrical saves a voltage while
+      // Drive is viewing the field, using the real live peer merge entrypoint.
+      await page.getByRole("button",{name:"Open game field full screen"}).click();
+      const result=await page.evaluate(()=>{
+        const panel=document.querySelector(".crew-fullscreen-field"),image=panel.querySelector("img");
+        const header=document.getElementById("header"),desk=document.querySelector(".event-desk");
+        const fieldPreview=document.querySelector(".crew-field-preview");
+        const local=window.PitCommandPeerCapture().value,remote=window.structuredClone(local);
+        remote.deviceId="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
+        const entry=Object.values(remote.records).find(r=>r.parts&&r.value?.label==="Q3");
+        entry.value.battery.endVoltage="12.2";entry.value.battery.returnedAt=new Date().toISOString();
+        entry.clock[remote.deviceId]=1;entry.parts.electrical[remote.deviceId]=1;
+        const plan=window.PitCommandPeerPlan(local,remote,{},local.deviceId);
+        if(!plan.ok||plan.value.conflicts.length)throw Error(JSON.stringify(plan));
+        const applied=window.PitCommandPeerApplyLive(local,plan.value.state,true);
+        return {applied,kept:panel===document.querySelector(".crew-fullscreen-field")&&image===panel.querySelector("img")&&header===document.getElementById("header")&&desk===document.querySelector(".event-desk")&&fieldPreview===document.querySelector(".crew-field-preview"),status:document.documentElement.dataset.roleSignoff,pointer:document.body.style.pointerEvents};
+      });
+      assert.equal(result.applied.ok,true,JSON.stringify(result));
+      assert.equal(result.applied.value.dataChanged,true);
+      assert.equal(result.applied.value.reloadRequired,false);
+      assert.equal(result.kept,true,"Sync must not replace the field, header or card mount");
+      assert.equal(result.status,"signed");
+      assert.equal(result.pointer,"");
+      await page.getByRole("button",{name:"Back",exact:true}).click();
+      assert.match(await page.locator(".desk-battery-summary").innerText(),/Ending reading saved/);
+      console.log("PASS live Electrical-to-Drive voltage refresh without reload");
+    }else{
+      await role("electrical");
+      await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.2");
+      await page.getByRole("button",{name:"Save readings",exact:true}).click();
+      await role("drive");
+    }
     await page.evaluate(()=>sessionStorage.setItem("testNativeJunction","1"));
     await page.reload();await page.waitForSelector(".desk-checkbox");
     assert.match(await page.locator("#time-display").innerText(),/ · CJ$/);

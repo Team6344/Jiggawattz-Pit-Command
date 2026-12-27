@@ -48,3 +48,23 @@ it("defers background merge during explicit completion confirmation and rechecks
   expect(window.PitCommandBackup().event.matches[0].finished).toBe(false);
   expect(el.querySelector(".event-desk > .desk-message").textContent).toContain("Electrical must save");
 });
+
+it("updates the Drive ending reading in place immediately after remote commit",()=>{
+  installPitSyncApi();
+  const hub=window.PitCommandPeerCapture().value;
+  let electrical=planPeer(emptyPeer(EC),hub).state;
+  electrical=capturePeer(electrical,raw("12.1"));
+  const merged=planPeer(hub,electrical);expect(merged.conflicts).toEqual([]);
+  const deskRoot=el.querySelector(".event-desk");
+  const header=document.createElement("header"),panel=document.createElement("section");
+  document.body.append(header,panel);panel.className="crew-fullscreen crew-fullscreen-field";
+  try{
+    expect(window.PitCommandPeerApplyLive(hub,merged.state,true).value).toMatchObject({dataChanged:true,reloadRequired:false});
+    expect(el.querySelector(".event-desk")).toBe(deskRoot);
+    expect(el.querySelector(".desk-battery-summary").textContent).toContain("Ending reading saved");
+    expect(header.isConnected&&panel.isConnected).toBe(true);
+    expect(document.body.style.pointerEvents).toBe("");
+    click("Match complete → next");click("Complete & next match");
+    expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");
+  }finally{header.remove();panel.remove();}
+});

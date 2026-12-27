@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only. Team 6344.
-// Local UI only. Field view survives an automatic sync reload until Back.
+// Local UI only. Field/CAD views stay mounted through sync; session state also survives recovery reloads.
 import { getFieldImage, DEFAULT_FIELD, saveFieldImage, resetFieldImage } from "../data/fieldImage.js";
 import { loadRole, ROLE_EVENT } from "../core/pitRoles.js";
 import { createRobotViewerCard } from "../cards/builtin/robotViewerCard.js";

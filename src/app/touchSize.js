@@ -7,7 +7,9 @@ let nativePort = null;
 let fullscreen=false;
 let roleStatus="idle";
 export function setNativeRoleStatus(value){
-  roleStatus=["pending","signed","idle"].includes(value)?value:"idle";
+  const next=["pending","signed","idle"].includes(value)?value:"idle";
+  if(roleStatus===next&&document.documentElement.dataset.roleSignoff===next)return;
+  roleStatus=next;
   document.documentElement.dataset.roleSignoff=roleStatus;
   try{nativePort?.postMessage("signoff:"+roleStatus);}catch{/* native display optional */}
 }

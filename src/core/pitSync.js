@@ -4,6 +4,7 @@
 import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
 import { SECTIONS, normalizeItem, batteryNameKey } from "../data/pitNotes.js";
 import { MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
+import { refreshCommittedPitData } from "./pitRefresh.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
 const FORMAT="team6344-peer-v2";
@@ -259,7 +260,7 @@ function getState() {
 }
 function finishJournal(pending) {
   const state=validatePeer(pending),backup=materializePeer(state);
-  if(!window.PitCommandRestore(backup)||!eq(liveBackup(),backup))fail("Could not save synced records; retry after freeing storage");
+  if(!window.PitCommandRestore(backup,{silentNotes:true})||!eq(liveBackup(),backup))fail("Could not save synced records; retry after freeing storage");
   saveState(state);removeKey(PENDING);
   if(readString(PENDING)!==null)fail("Sync recovery journal could not be cleared");
   return true;
@@ -298,7 +299,7 @@ export function installPitSyncApi(){
   });
   // Only the native shell calls these functions. No JavascriptInterface or
   // new privileged web bridge is introduced.
-  const editing=()=>Boolean(document.querySelector(".desk-complete-dialog[open]")||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
+  const editing=()=>Boolean(document.querySelector('.desk-complete-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form')||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
   window.PitCommandPeerInfo=safe(()=>({revision:pitRevision(),editing:editing()}));
   window.PitCommandPeerApplyLive=safe((expected,proposed,background)=>{
     if(background&&editing())fail("Local entry in progress; retry when finished");
@@ -313,10 +314,20 @@ export function installPitSyncApi(){
       else document.body.style.pointerEvents=previousPointer;
       fail(answer.error);
     }
-    if(!changed)document.body.style.pointerEvents=previousPointer;
-    // Native reloads the dashboard immediately if visible data changed; until
-    // then block taps so stale card closures cannot overwrite the merge.
-    return {revision:pitRevision(),dataChanged:changed};
+    // The transaction is durable. Refresh only affected mounted cards while
+    // taps are blocked, so stale closures cannot overwrite the committed data.
+    // Full-screen field/CAD panels, WebView, clock, and app header stay mounted.
+    if(changed){
+      try{
+        refreshCommittedPitData({event:!eq(before.event,next.event),sections:SECTIONS.filter(k=>!eq(before.notes[k],next.notes[k]))});
+      }catch{
+        // A refresh failure must never leave editable stale controls. Native
+        // performs a recovery reload only in this exceptional case.
+        return {revision:pitRevision(),dataChanged:true,reloadRequired:true};
+      }
+    }
+    document.body.style.pointerEvents=previousPointer;
+    return {revision:pitRevision(),dataChanged:changed,reloadRequired:false};
   });
   return true;
 }

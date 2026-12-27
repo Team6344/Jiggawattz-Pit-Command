@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private TextView toolbarStatus;
     private int touchTarget=48;
     private WebMessagePort touchSizePort;
+    private String roleBorderState="idle";
     private boolean keyboardVisible=false, crewFullscreen=false;
     private BluetoothSync bluetoothSync;
     private String pendingExport;
@@ -175,7 +176,8 @@ public class MainActivity extends Activity {
     }
 
     private void setRoleBorder(String state){
-        if(base==null)return;
+        if(base==null||roleBorderState.equals(state))return;
+        roleBorderState=state;
         int color="signed".equals(state)?Color.rgb(54,212,106):"pending".equals(state)?Color.rgb(244,119,33):Color.TRANSPARENT;
         if(color==Color.TRANSPARENT){base.setForeground(null);return;}
         GradientDrawable border=new GradientDrawable();border.setColor(Color.TRANSPARENT);border.setStroke(dp(6),color);
