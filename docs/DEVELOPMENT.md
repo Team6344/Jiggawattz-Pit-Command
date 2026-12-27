@@ -134,3 +134,8 @@ pairing and match handoff must be tested before competition release.
 The match title, alliance, time and readiness badge share a wrapping header.
 Partners and opponents sit in a compact two-column summary. Interactive
 readiness controls retain their selected touch-size minimum.
+
+Voltage boxes use numeric input type and decimal input mode, requesting the
+Android numeric keypad. Only digits and a decimal point are accepted;
+the existing measured-voltage validation requires 0–20 V and at most
+three decimal places. The installed Android keyboard determines its appearance.

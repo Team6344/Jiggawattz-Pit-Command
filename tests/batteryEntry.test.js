@@ -30,6 +30,18 @@ it("preserves named records, status and voltage and selects known batteries", ()
   expect(el.querySelector('[data-field="cycles"]')).toBeNull();
   expect(el.querySelector(".battery-flag").textContent).toBe("Flag");
   expect(el.querySelector("[data-end-voltage]").placeholder).toBe("Not recorded");
+  for(const voltage of el.querySelectorAll(".pit-card input[inputmode=decimal]")){
+    expect(voltage.type).toBe("number");
+    expect(voltage.min).toBe("0");
+    expect(voltage.max).toBe("20");
+    for(const key of ["e","E","+","-"]){
+      const event=new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true});
+      voltage.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    const invalid=new InputEvent("beforeinput",{data:"e",inputType:"insertText",bubbles:true,cancelable:true});
+    voltage.dispatchEvent(invalid);expect(invalid.defaultPrevented).toBe(true);
+  }
   expect(el.textContent).toContain("0 recorded match uses");
   el.querySelector(".battery-flag input").click();
   expect(loadNotes().batteries[0].flagged).toBe(true);

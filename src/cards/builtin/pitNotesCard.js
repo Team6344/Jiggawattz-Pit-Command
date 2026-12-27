@@ -131,8 +131,8 @@ const ROW = {
           <div class="batt-top-row">
             <button type="button" class="pit-input batt-id battery-name" data-action="rename-battery" aria-label="Rename battery ${esc(item.label || "unnamed battery")}">${esc(item.label || "Name this battery")}</button>
             <div class="battery-voltage-pair">
-              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage inputmode="decimal" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="Not recorded" ${mayStart?"":"disabled"}></label>
-              <label class="desk-field"><span>Ending voltage (V)</span><input class="pit-input" data-end-voltage inputmode="decimal" aria-label="Battery ending voltage (V)" value="${esc(end)}" placeholder="Not recorded" ${mayEnd?"":"disabled"}></label>
+              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage type="number" inputmode="decimal" min="0" max="20" step="0.001" autocomplete="off" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="Not recorded" ${mayStart?"":"disabled"}></label>
+              <label class="desk-field"><span>Ending voltage (V)</span><input class="pit-input" data-end-voltage type="number" inputmode="decimal" min="0" max="20" step="0.001" autocomplete="off" aria-label="Battery ending voltage (V)" value="${esc(end)}" placeholder="Not recorded" ${mayEnd?"":"disabled"}></label>
             </div>
             <button type="button" class="desk-button primary battery-save" data-action="save-readings" data-match-id="${esc(matchId)}" ${mayStart?"":"disabled"}>Save readings</button>
           </div>
@@ -413,6 +413,20 @@ function mount(element, sdk, cardId) {
     } else if (target.hasAttribute("data-restock")) {
       draw();
     }
+  });
+
+  // Numeric type + decimal input mode requests the Android decimal keypad.
+  // Some number controls still accept scientific notation and signs; block
+  // those explicitly while permitting normal editing and decimal readings.
+  const isVoltageInput = target => target.matches?.("[data-start-voltage],[data-end-voltage]");
+  root.addEventListener("keydown", event => {
+    if(isVoltageInput(event.target)&&/^[eE+-]$/.test(event.key))event.preventDefault();
+  });
+  root.addEventListener("beforeinput", event => {
+    if(isVoltageInput(event.target)&&event.inputType?.startsWith("insert")&&event.data!=null&&!/^\d*(?:\.\d*)?$/.test(event.data))event.preventDefault();
+  });
+  root.addEventListener("paste", event => {
+    if(isVoltageInput(event.target)&&!/^\d*(?:\.\d*)?$/.test(event.clipboardData?.getData("text")||""))event.preventDefault();
   });
 
   root.addEventListener("input", (event) => {

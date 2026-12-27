@@ -406,3 +406,8 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
 .batt-top-row .battery-save { grid-column:1/-1; flex-basis:100%; }
 .battery-flag { display:flex; flex-direction:column; align-items:center; justify-content:center; align-self:flex-start; gap:3px; font-size:12px; color:var(--text-muted); cursor:pointer; flex-shrink:0; }
 .battery-flag span { line-height:1.2; }
+
+/* Voltage is a measurement, not a stepper. Keep native decimal input hints. */
+.battery-voltage-pair input[type="number"] { appearance:textfield; -moz-appearance:textfield; }
+.battery-voltage-pair input::-webkit-inner-spin-button,
+.battery-voltage-pair input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }

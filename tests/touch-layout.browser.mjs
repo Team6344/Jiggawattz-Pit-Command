@@ -82,7 +82,11 @@ try {
     await page.locator(".battery-flag input").check();
     assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
     await page.locator(".battery-flag input").uncheck();
-    await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
+    const startVoltage=page.getByLabel("Battery starting voltage (V)",{exact:true});
+    assert.equal(await startVoltage.getAttribute("type"),"number");
+    assert.equal(await startVoltage.getAttribute("inputmode"),"decimal");
+    await startVoltage.pressSequentially("abc-e+12.8");
+    assert.equal(await startVoltage.inputValue(),"12.8");
     assert.equal(await page.getByLabel("Battery ending voltage (V)",{exact:true}).isDisabled(),true);
     await page.getByRole("button",{name:"Save readings",exact:true}).click();
     assert.equal(await page.locator(".desk-readiness").getByLabel("Match battery").count(),1);
@@ -97,7 +101,11 @@ try {
     await page.getByLabel("Sign-off initials").fill("LAB");
     await page.getByRole("button",{name:"Sign off",exact:true}).click();
     assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
-    await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.1");
+    const endVoltage=page.getByLabel("Battery ending voltage (V)",{exact:true});
+    assert.equal(await endVoltage.getAttribute("type"),"number");
+    assert.equal(await endVoltage.getAttribute("inputmode"),"decimal");
+    await endVoltage.pressSequentially("abc+e-12.1");
+    assert.equal(await endVoltage.inputValue(),"12.1");
     await page.getByRole("button",{name:"Save readings",exact:true}).click();
     assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
     assert.ok(!(await page.locator(".event-desk").innerText()).includes("12.1"));
