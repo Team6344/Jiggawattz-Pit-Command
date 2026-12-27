@@ -1,5 +1,6 @@
 import { expect, it, beforeEach, vi } from "vitest";
 import { createEventDeskCard, installBackupApi, normalizeDesk } from "../src/cards/builtin/eventDeskCard.js";
+import { createPitNotesCard } from "../src/cards/builtin/pitNotesCard.js";
 import { registerBatteries, markRosterCharged, loadNotes, availableBatteries, updateItem } from "../src/data/pitNotes.js";
 import { measuredVoltage, outstandingBatteryAssignments, prioritizeRotation } from "../src/data/batteryWorkflow.js";
 import { emptyPeer, capturePeer, materializePeer, planPeer } from "../src/core/pitSync.js";
@@ -17,21 +18,42 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   const [doc,marty]=loadNotes().batteries;
   el.querySelector('[aria-label="Available battery"]').value=doc.id;
   click("Assign battery");expect(window.PitCommandBackup().event.matches[0].battery).toBeUndefined();
-  field("Starting voltage (V)","12.80");click("Assign battery");
+  const roster=document.createElement("div");document.body.append(roster);
+  localStorage.setItem("pitNotesSection","batteries");
+  createPitNotesCard().render(roster,{}, {getCardSettings:()=>({})});
+  const row=()=>[...roster.querySelectorAll("[data-id]")].find(x=>x.dataset.id===doc.id);
+  const saveReadings=()=>row().querySelector('[data-action="save-readings"]').click();
+  row().querySelector("[data-start-voltage]").value="12.80";
+  expect(row().querySelector("[data-end-voltage]").disabled).toBe(true);
+  saveReadings();
+  expect(loadNotes().batteries[0].nextStartVoltage).toBe("12.80");
+  el.querySelector('[aria-label="Available battery"]').value=doc.id;
+  el.querySelector('[aria-label="Available battery"]').dispatchEvent(new Event("change",{bubbles:true}));
+  expect(el.querySelector('[aria-label="Starting voltage (V)"]').value).toBe("12.80");
+  expect(el.querySelector('[aria-label="Starting voltage (V)"]').readOnly).toBe(true);
+  expect(el.querySelector('[aria-label="Ending voltage (V)"]').readOnly).toBe(true);
+  click("Assign battery");
   expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
   expect(availableBatteries().map(b=>b.id)).toEqual([marty.id]);
   for(const check of el.querySelectorAll(".desk-checkbox")){check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
   field("Sign-off initials","MR");click("Sign off");expect(el.querySelector(".desk-status").textContent).toContain("SIGNED OFF");
-  field("Ending voltage (V)","12.12");click("Save readings & return to charger");
+  expect(row().querySelector("[data-start-voltage]").value).toBe("12.80");
+  expect(row().querySelector("[data-end-voltage]").disabled).toBe(false);
+  row().querySelector("[data-end-voltage]").value="12.12";saveReadings();
+  expect(el.querySelector('[aria-label="Ending voltage (V)"]').value).toBe("12.12");
+  expect(loadNotes().batteries[0]).not.toHaveProperty("nextStartVoltage");
   const recorded=window.PitCommandBackup().event.matches[0].battery;
   expect(recorded).toMatchObject({id:doc.id,label:"Doc Brown",startVoltage:"12.80",endVoltage:"12.12"});
   expect(loadNotes().batteries[0]).toMatchObject({id:doc.id,voltage:"12.12",status:"charging"});
   expect(outstandingBatteryAssignments().size).toBe(0);
   updateItem("batteries",doc.id,{status:"ready"});
   expect(availableBatteries().map(b=>b.id)).toEqual([marty.id,doc.id]);
+  expect(row().querySelector("[data-start-voltage]").value).toBe("");
+  expect(row().querySelector("[data-end-voltage]").value).toBe("");
+  expect(row().querySelector("[data-end-voltage]").disabled).toBe(true);
   const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
   try{click("Match complete → next");expect(el.querySelector(".desk-current h2").textContent).toBe("Q2");}
-  finally{confirm.mockRestore();el.remove();}
+  finally{confirm.mockRestore();el.remove();roster.remove();}
   expect(window.PitCommandBackup().event.matches[0].battery).toEqual(recorded);
 });
 

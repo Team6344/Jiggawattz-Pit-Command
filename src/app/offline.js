@@ -19,7 +19,7 @@ function showUpdateBanner() {
   banner.setAttribute("role", "status");
 
   const text = document.createElement("span");
-  text.textContent = "A new version of PitBeacon is ready.";
+  text.textContent = "A new version of JiggaGrid is ready.";
   const reload = document.createElement("button");
   reload.type = "button";
   reload.className = "savebutton";

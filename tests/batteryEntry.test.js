@@ -1,6 +1,6 @@
 import { expect, it, beforeEach } from "vitest";
 import { createPitNotesCard } from "../src/cards/builtin/pitNotesCard.js";
-import { addItem, loadNotes, registerBatteries, renameBattery, availableBatteries, updateItem } from "../src/data/pitNotes.js";
+import { addItem, loadNotes, registerBatteries, renameBattery, availableBatteries, updateItem, saveBatteryReadings } from "../src/data/pitNotes.js";
 import { emptyPeer, capturePeer, materializePeer } from "../src/core/pitSync.js";
 
 beforeEach(() => {
@@ -24,7 +24,9 @@ it("preserves named records, status and voltage and selects known batteries", ()
   picker.dispatchEvent(new Event("change", { bubbles: true }));
   expect(el.querySelectorAll(".batt-id")).toHaveLength(1);
   expect(el.querySelector(".batt-id").textContent).toBe("Dr. Emmett Brown");
-  expect(el.querySelector("[data-volt]").value).toBe("12.6");
+  expect(el.querySelector("[data-start-voltage]").value).toBe("");
+  expect(el.querySelector("[data-end-voltage]").disabled).toBe(true);
+  expect(el.textContent).toContain("Last measured 12.6 V");
   el.querySelector(".batt-id").click();
   el.querySelector("[data-battery-names]").value = "The Doc";
   el.querySelector('[data-action="save-roster"]').click();
@@ -77,4 +79,14 @@ it("registers named batteries from the card instead of creating blank rows", () 
   picker.dispatchEvent(new Event("change", { bubbles:true }));
   expect(el.querySelectorAll(".batt-id")).toHaveLength(0);
   el.remove();
+});
+
+
+it("syncs only explicitly staged starting voltage; rejects unassigned end readings", () => {
+  const doc=addItem("batteries",{label:"Doc",voltage:"12.7",status:"ready"});
+  expect(saveBatteryReadings(doc.id,"","12.8","12.1").ok).toBe(false);
+  expect(saveBatteryReadings(doc.id,"","12.8","").ok).toBe(true);
+  const backup={format:"team6344-pitcommand-v1",event:{name:"",matches:[]},notes:loadNotes()};
+  const peer=capturePeer(emptyPeer("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),backup);
+  expect(materializePeer(peer).notes.batteries[0].nextStartVoltage).toBe("12.8");
 });

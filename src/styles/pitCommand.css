@@ -390,3 +390,10 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
 }
 .desk-battery-name { font-size:18px; overflow-wrap:anywhere; }
 .desk-battery .desk-field input, .desk-battery .desk-field select { width:100%; }
+
+/* Match voltages are always a two-column pair, including on narrow tablets. */
+.battery-voltage-pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;min-width:0;}
+.batt-top-row .battery-voltage-pair {grid-column:1/-1;flex-basis:100%;}
+.battery-voltage-pair .pit-input,.battery-voltage-pair input {width:100%;min-width:0;}
+.battery-voltage-pair input:read-only {cursor:default;}
+.battery-save:disabled {opacity:.5;}

@@ -108,17 +108,17 @@ readiness sign-off, match removal cancellation, and save/reopen on each
 1. Battery tab → Manage roster: paste the names once. At the start of the
    day, physically check charge and select Mark charged batteries Ready.
    Flagged, dead, and outstanding assigned batteries are excluded.
-2. Event Desk → Match battery: choose a Ready battery (least recently used
-   first). Measure and enter starting voltage, tap Assign battery. The
-   battery is reserved; complete readiness checks and the normal sign-off.
-3. After the match, measure ending voltage, enter it and tap Save readings
-   & return to charger. This records both readings on the match and marks
-   the roster record Charging with its latest measured voltage.
-4. Mark it Ready only after charging is complete. Never-used / oldest-used
-   available batteries appear first. A missing end reading keeps the battery
-   reserved, even after advancing; record it via Edit match. Release unused
-   is only for a battery that did not run a match. Historical corrections
-   update the match log, not the current battery status.
+2. Batteries → select the Ready battery, physically measure and save Starting
+   voltage. Event Desk → Match battery: pick that battery and tap Assign
+   battery. Both readings in Event Desk are read-only and sourced from the
+   roster workflow. Complete the readiness checks and sign-off.
+3. After the match, select the same battery in Batteries. Save Ending voltage;
+   the battery becomes Charging and the match retains both readings.
+4. Once physically charged, mark Ready. The next starting reading is blank;
+   the previous match's readings remain in the match queue. An outstanding
+   assignment remains reserved even after advancing the match. Release unused
+   battery is only for a battery that did not run a match. To correct the latest
+   returned readings before marking Ready, edit the pair in Batteries.
 
 The existing backup format retains optional per-match battery logs; legacy
 matches without them retain their original shape, including prior sign-offs.

@@ -1,4 +1,4 @@
-/* global URL, localStorage, console, window */
+/* global URL, localStorage, console, window, process */
 // SPDX-License-Identifier: GPL-3.0-only
 // Real-browser layout check for the Android-bundled web surface. Native
 // toolbar, Android keyboard and radio still require a physical Lab tablet.
@@ -10,7 +10,7 @@ import { chromium } from "playwright";
 const origin = "https://appassets.androidplatform.net";
 const dist = resolve("dist");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH}: {}) });
 try {
   for (const [width, height, scale] of [[1280,800,1], [800,1280,1], [960,600,2], [600,960,2]]) {
     const context = await browser.newContext({ viewport: {width,height}, deviceScaleFactor: scale, hasTouch: true });
@@ -65,15 +65,21 @@ try {
     await page.getByRole("button",{name:"Save name",exact:true}).click();
     assert.equal(await page.locator(".batt-id").innerText(),"Dr. Emmett Brown");
     assert.equal(await page.getByLabel("Select battery").locator("option").count(),3);
+    await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
+    assert.equal(await page.getByLabel("Battery ending voltage (V)",{exact:true}).isDisabled(),true);
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
     await page.getByLabel("Available battery").selectOption("doc");
-    await page.getByLabel("Starting voltage (V)").fill("12.8");
+    assert.equal(await page.getByLabel("Starting voltage (V)",{exact:true}).inputValue(),"12.8");
+    assert.equal(await page.getByLabel("Starting voltage (V)",{exact:true}).getAttribute("readonly"),"");
+    assert.equal(await page.getByLabel("Ending voltage (V)",{exact:true}).getAttribute("readonly"),"");
     await page.getByRole("button",{name:"Assign battery",exact:true}).click();
     for (const label of await page.locator(".desk-checks label").all()) await label.click();
     await page.getByLabel("Sign-off initials").fill("LAB");
     await page.getByRole("button",{name:"Sign off",exact:true}).click();
     assert.match(await page.locator(".desk-status").innerText(),/SIGNED OFF/);
-    await page.getByLabel("Ending voltage (V)").fill("12.1");
-    await page.getByRole("button",{name:"Save readings & return to charger",exact:true}).click();
+    await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.1");
+    await page.getByRole("button",{name:"Save readings",exact:true}).click();
+    assert.equal(await page.getByLabel("Ending voltage (V)",{exact:true}).inputValue(),"12.1");
     page.once("dialog", dialog => dialog.dismiss());
     await page.getByRole("button",{name:"Remove",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q1/);

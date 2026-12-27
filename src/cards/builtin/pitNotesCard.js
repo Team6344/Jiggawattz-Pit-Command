@@ -6,6 +6,8 @@ import {
   availableBatteries,
   registerBatteries,
   markRosterCharged,
+  batteryReadingContext,
+  saveBatteryReadings,
   renameBattery,
   BATTERY_STATUSES,
   isLowStock,
@@ -96,12 +98,6 @@ function deleteBtn() {
   return `<button type="button" class="pit-del-btn" data-action="delete" aria-label="Delete">✕</button>`;
 }
 
-function voltageClass(voltage) {
-  const v = parseFloat(voltage) || 0;
-  const pct = Math.min(100, Math.max(0, ((v - 10) / 3) * 100));
-  return { pct, cls: pct >= 70 ? "volt-bar-ok" : pct >= 40 ? "volt-bar-warn" : "volt-bar-err" };
-}
-
 const ROW = {
   tasks(item, { listId }) {
     const hasPart = Boolean(item.partId && findRobotPart(item.partId));
@@ -120,23 +116,30 @@ const ROW = {
   },
   batteries(item, { active } = {}) {
     const inUse=active?.get(item.id);
-    const { pct, cls } = voltageClass(item.voltage);
+    const context=batteryReadingContext(item);
+    const matchId=context?.match.id||"";
+    const start=context?.log.startVoltage||item.nextStartVoltage||"";
+    const end=context?.log.endVoltage||"";
+    const mayStart=Boolean(context || (item.status==="ready"&&!item.flagged));
+    const mayEnd=Boolean(context);
+    const label=context ? "Match "+context.match.label+(context.log.endVoltage?" · recorded":" · save ending voltage to return to charger") : item.status==="ready" ? "Next match · measure before assignment" : "Mark Ready before measuring for the next match";
     return `<div class="pit-card${item.flagged ? " flagged" : ""}" data-id="${esc(item.id)}">
       <div class="pit-card-row">
         ${flagBox(item)}
         <div class="pit-card-fields">
           <div class="batt-top-row">
             <button type="button" class="pit-input batt-id battery-name" data-action="rename-battery" aria-label="Rename battery ${esc(item.label || "unnamed battery")}">${esc(item.label || "Name this battery")}</button>
-            <div class="batt-volt-block">
-              <input class="pit-input" data-field="voltage" data-volt type="number" step="0.1" inputmode="decimal" placeholder="Voltage (V)" aria-label="Voltage in volts" value="${esc(item.voltage)}" ${inUse?"disabled":""}>
-              <div class="volt-track"><div class="volt-bar ${cls}" style="width:${pct.toFixed(0)}%"></div></div>
+            <div class="battery-voltage-pair">
+              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage inputmode="decimal" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="12.8" ${mayStart?"":"disabled"}></label>
+              <label class="desk-field"><span>Ending voltage (V)</span><input class="pit-input" data-end-voltage inputmode="decimal" aria-label="Battery ending voltage (V)" value="${esc(end)}" placeholder="12.0" ${mayEnd?"":"disabled"}></label>
             </div>
+            <button type="button" class="desk-button primary battery-save" data-action="save-readings" data-match-id="${esc(matchId)}" ${mayStart?"":"disabled"}>Save readings</button>
             <input class="pit-input batt-cycles" data-field="cycles" type="number" inputmode="numeric" placeholder="Cycles" aria-label="Charge cycles" value="${esc(item.cycles)}">
           </div>
         </div>
         ${inUse ? "" : deleteBtn()}
       </div>
-      <p class="desk-message">${inUse ? "In use · "+esc(inUse.match.label)+" · "+esc(inUse.log.startVoltage)+" V start" : batteryUseCount(item.id)+" recorded match uses"}</p>
+      <p class="desk-message">${esc(label)} · ${!context && item.voltage && !item.nextStartVoltage ? "Last measured "+esc(item.voltage)+" V · " : ""}${inUse ? "In use · "+esc(inUse.match.label)+" · "+esc(inUse.log.startVoltage)+" V start" : batteryUseCount(item.id)+" recorded match uses"}</p>
       ${inUse ? "" : `<div class="pit-status-row">${chips(BATTERY_STATUS_UI, item.status)}</div>`}
     </div>`;
   },
@@ -355,13 +358,20 @@ function mount(element, sdk, cardId) {
       ctx.rosterMessage = result.message;
       if (result.ok) { ctx.rosterMode = null; ctx.batterySelection = "all"; draw(); }
       else root.querySelector(".battery-roster-form + .desk-message").textContent = result.message;
+    } else if (action === "save-readings") {
+      const found=rowOf(button);
+      if(!found)return;
+      const result=save(()=>saveBatteryReadings(found.id,button.dataset.matchId,found.row.querySelector("[data-start-voltage]").value,found.row.querySelector("[data-end-voltage]").value));
+      ctx.rosterMessage=result.message;
+      if(result.ok)draw();
+      else root.querySelector(".pit-body > .desk-message").textContent=result.message;
     } else if (action === "status") {
       const found = rowOf(button);
       if (!found) return;
       const value = button.dataset.value;
       const allowed = section === "tasks" ? TASK_STATUSES : BATTERY_STATUSES;
       if (section === "batteries" && outstandingBatteryAssignments().has(found.id)) return;
-      if (allowed.includes(value)) save(() => updateItem(section, found.id, { status: value }));
+      if (allowed.includes(value)) save(() => updateItem(section, found.id, { status: value, ...(section==="batteries" && value!=="ready"?{nextStartVoltage:""}:{}) }));
       draw();
     } else if (action === "delete") {
       const found = rowOf(button);
@@ -410,14 +420,7 @@ function mount(element, sdk, cardId) {
     const found = rowOf(target);
     if (!field || !found || target.hasAttribute("data-part-link")) return;
     save(() => updateItem(ctx.active, found.id, { [field]: target.value }));
-    if (target.hasAttribute("data-volt")) {
-      const { pct, cls } = voltageClass(target.value);
-      const bar = found.row.querySelector(".volt-bar");
-      if (bar) {
-        bar.style.width = `${pct.toFixed(0)}%`;
-        bar.className = `volt-bar ${cls}`;
-      }
-    } else if (target.hasAttribute("data-restock")) {
+    if (target.hasAttribute("data-restock")) {
       // The badge catches up on blur (change), so the field keeps focus while typing.
       const min = found.row.querySelector('[data-field="minStock"]')?.value;
       const qty = found.row.querySelector('[data-field="quantity"]')?.value;

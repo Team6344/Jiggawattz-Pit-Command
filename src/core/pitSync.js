@@ -121,7 +121,7 @@ function describe(key,r) {
   if(key==="event")return "Event: "+v.name;
   const g=groupOf(key);
   if(g==="match")return `${v.label} · ${v.time||"TBD"} · ${v.alliance||"unassigned"}\n${v.checks.filter(Boolean).length}/${v.checks.length} checked · ${v.signedBy?"Signed by "+v.signedBy:"Unsigned"} · ${v.finished?"Complete":"Upcoming"}\nPartners: ${v.partners||"TBD"} | Opponents: ${v.opponents||"TBD"}${v.battery?" · Battery: "+v.battery.label+" "+v.battery.startVoltage+"→"+(v.battery.endVoltage||"?")+" V":""}`;
-  if(g==="batteries")return `${v.label||"Unnamed battery"} · ${v.voltage||"?"} V · ${v.cycles} cycles · ${v.status}${v.flagged?" · Flagged":""}`;
+  if(g==="batteries")return `${v.label||"Unnamed battery"} · ${v.voltage||"?"} V${v.nextStartVoltage ? " · Next start "+v.nextStartVoltage+" V" : ""} · ${v.cycles} cycles · ${v.status}${v.flagged?" · Flagged":""}`;
   if(g==="parts")return `${v.name||"Unnamed part"} · Qty ${v.quantity} · Min ${v.minStock}${v.flagged?" · Flagged":""}`;
   if(g==="tasks")return `${v.task||"Unnamed task"} · ${v.component||"No component"} · ${v.status}${v.flagged?" · Flagged":""}`;
   return `${v.task||"Unnamed check-in"} · ${v.assignedTo||"Unassigned"} · ${v.completed?"Complete":"Pending"}${v.flagged?" · Flagged":""}`;

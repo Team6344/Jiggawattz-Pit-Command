@@ -5,7 +5,7 @@
 // note cards is migrated once and the old keys are left untouched as a backup.
 
 import { readJson, writeJson } from "../core/storage.js";
-import { outstandingBatteryAssignments, matchBatteryLogs, prioritizeRotation } from "./batteryWorkflow.js";
+import { outstandingBatteryAssignments, matchBatteryLogs, prioritizeRotation, measuredVoltage, normalizeBatteryLog, EVENT_DESK_KEY, BATTERY_MATCH_EVENT } from "./batteryWorkflow.js";
 
 export const NOTES_KEY = "pitNotes";
 export const NOTES_EVENT = "pitbeacon:notes-changed";
@@ -47,6 +47,7 @@ export function normalizeItem(section, raw) {
         ...base,
         label: String(raw.label ?? ""),
         voltage: String(raw.voltage ?? ""),
+        ...(measuredVoltage(raw.nextStartVoltage) !== null ? { nextStartVoltage: measuredVoltage(raw.nextStartVoltage) } : {}),
         cycles: String(raw.cycles ?? "0"),
         status: BATTERY_STATUSES.includes(raw.status) ? raw.status : "ready",
       };
@@ -195,7 +196,7 @@ export function markRosterCharged() {
   let changed = 0;
   for (const b of notes.batteries) {
     if (b.label.trim() && !b.flagged && b.status !== "dead" && !active.has(b.id) && b.status !== "ready") {
-      b.status = "ready"; changed++;
+      b.status = "ready"; delete b.nextStartVoltage; changed++;
     }
   }
   if (changed && !saveNotes(notes)) return { ok: false, message: "Could not save charged status." };
@@ -211,6 +212,47 @@ export function renameBattery(id, text) {
   if (notes.batteries.some(b => b.id !== id && batteryNameKey(b.label) === batteryNameKey(label))) return { ok: false, message: "That name is already registered." };
   item.label = label;
   return saveNotes(notes) ? { ok: true, message: "Battery name saved." } : { ok: false, message: "Could not save battery name." };
+}
+
+// The roster is the sole voltage-entry surface. A genuine pre-match reading
+// is staged until assignment, then the readings belong to that match log.
+// Old single-voltage records are retained for reference, never promoted to start.
+export function batteryReadingContext(item, matches = matchBatteryLogs()) {
+  const active = outstandingBatteryAssignments(matches).get(item.id);
+  if (active) return active;
+  if (item.status === "ready") return null;
+  return matches.map(match => ({ match, log: normalizeBatteryLog(match.battery) }))
+    .filter(x => x.log?.id === item.id && x.log.endVoltage)
+    .sort((a,b) => (Date.parse(b.log.returnedAt)||0) - (Date.parse(a.log.returnedAt)||0))[0] || null;
+}
+export function saveBatteryReadings(id, matchId, starting, ending) {
+  const notes = loadNotes(), item = notes.batteries.find(b => b.id === id);
+  const fail = message => ({ok:false,message});
+  if (!item) return fail("Battery no longer exists.");
+  const start = measuredVoltage(starting), end = measuredVoltage(ending);
+  if (start === null || (String(ending).trim() && end === null)) return fail("Enter measured voltages from 0–20 V.");
+  const desk = readJson(EVENT_DESK_KEY,{matches:[]});
+  const context = batteryReadingContext(item, desk.matches || []);
+  if ((context?.match.id || "") !== matchId) return fail("Battery assignment changed. Refresh and try again.");
+  if (!context) {
+    if (item.status !== "ready" || item.flagged || end !== null) return fail("Only a Ready battery can record a new starting voltage.");
+    item.nextStartVoltage = start; item.voltage = start;
+    return saveNotes(notes) ? {ok:true,message:"Starting voltage saved. Assign this battery in Event Desk."} : fail("Could not save starting voltage.");
+  }
+  const {match,log} = context;
+  if (log.endVoltage && end === null) return fail("Keep the recorded ending voltage, or correct it.");
+  if (!log.endVoltage && end !== null) {
+    // Save Charging first: if the match write fails, the pack stays reserved.
+    item.voltage=end; item.status="charging"; delete item.nextStartVoltage;
+    if (!saveNotes(notes)) return fail("Could not save battery status. Retry.");
+  }
+  if (!log.endVoltage && end === null && start !== log.startVoltage) {
+    match.signedBy=""; match.signedAt=""; if (Array.isArray(match.checks)) match.checks[1]=false;
+  }
+  match.battery={...log,startVoltage:start,endVoltage:end ?? "",returnedAt:log.returnedAt || (end !== null ? new Date().toISOString() : "")};
+  if (!writeJson(EVENT_DESK_KEY,desk)) return fail("Could not save match readings. Retry.");
+  window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));
+  return {ok:true,message:end !== null ? "Match readings saved." : "Starting voltage saved."};
 }
 
 export function isLowStock(part) {
