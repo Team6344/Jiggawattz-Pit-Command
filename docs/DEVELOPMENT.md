@@ -98,7 +98,10 @@ readiness sign-off, match removal cancellation, and save/reopen on each
   latter makes no requests and shows no invented metrics.
 - Battery tab → Manage roster: enter one name per line. Newly registered
   batteries are unverified until marked Ready. Select an available or any
-  roster battery to view/edit voltage, cycles and status. Rename via its label.
+  roster battery to view/edit voltage and status. Rename via its label.
+  Flag marks batteries for attention and removes them from the available
+  rotation. Match uses are counted automatically; legacy cycle counts stay
+  in data and backups, without an editable cycle-count control.
   Existing records retain their IDs and data, and roster entries travel in
   existing battery records. Upgrade all Lab tablets to the same build before
   syncing; older builds cannot interpret the additional unverified status.

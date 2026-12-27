@@ -66,6 +66,12 @@ try {
     await page.getByRole("button",{name:"Save name",exact:true}).click();
     assert.equal(await page.locator(".batt-id").innerText(),"Dr. Emmett Brown");
     assert.equal(await page.getByLabel("Select battery").locator("option").count(),3);
+    assert.equal(await page.locator(".pit-card input[inputmode=decimal]").count(),2);
+    assert.equal(await page.locator(".pit-card [data-field=cycles]").count(),0);
+    assert.equal(await page.locator(".battery-flag").innerText(),"Flag");
+    await page.locator(".battery-flag input").check();
+    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    await page.locator(".battery-flag input").uncheck();
     await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
     assert.equal(await page.getByLabel("Battery ending voltage (V)",{exact:true}).isDisabled(),true);
     await page.getByRole("button",{name:"Save readings",exact:true}).click();

@@ -126,21 +126,20 @@ const ROW = {
     const label=context ? "Match "+context.match.label+(context.log.endVoltage?" · recorded":" · save ending voltage to return to charger") : item.status==="ready" ? "Next match · measure before assignment" : "Mark Ready before measuring for the next match";
     return `<div class="pit-card${item.flagged ? " flagged" : ""}" data-id="${esc(item.id)}">
       <div class="pit-card-row">
-        ${flagBox(item)}
+        <label class="battery-flag" title="Flag for attention; exclude from available rotation">${flagBox(item)}<span>Flag</span></label>
         <div class="pit-card-fields">
           <div class="batt-top-row">
             <button type="button" class="pit-input batt-id battery-name" data-action="rename-battery" aria-label="Rename battery ${esc(item.label || "unnamed battery")}">${esc(item.label || "Name this battery")}</button>
             <div class="battery-voltage-pair">
-              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage inputmode="decimal" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="12.8" ${mayStart?"":"disabled"}></label>
-              <label class="desk-field"><span>Ending voltage (V)</span><input class="pit-input" data-end-voltage inputmode="decimal" aria-label="Battery ending voltage (V)" value="${esc(end)}" placeholder="12.0" ${mayEnd?"":"disabled"}></label>
+              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage inputmode="decimal" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="Not recorded" ${mayStart?"":"disabled"}></label>
+              <label class="desk-field"><span>Ending voltage (V)</span><input class="pit-input" data-end-voltage inputmode="decimal" aria-label="Battery ending voltage (V)" value="${esc(end)}" placeholder="Not recorded" ${mayEnd?"":"disabled"}></label>
             </div>
             <button type="button" class="desk-button primary battery-save" data-action="save-readings" data-match-id="${esc(matchId)}" ${mayStart?"":"disabled"}>Save readings</button>
-            <input class="pit-input batt-cycles" data-field="cycles" type="number" inputmode="numeric" placeholder="Cycles" aria-label="Charge cycles" value="${esc(item.cycles)}">
           </div>
         </div>
         ${inUse ? "" : deleteBtn()}
       </div>
-      <p class="desk-message">${esc(label)} · ${!context && item.voltage && !item.nextStartVoltage ? "Last measured "+esc(item.voltage)+" V · " : ""}${inUse ? "In use · "+esc(inUse.match.label)+" · "+esc(inUse.log.startVoltage)+" V start" : batteryUseCount(item.id)+" recorded match uses"}</p>
+      <p class="desk-message">${esc(label)} · ${!context && item.voltage && !item.nextStartVoltage ? "Last measured "+esc(item.voltage)+" V · " : ""}${inUse ? "In use · " : ""}${batteryUseCount(item.id)} recorded match uses</p>
       ${inUse ? "" : `<div class="pit-status-row">${chips(BATTERY_STATUS_UI, item.status)}</div>`}
       ${history.length ? `<details class="battery-history"><summary>Match history (${history.length})</summary><ul>${history.map(({match,log})=>`<li>${esc(match.label)} · ${esc(log.startVoltage)} → ${esc(log.endVoltage||"Pending")} V</li>`).join("")}</ul></details>` : ""}
     </div>`;

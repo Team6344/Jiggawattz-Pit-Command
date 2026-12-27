@@ -11,7 +11,7 @@ beforeEach(() => {
 function mount() {
   const el = document.createElement("div");
   document.body.appendChild(el);
-  createPitNotesCard().render(el, {}, { getCardSettings: () => ({}) });
+  createPitNotesCard().render(el, {}, { getCardSettings: () => ({}), getConfig: () => false });
   return el;
 }
 it("preserves named records, status and voltage and selects known batteries", () => {
@@ -26,6 +26,17 @@ it("preserves named records, status and voltage and selects known batteries", ()
   expect(el.querySelector(".batt-id").textContent).toBe("Dr. Emmett Brown");
   expect(el.querySelector("[data-start-voltage]").value).toBe("");
   expect(el.querySelector("[data-end-voltage]").disabled).toBe(true);
+  expect(el.querySelectorAll(".pit-card input[inputmode=decimal]")).toHaveLength(2);
+  expect(el.querySelector('[data-field="cycles"]')).toBeNull();
+  expect(el.querySelector(".battery-flag").textContent).toBe("Flag");
+  expect(el.querySelector("[data-end-voltage]").placeholder).toBe("Not recorded");
+  expect(el.textContent).toContain("0 recorded match uses");
+  el.querySelector(".battery-flag input").click();
+  expect(loadNotes().batteries[0].flagged).toBe(true);
+  expect(availableBatteries().some(b=>b.id===battery.id)).toBe(false);
+  el.querySelector(".battery-flag input").click();
+  expect(loadNotes().batteries[0].flagged).toBe(false);
+
   expect(el.textContent).toContain("Last measured 12.6 V");
   el.querySelector(".batt-id").click();
   el.querySelector("[data-battery-names]").value = "The Doc";
