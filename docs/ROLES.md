@@ -129,3 +129,20 @@ merge waits while this short confirmation is open, avoiding interruption.
 If the ending is still pending, the message names the exact match and pack;
 Electrical should save that match's reading and sync again. Junction authority
 is refreshed after page reloads.
+
+### Beta 4 status outline and sync cadence
+
+The app border is orange while the current role sign-off is pending, green
+once that role has a valid saved signature, and neutral if no upcoming
+match exists. Mechanical, Electrical and Controls each turn green for
+their own sign-off even while other roles remain pending; Drive and Admin
+require overall readiness. An invalidated sign-off or a new unsigned
+match returns the outline to orange. The border is display-only and follows
+persisted local or synchronized records even in the full-screen field/CAD
+view. Android draws the border around the app including its native toolbar.
+
+Saved record changes immediately wake EC auto-sync (subject to current
+editing, connection availability, conflict and retry gates). Idle ECs
+probe the Junction one second after the previous exchange, with one-minute
+full reconciliation and unchanged failure backoff. CJ changes reach ECs on
+their next probe. Verify with the physical tablets before promotion.

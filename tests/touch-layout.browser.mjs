@@ -223,6 +223,7 @@ try {
     // Q3 is a clean match. Exercise every device role in the actual app
     // (the simultaneous four-peer convergence test runs separately).
     await role("mechanical");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.match(await page.locator("#pitCrewRoleBadge").innerText(),/Mechanical/);
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),2);
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).count(),0);
@@ -253,9 +254,12 @@ try {
     await page.getByLabel("Mechanical inspection",{exact:true}).check();
     await page.getByLabel("Bumpers and inspection",{exact:true}).check();
     await signRole("Mechanical","ME");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
+    assert.match(await page.locator("html").evaluate(el=>window.getComputedStyle(el,"::after").boxShadow),/rgb\(54, 212, 106\)/);
     assert.match(await page.locator('[data-crew-role="mechanical"]').innerText(),/✓ ME/);
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
     await role("electrical");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["batteries"]);
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
     await page.getByRole("button",{name:"Ready",exact:true}).click();
@@ -264,6 +268,7 @@ try {
     await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
     await page.getByLabel("Electrical / battery",{exact:true}).check();
     await signRole("Electrical","EL");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="electrical"]').innerText(),/✓ EL/);
     await role("controls");
     assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["checkins"]);
@@ -274,8 +279,10 @@ try {
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
     await page.getByLabel("Software & controls",{exact:true}).check();
     await signRole("Controls","CO");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="controls"]').innerText(),/✓ CO/);
     await role("drive");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["field"]);
     assert.equal(await page.getByLabel("Match battery",{exact:true}).count(),0);
     assert.ok(await page.locator(".desk-battery-summary").isVisible());
@@ -296,9 +303,11 @@ try {
     assert.match(await page.locator(".event-desk > .desk-message").last().innerText(),/Central Junction/);
     await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"junction",age:0}));
     await signRole("Drive team","DR");
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await role("mechanical");
     await page.getByLabel("Mechanical inspection",{exact:true}).uncheck();
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
     await page.getByLabel("Mechanical inspection",{exact:true}).check();
     await signRole("Mechanical","M2");
@@ -345,6 +354,7 @@ try {
     await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
     await completion.getByRole("button",{name:"Complete & next match",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q4/);
+    assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);
     await context.close();

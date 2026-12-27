@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
-    private LinearLayout bar;
+    private LinearLayout bar,base;
     private GridLayout toolbar;
     private Button[] toolbarButtons;
     private TextView toolbarStatus;
@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
+        base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
         base.setBackgroundColor(Color.rgb(16,19,36));
         // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
         // to the native shell, so the toolbar is not behind the status bar.
@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){if(touchSizePort!=null){touchSizePort.close();touchSizePort=null;}setRoleBorder("idle");}
             @Override public void onPageFinished(WebView view,String url) {
                 sendNativeLayout();
                 connectTouchSize(url);
@@ -173,8 +174,16 @@ public class MainActivity extends Activity {
         web.post(() -> { if(web!=null) web.evaluateJavascript(script,null); });
     }
 
-    // UI-only message channel, delivered to the bundled, exact origin.
-    // No JavaScript interface, Bluetooth or storage access is exposed.
+    private void setRoleBorder(String state){
+        if(base==null)return;
+        int color="signed".equals(state)?Color.rgb(54,212,106):"pending".equals(state)?Color.rgb(244,119,33):Color.TRANSPARENT;
+        if(color==Color.TRANSPARENT){base.setForeground(null);return;}
+        GradientDrawable border=new GradientDrawable();border.setColor(Color.TRANSPARENT);border.setStroke(dp(6),color);
+        base.setForeground(border);
+    }
+    // Message channel delivered to the bundled, exact origin. The wake hint
+    // only asks the existing scheduler to inspect saved revisions; it cannot
+    // enable sync, change peers, bypass backoff or supply records.
     private void connectTouchSize(String url) {
         if(!url.startsWith(ROOT))return;
         if(touchSizePort!=null)touchSizePort.close();
@@ -184,6 +193,8 @@ public class MainActivity extends Activity {
             @Override public void onMessage(WebMessagePort port,WebMessage message){
                 if(port!=touchSizePort)return;
                 String size=message.getData();
+                if("records:changed".equals(size)){if(bluetoothSync!=null)bluetoothSync.wakeForLocalChange();return;}
+                if("signoff:pending".equals(size)||"signoff:signed".equals(size)||"signoff:idle".equals(size)){setRoleBorder(size.substring(8));return;}
                 if("fullscreen:on".equals(size)||"fullscreen:off".equals(size)){crewFullscreen="fullscreen:on".equals(size);updateBarVisibility();return;}
                 int target="extra-large".equals(size)?64:"large".equals(size)?56:"standard".equals(size)?48:0;
                 if(target!=0&&target!=touchTarget){touchTarget=target;layoutToolbar();}

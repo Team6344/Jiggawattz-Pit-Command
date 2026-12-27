@@ -3,21 +3,20 @@ package org.team6344.pitcommand;
 
 /** Foreground-only scheduler; timestamps use elapsed realtime, not wall time. */
 final class SyncCadence {
-    // Lab 1.2: use sub-second foreground polling/quiet period and a 1.6 s idle check, without shortening failure backoffs or
-    // changing the full-reconciliation deadline or Bluetooth timeouts.
-    static final long POLL_INTERVAL=800, DEBOUNCE=800, CHECK_INTERVAL=1600, FULL_INTERVAL=60000, MAX_BACKOFF=60000;
-    private String observed="", confirmed="";
-    private long stableSince, lastSuccess=-FULL_INTERVAL, lastCheck=-CHECK_INTERVAL, retryAfter;
+    // Saved local revisions wake the scheduler immediately. Idle revision
+    // checks run once per second; full reconciliation and failure backoff stay.
+    static final long POLL_INTERVAL=1000, CHECK_INTERVAL=1000, FULL_INTERVAL=60000, MAX_BACKOFF=60000;
+    private String confirmed="";
+    private long lastSuccess=-FULL_INTERVAL, lastCheck=-CHECK_INTERVAL, retryAfter;
     private int failures;
     private boolean conflict;
     void reset(String acknowledged,long now){
-        confirmed=acknowledged==null?"":acknowledged;observed="";stableSince=now;
+        confirmed=acknowledged==null?"":acknowledged;
         lastSuccess=now-FULL_INTERVAL;lastCheck=now-CHECK_INTERVAL;retryAfter=now;failures=0;conflict=false;
     }
     boolean observe(String revision,boolean editing,long now){
-        if(!revision.equals(observed)){observed=revision;stableSince=now;}
-        if(conflict||editing||now<retryAfter||now-stableSince<DEBOUNCE)return false;
-        return !observed.equals(confirmed)||now-lastCheck>=CHECK_INTERVAL;
+        if(conflict||editing||now<retryAfter)return false;
+        return pending(revision)||now-lastCheck>=CHECK_INTERVAL||now-lastSuccess>=FULL_INTERVAL;
     }
     void success(String revision,long now){
         confirmed=revision;lastSuccess=now;checked(now);conflict=false;

@@ -43,7 +43,7 @@ final class BluetoothSync {
     private final JunctionClock junctionClock=new JunctionClock();
     private volatile Session running;
     private volatile HubLoop hub;
-    private boolean configureAfterPermission,foreground=false,pollInFlight=false,autoPausedForConflict=false;
+    private boolean configureAfterPermission,foreground=false,pollInFlight=false,autoPausedForConflict=false,wakePending=false;
     private int generation=0;
     private String lastRevision="", stateHint="", lastError="", pollHint="Waiting for app";
     private long lastAttempt=0,lastAuthorityPublish=0;
@@ -240,7 +240,7 @@ final class BluetoothSync {
     }
     private void confirmAuto(){
         new AlertDialog.Builder(activity).setTitle("Enable automatic sync?")
-            .setMessage("Only while JiggaGrid is open. Saved edits trigger a short delayed Bluetooth exchange with the Central Junction; occasional refreshes fetch changes from other tablets. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
+            .setMessage("Only while JiggaGrid is open. Saved edits request an immediate Bluetooth exchange with the Central Junction; one-second idle checks fetch remote changes. Conflicts pause auto-sync until you tap Sync. You can turn it off in Sync settings. Enable only where event rules permit.")
             .setPositiveButton("Enable",(d,w)->{
                 prefs().edit().putBoolean("peerAuto",true).putBoolean("peerConflictPending",false).apply();
                 cadence.reset(prefs().getString("peerAckRevision",""),SystemClock.elapsedRealtime());autoPausedForConflict=false;stateHint="Auto sync on";pollHint="Waiting for app";updateStatus();
@@ -275,20 +275,26 @@ final class BluetoothSync {
     private void message(String title,String body){
         if(foreground&&!activity.isFinishing())new AlertDialog.Builder(activity).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();
     }
-    void resume(){foreground=true;generation++;publishClock();main.removeCallbacks(pollTask);main.postDelayed(pollTask,SyncCadence.POLL_INTERVAL);updateStatus();}
+    private void schedulePoll(long delay){main.removeCallbacks(pollTask);if(foreground)main.postDelayed(pollTask,delay);}
+    void wakeForLocalChange(){
+        if(!foreground||!autoMode())return;
+        if(running!=null||pollInFlight){wakePending=true;return;}
+        schedulePoll(0);
+    }
+    void resume(){foreground=true;generation++;publishClock();schedulePoll(0);updateStatus();}
     void pause(){
-        foreground=false;generation++;pollInFlight=false;main.removeCallbacks(pollTask);stopHub();Session s=running;if(s!=null)s.cancel();
+        foreground=false;generation++;pollInFlight=false;wakePending=false;main.removeCallbacks(pollTask);stopHub();Session s=running;if(s!=null)s.cancel();
     }
     void cancel(){pause();}
     private void poll(){
         if(!foreground)return;
-        main.postDelayed(pollTask,SyncCadence.POLL_INTERVAL);
+        schedulePoll(SyncCadence.POLL_INTERVAL);
         // The Junction does not run spoke auto-polls. Refresh its authoritative
         // role message after a WebView reload or foreground transition.
         if(hubMode()&&SystemClock.elapsedRealtime()-lastAuthorityPublish>=2400)publishClock();
         if(!autoMode()||running!=null||hub!=null||pollInFlight)return;
         if(!permitted()){pollHint="Nearby devices permission missing";updateStatus();return;}
-        final int pollGeneration=generation;pollInFlight=true;
+        final int pollGeneration=generation;pollInFlight=true;wakePending=false;
         web.evaluateJavascript("window.PitCommandPeerInfo ? JSON.stringify(window.PitCommandPeerInfo()) : null",raw->{
             if(pollGeneration!=generation)return;pollInFlight=false;
             if(!foreground||!autoMode()||running!=null||hub!=null)return;
@@ -306,6 +312,7 @@ final class BluetoothSync {
                     updateStatus();
                 }
             }catch(Exception e){pollHint="App not ready";lastError=e.getClass().getSimpleName();updateStatus();}
+            finally{if(wakePending&&running==null){wakePending=false;schedulePoll(0);}}
         });
     }
     private void start(BluetoothAdapter adapter,BluetoothDevice peer,boolean listen,boolean automatic){
@@ -594,6 +601,13 @@ final class BluetoothSync {
                         if(!automatic&&!remoteAuto&&!hubSession&&foreground)message("Sync not confirmed",reason+(saved?"\n\nThis tablet saved the records. Run sync again to finish.":"\n\nThis tablet did not confirm a saved merge. Run sync again or review records."));
                     }
                     updateStatus();
+                    // The next idle check is one second after completion.
+                    // A saved local edit during an in-flight exchange wakes
+                    // the scheduler sooner; backoff/permission gates still apply.
+                    if(!hubSession&&foreground&&autoMode()){
+                        boolean immediate=wakePending;wakePending=false;
+                        schedulePoll(immediate?0:SyncCadence.CHECK_INTERVAL);
+                    }
                 });
             }
         }

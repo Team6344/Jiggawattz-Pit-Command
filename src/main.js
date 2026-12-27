@@ -30,6 +30,7 @@ import { createStatsCard } from "./cards/builtin/statsCard.js";
 import { installSidewaysWheel } from "./cards/builtin/autoScroll.js";
 import { installNotificationBridge } from "./core/notifications.js";
 import { installCrewFullscreen } from "./ui/crewFullscreen.js";
+import { installRoleStatus } from "./app/roleStatus.js";
 import { startClock } from "./app/clock.js";
 import { installTeamDataBridge, restoreSnapshot, startPolling } from "./app/polling.js";
 import { initConnectionStatus } from "./app/connectionStatus.js";
@@ -69,6 +70,7 @@ function start() {
   loadSettings();
   setupSettingsListeners();
   setupHeader();
+  installRoleStatus();
   installLegalNotices();
   installSidewaysWheel(document.getElementById("container"));
   initOrientation();

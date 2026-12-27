@@ -9,7 +9,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0 Lab Beta 3 — role-based pit crew (test only)
+## JiggaGrid 2.0 Lab Beta 4 — role-based pit crew (test only)
 
 This branch experiments with tablet-local Admin, Mechanical, Electrical,
 Controls and Drive Team roles with focused tools, offline field imagery and direct local 3D model access. It uses a separate Android package and Bluetooth
@@ -48,7 +48,7 @@ guide](docs/DEVELOPMENT.md).
 - Adjustable Standard/Large/Extra Large touch controls; compact header and match panel, with event settings and schedule actions moved out of the main work area.
 - Named battery roster and manual rotation: save actual starting voltage before selecting a battery, record ending voltage on match completion or in Batteries, then explicitly mark Ready after charging. Retain per-match history and export it as CSV for analysis.
 - Removed unused inherited setup/rotation/provider features; optional TBA schedule import, CSV/JSON picker and planned Statbotics placeholder remain.
-- Foreground Bluetooth check cadence: 0.8-second poll/quiet period and 1.6-second idle revision checks; full reconciliation and failure backoff remain unchanged. Actual two-tablet faster sync was confirmed.
+- Foreground Bluetooth check cadence: saved edits wake the scheduler immediately, one-second idle revision checks, one-minute full reconciliation; failure backoff and active-entry protection retained. Beta 4 timing needs physical validation.
 - Central Junction is the offline app time authority. Conduit corrects its own displayed app clock and new match/battery timestamps over Bluetooth; Android clock is not modified. See the sync guide for time setup and holdover behavior.
 - Physical two-tablet testing is the supported deployment scope. Multi-Conduit, extended shift power/range, and field-specific time-offset verification should be tested before competition. Role-based pit crew sign-offs are a separate planned 2.0 beta; retirement diagnostics and training documentation are future enhancements.
 
