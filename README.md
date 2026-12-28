@@ -13,6 +13,10 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
+## JiggaGrid 2.1.0-beta.4
+
+Signing-only Lab update. New dedicated signing certificate; export and verify any useful test records before uninstalling the old Lab app once, then install this APK, import the backup if needed, and reconfigure role and pairing. Stable JiggaGrid 2.0.0 uses a separate package and is unaffected. No functional, Bluetooth transport or branding changes from Beta 3.
+
 ## JiggaGrid 2.1.0-beta.3
 
 - Delta-first persistent Bluetooth: first/reconnect/manual exchange uses full snapshots; negotiated peers then send changed causal records (including deletions) or an empty delta for minute reconciliation. Full fallback when smaller. Per-connection baselines are acknowledged only after durable apply and discarded on disconnect; no changes to merge/conflict semantics. Update all Lab tablets together for bandwidth savings; older peers use full frames.
