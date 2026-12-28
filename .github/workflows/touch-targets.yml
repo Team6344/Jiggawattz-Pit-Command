@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [development]
   push:
-    branches: [feature/v2-role-based-pit]
+    branches: [feature/v2-role-based-pit, feature/v2.1-branding-idle-dimming]
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run lint
-      - run: APP_VERSION=2.0.0 npm run build
+      - run: APP_VERSION=$(node -p "require('./package.json').version") npm run build
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/touch-layout.browser.mjs
