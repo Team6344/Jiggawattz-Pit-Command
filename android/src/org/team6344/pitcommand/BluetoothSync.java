@@ -129,7 +129,7 @@ final class BluetoothSync {
         String text;
         if(hubMode()){
             syncButton.setText(hub==null?"Start Junction":hub.stopped?"Stopping Junction…":"Stop Junction");
-            text=hub==null?"Junction paused":hub.stopped?"Junction stopping":hub.active!=null?"Junction syncing":hub.listener==null?"Junction starting":"Junction ready";
+            text=hub==null?"Junction paused":hub.stopped?"Junction stopping":hub.listener.retrying()?hub.listenerHint():hub.active!=null?"Junction syncing":!hub.listener.listening()?"Junction starting":"Junction ready";
             text+=" · "+approved().size()+"/3 approved"+(hub!=null?" · "+hub.connectedCount()+" connected":"");
             if(!stateHint.isEmpty())text+=" · "+stateHint;
         }else{
@@ -148,7 +148,8 @@ final class BluetoothSync {
         try{BluetoothAdapter a=adapter();if(a!=null)bluetooth=!permitted()?"Permission needed":a.isEnabled()?"On":"Off";}catch(SecurityException ignored){}
         String details="This tablet: "+localName()+" #"+localId+"\nRole: "+role()+"\nBluetooth: "+bluetooth+"\n";
         if(hubMode()){
-            details+="Listener: "+(hub==null?"Stopped":hub.stopped?"Stopping":hub.listener==null?"Starting":"Ready")+"\nApproved: "+approved().size()+"\n";
+            details+="Listener: "+(hub==null?"Stopped":hub.stopped?"Stopping":hub.listener.retrying()?hub.listenerHint():hub.listener.listening()?"Ready":"Starting")+"\nApproved: "+approved().size()+"\n";
+            details+=connectionLog.listenerSummary(SystemClock.elapsedRealtime())+"\n";
             try{BluetoothAdapter a=adapter();if(a!=null&&permitted())for(BluetoothDevice d:bonded(a))if(approved().contains(d.getAddress()))details+=label(d)+" · "+syncTime(prefs().getLong("peerLast:"+d.getAddress(),0))+"\n";}catch(SecurityException ignored){}
         }else details+="Partner: "+peerName()+"\nAutomatic sync: "+(autoMode()?"Enabled":"Disabled")+"\nScheduler: "+pollHint+"\n";
         details+=clockDetails()+"\n";
@@ -295,7 +296,7 @@ final class BluetoothSync {
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Junction connection test").setView(panel).setNegativeButton("Close",null).create();
         Runnable refresh=new Runnable(){public void run(){
             if(!dialog.isShowing())return;
-            details.setText((hub==null?"Junction stopped — return to dashboard to Start Junction.\n":"Junction "+hub.connectedCount()+"/"+approved().size()+" linked.\n")+connectionLog.summary(SystemClock.elapsedRealtime(),diagnosticPeers()));
+            details.setText((hub==null?"Junction stopped — return to dashboard to Start Junction.\n":"Junction "+hub.connectedCount()+"/"+approved().size()+" linked. "+(hub.stopped?"Stopping":hub.listener.retrying()?hub.listenerHint():hub.listener.listening()?"Listener ready":"Listener starting")+"\n")+connectionLog.summary(SystemClock.elapsedRealtime(),diagnosticPeers()));
             record.setText(connectionLog.recording()?"Stop test":connectionLog.hasLog()?"Start new test (replaces previous log)":"Start test");
             record.setEnabled(hub!=null||connectionLog.recording());
             export.setEnabled(connectionLog.hasLog()&&!connectionLog.recording());
@@ -363,6 +364,7 @@ final class BluetoothSync {
         if(hubMode()){
             if(SystemClock.elapsedRealtime()-lastAuthorityPublish>=2400)publishClock();
             HubLoop owner=hub;
+            if(owner!=null&&owner.listener.retrying()){updateStatus();schedulePoll(Math.max(100,Math.min(1000,owner.listener.retryRemaining())));}
             if(owner!=null)for(PersistentLink link:owner.links.values())link.checkIdle();
             if(owner!=null&&!pollInFlight){
                 final int g=generation;pollInFlight=true;
@@ -425,42 +427,77 @@ final class BluetoothSync {
         final BluetoothAdapter adapter;final Set<String> allowed;
         final ConcurrentHashMap<String,PersistentLink> links=new ConcurrentHashMap<>();
         final ReentrantLock mergeGate=new ReentrantLock(true);
-        volatile boolean stopped;volatile BluetoothServerSocket listener;volatile Session active;
+        volatile boolean stopped;volatile Session active;
+        final JunctionListener<BluetoothSocket> listener;
         volatile String revision="";
-        HubLoop(BluetoothAdapter adapter,Set<String> allowed){this.adapter=adapter;this.allowed=allowed;}
+        HubLoop(BluetoothAdapter adapter,Set<String> allowed){
+            this.adapter=adapter;this.allowed=allowed;
+            listener=new JunctionListener<>(new JunctionListener.Driver<BluetoothSocket>(){
+                public JunctionListener.Acceptor<BluetoothSocket> open()throws Exception{
+                    if(!permitted())throw new IOException("Nearby devices permission missing");
+                    if(!adapter.isEnabled())throw new IOException("Bluetooth is off");
+                    BluetoothServerSocket server=adapter.listenUsingRfcommWithServiceRecord("JiggaGrid persistent sync",service());
+                    return new JunctionListener.Acceptor<BluetoothSocket>(){
+                        public BluetoothSocket accept()throws IOException{return server.accept();}
+                        public void close()throws IOException{server.close();}
+                    };
+                }
+                public void attempting(){main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                    connectionLog.listenerAttempt(SystemClock.elapsedRealtime(),System.currentTimeMillis());updateStatus();
+                }});}
+                public void listening(){main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                    connectionLog.listenerReady(SystemClock.elapsedRealtime(),System.currentTimeMillis());updateStatus();schedulePoll(0);
+                }});}
+                public void accepted(BluetoothSocket incoming)throws Exception{acceptPeer(incoming);}
+                public void peerFailure(BluetoothSocket incoming,Exception error){
+                    final String reason="Incoming Conduit rejected: "+(error.getMessage()==null?"Peer setup failed":error.getMessage());
+                    main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                        connectionLog.listenerPeerFailure(SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason);
+                        recordFailure(reason);updateStatus();
+                    }});
+                }
+                public void recovering(String stage,Exception error,long delay){
+                    final String reason=stage+": "+(error.getMessage()==null?"Bluetooth listener stopped":error.getMessage());
+                    main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                        connectionLog.listenerRetry(SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason,delay);
+                        recordFailure(reason);updateStatus();schedulePoll(0);
+                    }});
+                }
+            });
+        }
+        String listenerHint(){return "Junction listener retry in "+((listener.retryRemaining()+999)/1000)+" s";}
         int connectedCount(){int count=0;for(PersistentLink link:links.values())if(link.connected)count++;return count;}
         void announce(String next){
             if(next==null||next.isEmpty()||next.equals(revision))return;
             revision=next;for(PersistentLink link:links.values())link.notice(next);
         }
+        void acceptPeer(BluetoothSocket incoming)throws Exception{
+            if(stopped||!foreground){incoming.close();return;}
+            BluetoothDevice peer=incoming.getRemoteDevice();
+            if(!allowed.contains(peer.getAddress())||peer.getBondState()!=BluetoothDevice.BOND_BONDED){
+                incoming.close();main.post(()->{if(hub==this&&!stopped&&foreground){
+                    String reason="Unapproved or unpaired tablet rejected";
+                    connectionLog.listenerPeerFailure(SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason);
+                    recordFailure(reason);stateHint="Unapproved tablet rejected";updateStatus();
+                }});return;
+            }
+            String address=peer.getAddress();PersistentLink link=new PersistentLink(adapter,peer,this,incoming);
+            PersistentLink old=links.put(address,link);
+            try{
+                if(old!=null)old.stop();
+                if(stopped||!foreground){links.remove(address,link);link.stop();return;}
+                new Thread(link,"pit-persistent-junction-peer").start();
+            }catch(Exception error){links.remove(address,link);link.stop();throw error;}
+        }
         void stop(){
-            stopped=true;
+            stopped=true;listener.stop();
             for(PersistentLink link:links.values())link.stop();
-            BluetoothServerSocket l=listener;if(l!=null)try{l.close();}catch(IOException ignored){}
         }
         public void run(){
-            String problem="";
-            try{
-                listener=adapter.listenUsingRfcommWithServiceRecord("JiggaGrid persistent sync",service());
-                if(stopped){listener.close();return;}
-                main.post(()->{if(hub==this){updateStatus();schedulePoll(0);}});
-                while(!stopped){
-                    BluetoothSocket incoming=listener.accept();
-                    if(stopped){incoming.close();break;}
-                    BluetoothDevice peer=incoming.getRemoteDevice();
-                    if(!allowed.contains(peer.getAddress())||peer.getBondState()!=BluetoothDevice.BOND_BONDED){
-                        incoming.close();main.post(()->{if(hub==this){recordFailure("Unapproved or unpaired tablet rejected");stateHint="Unapproved tablet rejected";updateStatus();}});continue;
-                    }
-                    PersistentLink link=new PersistentLink(adapter,peer,this,incoming);
-                    PersistentLink old=links.put(peer.getAddress(),link);
-                    if(old!=null)old.stop();
-                    if(stopped){link.stop();break;}
-                    new Thread(link,"pit-persistent-junction-peer").start();
-                }
-            }catch(Exception e){if(!stopped)problem=e.getMessage()==null?"Bluetooth listener stopped":e.getMessage();}
+            try{listener.run();}
             finally{
-                stop();final String reason=problem;
-                main.post(()->{if(hub==this){hub=null;stateHint=reason.isEmpty()?"":"Junction unavailable";if(!reason.isEmpty())recordFailure(reason);updateStatus();if(!reason.isEmpty()&&foreground)message("Junction unavailable",reason);}});
+                stop();
+                main.post(()->{if(hub==this){hub=null;stateHint="";updateStatus();}});
             }
         }
     }

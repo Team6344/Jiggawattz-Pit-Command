@@ -13,6 +13,10 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
+## JiggaGrid 2.1.0-beta.5
+
+Junction listener recovery only. The existing manually started foreground Junction reopens failed RFCOMM listening sockets after 2, 4, 8, then 15 seconds (capped). Healthy connected Conduits and causal records remain intact when Android allows their sockets to survive. Manual Stop and app background cancel pending retries; rejected peer setup is isolated. Junction status and connection CSV show listener attempts/readiness/retries and last listener error. No new wire protocol or record format; signed with the same Beta 4 Lab key. Physical out-of-range/listener failure and multi-tablet endurance remain release gates.
+
 ## JiggaGrid 2.1.0-beta.4
 
 Signing-only Lab update. New dedicated signing certificate; export and verify any useful test records before uninstalling the old Lab app once, then install this APK, import the backup if needed, and reconfigure role and pairing. Stable JiggaGrid 2.0.0 uses a separate package and is unaffected. No functional, Bluetooth transport or branding changes from Beta 3.

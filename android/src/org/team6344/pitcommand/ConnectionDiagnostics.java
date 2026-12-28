@@ -11,6 +11,29 @@ final class ConnectionDiagnostics {
     private final ArrayDeque<String> events=new ArrayDeque<>();
     private long sequence=0,start=-1,end=-1,dropped=0;
     private boolean recording=false;
+    private long listenerAttempts=0,listenerReady=0,listenerRetries=0,listenerPeerFailures=0;
+    private long lastListenerAttempt=-1,lastListenerReady=-1,lastListenerFailure=-1;
+    private String listenerError="";
+    synchronized void listenerAttempt(long now,long wall){
+        listenerAttempts++;lastListenerAttempt=now;add(wall,now,"Junction","listener_attempt","Opening RFCOMM listener");
+    }
+    synchronized void listenerReady(long now,long wall){
+        listenerReady++;lastListenerReady=now;add(wall,now,"Junction","listener_ready","RFCOMM listener ready");
+    }
+    synchronized void listenerRetry(long now,long wall,String reason,long delay){
+        listenerRetries++;lastListenerFailure=now;listenerError=reason;
+        add(wall,now,"Junction","listener_retry","Retry ms: "+delay+" · "+reason);
+    }
+    synchronized void listenerPeerFailure(long now,long wall,String reason){
+        listenerPeerFailures++;add(wall,now,"Junction","incoming_peer_rejected",reason);
+    }
+    private String listenerCounts(){
+        return "Listener attempts: "+listenerAttempts+" · ready: "+listenerReady+" · retries: "+listenerRetries+" · incoming rejected: "+listenerPeerFailures;
+    }
+    synchronized String listenerSummary(long now){
+        return listenerCounts()+"\nLast listener attempt: "+age(lastListenerAttempt,now)+" · ready: "+age(lastListenerReady,now)
+            +"\nLast listener error: "+(listenerError.isEmpty()?"None":age(lastListenerFailure,now)+" · "+listenerError);
+    }
     private static final class Peer {
         String label; long token,connectedAt=-1,lastHeartbeat=-1,lastSync=-1,lastActivity=-1,maxGap=0;
         long connects=0,drops=0,heartbeats=0,syncs=0,lastDuration=-1,failed=0;
@@ -59,9 +82,10 @@ final class ConnectionDiagnostics {
         if(recording)return;
         events.clear();dropped=0;start=now;end=-1;recording=true;
         add(wall,now,"Junction","test_start","Existing links recorded below");
+        add(wall,now,"Junction","listener_baseline",listenerCounts());
         for(String id:approved){Peer p=peers.get(id);if(p!=null)event(wall,now,id,p,"baseline",p.online?"Connected; uptime ms: "+Math.max(0,now-p.connectedAt):"Disconnected");}
     }
-    synchronized void stop(long now,long wall){if(!recording)return;for(Map.Entry<String,Peer> entry:peers.entrySet())event(wall,now,entry.getKey(),entry.getValue(),"final_counters","Cumulative complete framed bytes");add(wall,now,"Junction","test_stop","");recording=false;end=now;}
+    synchronized void stop(long now,long wall){if(!recording)return;for(Map.Entry<String,Peer> entry:peers.entrySet())event(wall,now,entry.getKey(),entry.getValue(),"final_counters","Cumulative complete framed bytes");add(wall,now,"Junction","listener_final",listenerCounts());add(wall,now,"Junction","test_stop","");recording=false;end=now;}
     synchronized boolean recording(){return recording;}
     synchronized boolean hasLog(){return start>=0;}
     private static String duration(long ms){if(ms<0)return "—";long s=ms/1000;return s/3600+"h "+(s%3600)/60+"m "+s%60+"s";}
@@ -72,6 +96,7 @@ final class ConnectionDiagnostics {
         if(start>=0)b.append(" · ").append(duration(Math.max(0,(recording?now:end)-start))).append(" · ").append(events.size()).append(" logged events");
         if(dropped>0)b.append(" · ").append(dropped).append(" oldest entries discarded");
         b.append("\nActive Bluetooth Classic RSSI: unavailable through Android's connected socket API. Link health is measured using received heartbeat activity, not RF signal strength.\n");
+        b.append(listenerSummary(now)).append("\n");
         if(approved.isEmpty())return b.append("\nNo approved Conduit tablets.").toString();
         for(Map.Entry<String,String> entry:approved.entrySet()){
             Peer p=peers.get(entry.getKey());b.append("\n").append(entry.getValue()).append("\n");
