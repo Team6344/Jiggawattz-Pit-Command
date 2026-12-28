@@ -5,7 +5,8 @@ import { config } from "../../config.js";
 import { getFieldImage, getFieldImageById } from "../data/fieldImage.js";
 import { allianceTeams,opponentTeams,emptyRobots,emptyFieldPlan,normalizeFieldPlan,quantizePoint,reducePath,robotFootprintPixels,rotateRobotHeading,ROBOT_ROTATION_STEP,OPPONENT_PATH_POINTS,FIELD_PLAN_POINTS,stationAnchors } from "../data/fieldPlan.js";
 import { getFieldMatchState,saveMatchFieldPlan,saveMatchStations } from "../cards/builtin/eventDeskCard.js";
-import { PIT_RECORDS_EVENT } from "../core/storage.js";
+import { FIELD_HISTORY_KEY,reconcileFieldHistory,fieldHistoryStep,recordFieldHistory } from "../data/fieldHistory.js";
+import { PIT_RECORDS_EVENT,readJson,writeJson,removeKey } from "../core/storage.js";
 import { EVENT_DESK_KEY } from "../data/batteryWorkflow.js";
 const COLORS=["#ff9f38","#5ce2ff","#f6ff76","#ff7799","#c4a2ff","#96ee9f"];
 const same=(a,b)=>JSON.stringify(a||null)===JSON.stringify(b||null);
@@ -34,18 +35,19 @@ export function mountFieldPlanner(panel,label,image,credit){
   const rotateRight=button("⟳ 15°",()=>editRobot(r=>rotateRobotHeading(r,ROBOT_ROTATION_STEP)));
   rotateRight.setAttribute("aria-label","Rotate robot right 15 degrees");
   const headingText=el("span","field-plan-angle");headingText.setAttribute("aria-label","Selected robot heading");
-  const undoButton=button("Undo",undo);
+  const undoButton=button("Undo",()=>travel(-1));
+  const redoButton=button("Redo",()=>travel(1));
   const clearRobot=button("Clear robot",()=>editRobot(r=>{r.start=null;r.path=[];delete r.heading;}));
   const clearAll=button("Clear plan",()=>{
-    if(selectedId||!view||!plan||!window.confirm("Clear this match’s entire field plan?"))return;
+    if(!historyAllowed()||!plan||!window.confirm("Clear this match’s entire field plan? You can Undo this."))return;
     commit(null);
   });
   function button(text,action){const b=el("button","desk-button",text);b.type="button";b.addEventListener("click",action);return b;}
-  tools.append(startMode,drawMode,rotateLeft,rotateRight,headingText,undoButton,clearRobot,clearAll);
+  tools.append(startMode,drawMode,rotateLeft,rotateRight,headingText,undoButton,redoButton,clearRobot,clearAll);
   toolbar.append(matchSelect,stationButton,sideToggle,teamsRow,tools,status);
   stage.append(image,overlay);panel.append(toolbar,stage,credit);
   let selectedId="",selectedRobot=0,mode="start",view=null,plan=null,field=null,currentField=null;
-  let editable=false,disposed=false,generation=0,fingerprint="",undoStack=[],saving=false,gesture=null,notice="";
+  let editable=false,disposed=false,generation=0,fingerprint="",history=readJson(FIELD_HISTORY_KEY),saving=false,gesture=null,notice="";
   const teamButtons=COLORS.map((color,i)=>{
     const b=button("",()=>{selectedRobot=i;notice="";renderControls();renderOverlay();});
     b.classList.add("field-plan-team");b.style.setProperty("--robot-color",color);teamsRow.append(b);return b;
@@ -91,6 +93,12 @@ export function mountFieldPlanner(panel,label,image,credit){
     dialog.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
     panel.append(dialog);if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
   }
+  const identity=m=>m?JSON.stringify([m.id,m.alliance,allianceTeams(m,config.teamNumber),opponentTeams(m)]):"";
+  function persistHistory(next){
+    history=next;
+    if(history)writeJson(FIELD_HISTORY_KEY,history);else removeKey(FIELD_HISTORY_KEY);
+  }
+  const historyAllowed=()=>!selectedId&&view&&["drive","all"].includes(loadRole())&&!gesture&&!saving;
   function renderControls(){
     const robots=robotsFor(), labels=robots.map(r=>r.team);
     const historical=Boolean(selectedId);
@@ -107,8 +115,9 @@ export function mountFieldPlanner(panel,label,image,credit){
     startMode.setAttribute("aria-pressed",String(mode==="start"));
     drawMode.setAttribute("aria-pressed",String(mode==="draw"));
     startMode.disabled=drawMode.disabled=clearRobot.disabled=!editable;
-    clearAll.disabled=historical||!view||!plan;
-    undoButton.disabled=!editable||!undoStack.length;
+    clearAll.disabled=!historyAllowed()||!plan;
+    undoButton.disabled=!historyAllowed()||!fieldHistoryStep(history,-1);
+    redoButton.disabled=!historyAllowed()||!fieldHistoryStep(history,1);
     const placed=robots[selectedRobot]?.start;
     rotateLeft.disabled=rotateRight.disabled=!editable||!placed;
     headingText.textContent=placed?(robots[selectedRobot].heading||0)+"°":"—";
@@ -174,7 +183,7 @@ export function mountFieldPlanner(panel,label,image,credit){
     if(!gesture)return;
     const pointer=gesture.pointer;gesture=null;
     try{overlay.releasePointerCapture(pointer);}catch{/* pointer already released */}
-    panel.classList.remove("field-planning-drawing");renderOverlay();
+    panel.classList.remove("field-planning-drawing");renderControls();renderOverlay();
   }
   async function refresh(force=false){
     if(disposed)return;
@@ -185,7 +194,9 @@ export function mountFieldPlanner(panel,label,image,credit){
     const key=JSON.stringify([next.current?.id,nextView?.id,nextView?.label,nextView?.partners,nextView?.opponents,nextView?.alliance,nextView?.stations,nextPlan,next.history.map(m=>[m.id,m.label])]);
     if(!force&&key===fingerprint)return;
     if(view?.id!==nextView?.id)selectedRobot=0;
-    if(!saving&&(view?.id!==nextView?.id||!same(plan,nextPlan))){cancelGesture();undoStack=[];notice="";}
+    if(!saving&&(view?.id!==nextView?.id||!same(plan,nextPlan))){cancelGesture();notice="";}
+    const nextHistory=reconcileFieldHistory(history,identity(next.current),next.current?.fieldPlan);
+    if(nextHistory!==history)persistHistory(nextHistory);
     fingerprint=key;view=nextView;plan=nextPlan;editable=false;
     matchSelect.replaceChildren();
     const option=el("option","",next.current?"Current · "+next.current.label:"Current · No upcoming match");option.value="";matchSelect.append(option);
@@ -207,32 +218,33 @@ export function mountFieldPlanner(panel,label,image,credit){
     if(image.getAttribute("src")!==field.src)image.src=field.src;
     renderControls();positionOverlay();
   }
-  function commit(value,{fromUndo=false}={}){
+  function commit(value,{travelTo=null}={}){
     if(!view||selectedId)return;
     const normalized=normalizeFieldPlan(value);
-    const before=clone(plan);
+    const before=clone(plan),historyIndex=history?.index??0;
     if(same(before,normalized))return;
     // Ignore synchronous local storage events while saving; refresh once
     // when durable, so a pointer-up never overwrites a newer match.
     saving=true;
     const result=saveMatchFieldPlan(view.id,before,normalized||null);
     if(result.ok){
-      if(!fromUndo){undoStack.push(before);if(undoStack.length>12)undoStack.shift();}
-      notice=normalized?"Plan saved · review starting position and auton checks.":"Plan cleared · ready for a new sketch.";
+      persistHistory(travelTo||recordFieldHistory(reconcileFieldHistory(history,identity(view),before),normalized));
+      notice=travelTo?(travelTo.index<historyIndex?"Undo":"Redo")+" saved · review Drive checks.":normalized?"Plan saved · review starting position and auton checks.":"Plan cleared · Undo to recover it.";
       plan=normalized||null;
-    }else{notice=result.message;undoStack=[];}
-    refresh(true);saving=false;
+    }else{notice=result.message;}
+    saving=false;refresh(true);
   }
   function editRobot(fn){
     if(!editable||!field)return;
     const value=editPlan();
     fn(robotFor(value,selectedRobot));commit(value);
   }
-  function undo(){
-    if(!editable||!undoStack.length)return;
-    const before=undoStack.pop();commit(before,{fromUndo:true});
+  function travel(direction){
+    if(!historyAllowed())return;
+    const target=fieldHistoryStep(history,direction);
+    if(target)commit(target.snapshots[target.index],{travelTo:target});
   }
-  matchSelect.addEventListener("change",()=>{selectedId=matchSelect.value;matchSelect.blur();notice="";undoStack=[];refresh(true);});
+  matchSelect.addEventListener("change",()=>{selectedId=matchSelect.value;matchSelect.blur();notice="";refresh(true);});
   overlay.addEventListener("pointerdown",event=>{
     if(!editable||gesture||event.button>0||event.target.closest("[data-station]"))return;
     const p=quantizePoint(event.clientX,event.clientY,overlay.getBoundingClientRect());if(!p)return;

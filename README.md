@@ -9,12 +9,12 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0 Lab Beta 15 — role-based pit crew (test only)
+## JiggaGrid 2.0 Lab Beta 16 — role-based pit crew (test only)
 
-**Latest development build: 2.0.0-beta.15. Production remains 1.3.0 (two
+**Latest development build: 2.0.0-beta.16. Production remains 1.3.0 (two
 tablets).** The Lab app is separate from production and 1.x Lab, with its own
 package, data and Bluetooth service. Update every v2 Lab tablet together;
-Beta 15 isolates its expanded field plan and v5 backup format with a new Bluetooth service UUID. The Beta 14 persistent transport is unchanged. Earlier v2 Lab builds are incompatible.
+Beta 16 retains Beta 15’s Bluetooth UUID and v5 backup format. The persistent transport is unchanged; Beta 15 and 16 can exchange plans, but update every tablet for the same editing experience. Older Lab builds are incompatible.
 
 - Mechanical, Electrical, Controls and Drive Team each have dedicated
   checklists and tools; Admin can manage all roles.
@@ -23,7 +23,7 @@ Beta 15 isolates its expanded field plan and v5 backup format with a new Bluetoo
   panel shows the remaining blockers, rather than hiding them in a message.
 - Last assigned real readiness task prompts Mechanical, Electrical and Controls for initials automatically. Drive gets the final-approval prompt only when all prerequisites and its own tasks are complete. Confirm to sign and update the border; cancel leaves the role pending. No persistent initials box in role workflow.
 - Electrical selects a Ready pack, enters starting voltage and taps **Assign to Q…** in Batteries. After the match enter ending voltage and tap **Return to charger**. Event Desk shows a read-only battery summary.
-- Each role gets an orange/green status outline. Seven actual per-match checks: six lower tasks plus Electrical. Four upper readiness checkmarks are automatic summaries, not additional taps. Drive has the offline full-screen field planner: three alliance 24 × 24-inch scaled and rotatable robot footprints, six labeled driver stations with actual scheduled team numbers, optional opposing alliance robots, individual touch-drawn routes, saved per-match history and an empty next-match field. Mechanical can open local 3D robot models.
+- Each role gets an orange/green status outline. Seven actual per-match checks: six lower tasks plus Electrical. Four upper readiness checkmarks are automatic summaries, not additional taps. Drive has the offline full-screen field planner: three alliance 24 × 24-inch scaled and rotatable robot footprints, six labeled driver stations with actual scheduled team numbers, optional opposing alliance robots, individual touch-drawn routes, 30-step Undo/Redo (including accidental clears), saved per-match history and an empty next-match field. Mechanical can open local 3D robot models.
 - Saved edits wake persistent Bluetooth links immediately; the Junction sends revision notices to connected Conduits. Seven-second heartbeat and one-minute full reconciliation remain. Normal data updates do not reload the app.
 - Two-tablet Lab testing has been performed; four-tablet operation has been
   simulated but is not physically validated. Do not deploy this beta in

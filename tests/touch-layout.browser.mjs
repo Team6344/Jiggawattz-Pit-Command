@@ -384,9 +384,15 @@ try {
     }
     await page.getByRole("button",{name:"Undo",exact:true}).click();
     await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start===null);
+    await page.getByRole("button",{name:"Redo",exact:true}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start);
+    assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),savedPlan);
+    await page.getByRole("button",{name:"Undo",exact:true}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start===null);
     await page.getByRole("button",{name:"Partner 1 · 254",exact:true}).click();
     await page.touchscreen.tap(partner.x,partner.y);
     await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start);
+    assert.equal(await page.getByRole("button",{name:"Redo",exact:true}).isDisabled(),true,"A new edit discards the old redo branch");
 
     await page.getByRole("button",{name:"Opponents",exact:true}).click();
     await page.getByRole("button",{name:"Opponent 1 · 118",exact:true}).click();
@@ -401,13 +407,53 @@ try {
     await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].path.length>1);
     await page.getByRole("button",{name:"Alliance",exact:true}).click();
     assert.equal(await page.locator('[data-robot-side="opposing"]').count(),1);
+    const fullPlan=await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan);
+    const undo=page.getByRole("button",{name:"Undo",exact:true}),redo=page.getByRole("button",{name:"Redo",exact:true});
+    await undo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].path.length===0);
+    await undo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].heading===undefined);
+    await redo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].heading===15);
+    await redo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].path.length>1);
+    assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),fullPlan);
+    await page.getByRole("button",{name:"Opponents",exact:true}).click();
+    await page.getByRole("button",{name:"Clear robot",exact:true}).click();
+    await page.waitForFunction(()=>!window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents);
+    await undo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].start);
+    await page.getByRole("button",{name:"Alliance",exact:true}).click();
+    page.once("dialog",dialog=>dialog.dismiss());
+    await page.getByRole("button",{name:"Clear plan",exact:true}).click();
+    assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),fullPlan);
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"Clear plan",exact:true}).click();
+    await page.waitForFunction(()=>!window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan);
+    // History persists if Drive goes back to the main workspace.
+    await page.getByRole("button",{name:"Back",exact:true}).click();
+    await page.getByRole("button",{name:"Open game field full screen"}).click();
+    await page.locator(".field-plan-overlay.field-plan-editable").waitFor();
+    await undo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].start);
+    assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),fullPlan);
+    await redo.click();
+    await page.waitForFunction(()=>!window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan);
+    await undo.click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].start);
     if(width===1280){
-      await page.screenshot({path:"/tmp/JiggaGrid-Beta15-field-preview.png"});
+      await page.screenshot({path:"/tmp/JiggaGrid-Beta16-field-preview.png"});
       await page.reload();await page.locator(".crew-fullscreen-field").waitFor();
       await page.locator(".field-robot-footprint").first().waitFor();
       assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
       await page.waitForFunction(()=>document.querySelector(".crew-fullscreen-image")?.naturalWidth>0);
+      await redo.click();
+      await page.waitForFunction(()=>!window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan);
+      await undo.click();
+      await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].start);
+      assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),fullPlan);
     }
+    assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),fullPlan);
     await page.getByRole("button",{name:"Back",exact:true}).click();
     assert.equal(await page.locator(".crew-fullscreen").count(),0);
     await page.locator("[data-match-tasks]").getByLabel("Starting position",{exact:true}).check();
@@ -506,12 +552,14 @@ try {
     await page.getByRole("button",{name:"Open game field full screen"}).click();
     await page.locator(".field-plan-overlay.field-plan-editable").waitFor();
     assert.equal(await page.locator(".field-robot-footprint,.field-plan-overlay circle,.field-plan-overlay polyline").count(),0,"The next match starts with an empty plan");
+    assert.equal(await undo.isDisabled(),true);assert.equal(await redo.isDisabled(),true);
     const savedOption=page.getByLabel("Match plan history").locator("option").filter({hasText:"Saved · Q3"});
     const previousId=await savedOption.getAttribute("value");
     await page.getByLabel("Match plan history").selectOption(previousId);
     await page.locator(".field-plan-overlay polyline").first().waitFor();
     assert.equal(await page.locator('[data-robot-side="opposing"]').count(),1,"Opponent sketch survives history");
     assert.equal(await page.getByRole("button",{name:"Draw path",exact:true}).isDisabled(),true);
+    assert.equal(await undo.isDisabled(),true);assert.equal(await redo.isDisabled(),true);
     assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
     await page.getByLabel("Match plan history").selectOption("");
     await page.locator(".field-plan-overlay.field-plan-editable").waitFor();

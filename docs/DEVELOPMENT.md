@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.15. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors testing 2.0.0-beta.16. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -196,7 +196,7 @@ confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
 
 
-## v2.0 Lab Beta 15 regression checklist
+## v2.0 Lab Beta 16 regression checklist
 
 - Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
 - Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
@@ -261,3 +261,9 @@ in Batteries. A previously recorded ending voltage never prompts twice.
   manual duplicate/foreign/unknown validation, opponent placement, rotation,
   path, backup v5 and sync, completed-match history and empty next match.
   Exercise all tablet layouts and retain Beta 14 transport regression tests.
+
+
+- Beta 16: Undo/Redo placement, heading, opposing path, Clear robot, and
+  confirmed Clear plan through the actual field UI. Verify branch truncation
+  after new edits, reopening/reloading, remote plan change, match advance,
+  and disabled controls for completed history. Keep the Beta 15 sync UUID.

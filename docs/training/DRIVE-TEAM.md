@@ -1,5 +1,5 @@
 # Drive Team — final approval quick reference
-**JiggaGrid v2.0 Lab Beta 15 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 16 · Team 6344 · Practice only**
 
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
@@ -11,7 +11,7 @@ last approval before the match and advances the match afterward.
    numbered partner identified by team number. Tap **Set start** and touch the
    field to place its 24 × 24-inch footprint. Use ⟲ 15° / ⟳ 15° to rotate it; the dark triangle indicates the front. Tap **Draw path** and drag to sketch its route.
    Repeat for the other robots. Each completed edit is saved for this match.
-   Undo, Clear robot or Clear plan allow corrections. Back returns to the
+   Undo and Redo step through up to 30 field edits, even accidental clears. Clear robot only clears the selected robot; Clear plan asks for confirmation. Undo/Redo remains available when you leave and reopen the field, until the next match or a remote plan change. New edits discard the redo branch. Back returns to the
    workspace. Use the match history selector to review a completed match;
    Current opens a new/empty plan as the match advances. These are strategy
    sketches, not executable robot paths.

@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 15: role-based pit operations
+# JiggaGrid v2.0.0 Beta 16: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -409,3 +409,18 @@ four-tablet physical validation remains outstanding.
 
 References: [FIRST REBUILT manual, Figure 5-14](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf#page=28);
 [TBA station-order reference](https://pkg.go.dev/github.com/the-blue-alliance/tba-cli%40v0.4.0/internal/frc#Station).
+
+
+### Beta 16: reversible field editing
+
+**Undo** and **Redo** step through the last 30 edits to the current match's
+field sketch. Each placement/move, rotation, completed path, Clear robot and
+confirmed Clear plan is a separate reversible edit. New edits after Undo
+discard the redo branch. Undo history stays local to the editing tablet even
+when leaving the field or reopening the app. The selected sketch alone syncs
+as before; review Drive confirmations after any edit, undo or redo.
+If another tablet changes the plan or the scheduled teams change, the local
+journal resets rather than overwriting the newer plan. Advancing the match
+starts a new journal; completed match history remains read-only.
+Beta 15 was physically tested and reported working well. Beta 16 uses the
+same v5 backup, package, certificate, service UUID and sync transport.
