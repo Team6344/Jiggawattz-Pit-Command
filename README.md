@@ -1,5 +1,7 @@
 # JiggaGrid (formerly Jiggawattz Pit Command)
 
+**Lab Beta 1:** Matching JiggaScout team wordmark; Android More → Idle screen dimming (off by default), 15–600 second idle delay and 10–80% brightness reduction. The first tap restores brightness without activating a control; screen remains awake and Bluetooth cadence is unchanged. Uses reported Android brightness for automatic mode; physical validation pending. This Lab is separate from stable 2.0.0.
+
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
 Team 7250, by Nathan Rodriguez-Alvarado and contributors. **Modified by
@@ -9,7 +11,7 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0.0
+## JiggaGrid 2.1.0-beta.1
 
 Role-based, offline pit operations. This release brings the tested v2 Lab
 workflow into the production Android package. Use **fresh event data**;

@@ -537,3 +537,29 @@ html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
 .field-station-side.blue strong {color:#8eb7ff;}
 .field-station-side.red strong {color:#ff9b9f;}
 .field-station-side select {min-width:0;width:100%;min-height:var(--touch-target,48px);background:#211b51;color:#fff;border:1px solid #756db2;border-radius:5px;font:inherit;}
+
+/* Shared JiggaScout / JiggaGrid wordmark and compact team header.
+   Keep custom card colors and all layout/touch sizing choices intact. */
+#header:not(.layout-editor-active) {
+  background: linear-gradient(110deg, var(--brand-navy), var(--bg-surface));
+  border-bottom: 3px solid var(--brand-orange);
+}
+#header .logo .brand-eyebrow {
+  font: 800 10px/1.15 system-ui,sans-serif;
+  letter-spacing: .07em; margin: 0; color: var(--text-muted); white-space: nowrap;
+}
+#header .logo .grid-wordmark {
+  font: 800 26px/1.05 system-ui,sans-serif;
+  letter-spacing: -.035em; color: var(--text-primary);
+}
+#header .logo .grid-wordmark span { color: var(--brand-orange); }
+html.native-shell[data-touch-size] #header .logo .grid-wordmark {
+  font-size: clamp(18px, 2.6vw, 25px);
+  line-height: 1.05;
+}
+html.native-shell[data-touch-size] #header .logo .brand-eyebrow {
+  font-size: 9px; letter-spacing: .025em;
+}
+@media (max-width: 460px) {
+  #header .logo .brand-eyebrow { font-size: 8px; white-space: normal; }
+}

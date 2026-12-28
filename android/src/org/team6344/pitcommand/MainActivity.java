@@ -15,6 +15,11 @@ import android.view.ViewGroup;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.content.SharedPreferences;
+import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.graphics.Insets;
 import android.graphics.Rect;
@@ -45,10 +50,87 @@ public class MainActivity extends Activity {
     private BluetoothSync bluetoothSync;
     private String pendingExport;
     private ValueCallback<Uri[]> chooser;
+    private final Handler idleHandler=new Handler(Looper.getMainLooper());
+    private final Runnable idleAction=this::dimWindow;
+    private SharedPreferences dimPrefs;
+    private boolean foreground,dimmed,wakeGesture,touchActive;
+    private float restoreBrightness=WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+
+    private boolean dimEnabled(){return dimPrefs!=null&&dimPrefs.getBoolean("enabled",false);}
+    private void resetIdle(){
+        idleHandler.removeCallbacks(idleAction);
+        if(foreground&&hasWindowFocus()&&!touchActive&&!keyboardVisible&&!dimmed&&dimEnabled())
+            idleHandler.postDelayed(idleAction,IdleDimming.delayMillis(dimPrefs.getInt("seconds",60)));
+    }
+    private void dimWindow(){
+        if(!foreground||!hasWindowFocus()||touchActive||keyboardVisible||!dimEnabled()||dimmed)return;
+        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+        restoreBrightness=attrs.screenBrightness;
+        int system=Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS,128);
+        attrs.screenBrightness=IdleDimming.reducedBrightness(restoreBrightness,system,dimPrefs.getInt("drop",50));
+        getWindow().setAttributes(attrs);
+        dimmed=true;
+    }
+    private void restoreWindow(){
+        if(!dimmed)return;
+        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+        attrs.screenBrightness=restoreBrightness;
+        getWindow().setAttributes(attrs);
+        dimmed=false;
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            touchActive=true;
+            idleHandler.removeCallbacks(idleAction);
+            if(dimmed){restoreWindow();wakeGesture=true;}
+        }
+        // Consume the entire wake gesture; never activate a hidden pit action.
+        boolean consume=wakeGesture;
+        boolean handled=consume||super.dispatchTouchEvent(e);
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+            wakeGesture=false;touchActive=false;resetIdle();
+        }
+        return handled;
+    }
+    @Override public void onUserInteraction(){
+        super.onUserInteraction();
+        // Hardware keyboard interaction may restore brightness without a touch.
+        if(dimmed)restoreWindow();
+        resetIdle();
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(!focused){idleHandler.removeCallbacks(idleAction);restoreWindow();touchActive=false;wakeGesture=false;}
+        else resetIdle();
+    }
+    private void configureIdleDimming(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(22),dp(8),dp(22),dp(8));
+        CheckBox enabled=new CheckBox(this);enabled.setText("Dim while idle");enabled.setChecked(dimEnabled());form.addView(enabled);
+        TextView delayLabel=new TextView(this);form.addView(delayLabel);
+        SeekBar delay=new SeekBar(this);delay.setMax(39);delay.setProgress((IdleDimming.delaySeconds(dimPrefs.getInt("seconds",60))-15)/15);form.addView(delay);
+        TextView dropLabel=new TextView(this);form.addView(dropLabel);
+        SeekBar drop=new SeekBar(this);drop.setMax(7);drop.setProgress((IdleDimming.dropPercent(dimPrefs.getInt("drop",50))-10)/10);form.addView(drop);
+        Runnable labels=()->{delayLabel.setText("Idle delay: "+(15+delay.getProgress()*15)+" seconds");dropLabel.setText("Brightness reduction: "+(10+drop.getProgress()*10)+"%");};
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){labels.run();}
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+        };
+        delay.setOnSeekBarChangeListener(listener);drop.setOnSeekBarChangeListener(listener);labels.run();
+        TextView note=new TextView(this);note.setText("Only this app dims. The screen stays awake and Bluetooth sync continues. First tap restores brightness without activating any task. Automatic brightness uses Android's reported brightness setting.");form.addView(note);
+        new AlertDialog.Builder(this).setTitle("Idle screen dimming").setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                dimPrefs.edit().putBoolean("enabled",enabled.isChecked()).putInt("seconds",15+delay.getProgress()*15).putInt("drop",10+drop.getProgress()*10).apply();
+                restoreWindow();resetIdle();
+            }).show();
+    }
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        dimPrefs=getSharedPreferences("idle_dimming",MODE_PRIVATE);
         base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
         base.setBackgroundColor(Color.rgb(16,19,36));
         // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
@@ -158,6 +240,8 @@ public class MainActivity extends Activity {
     private void setKeyboardVisible(boolean shown) {
         if(keyboardVisible==shown) return;
         keyboardVisible=shown;
+        if(shown)restoreWindow();
+        resetIdle();
         updateBarVisibility();
         sendNativeLayout();
     }
@@ -240,12 +324,13 @@ public class MainActivity extends Activity {
 
     private void showMore(){
         new AlertDialog.Builder(this).setTitle("More")
-            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Import match schedule","Sync details"},(dialog,which)->{
+            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Import match schedule","Sync details","Idle screen dimming"},(dialog,which)->{
                 if(which==0)exportBackup();
                 else if(which==1)importBackup();
                 else if(which==2)exportBatteryHistory();
                 else if(which==3)chooseSchedule();
-                else if(bluetoothSync!=null)bluetoothSync.diagnostics();
+                else if(which==4&&bluetoothSync!=null)bluetoothSync.diagnostics();
+                else if(which==5)configureIdleDimming();
             }).setNegativeButton("Close",null).show();
     }
 
@@ -385,7 +470,8 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==BluetoothSync.REQUEST&&bluetoothSync!=null)bluetoothSync.permissionResult();
     }
-    @Override protected void onResume(){super.onResume();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onResume(){super.onResume();foreground=true;resetIdle();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onPause(){foreground=false;idleHandler.removeCallbacks(idleAction);restoreWindow();touchActive=false;wakeGesture=false;super.onPause();}
     @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.pause();super.onStop();}
-    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){idleHandler.removeCallbacks(idleAction);if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
 }
