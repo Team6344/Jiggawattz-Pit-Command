@@ -8,6 +8,9 @@ import {
   markRosterCharged,
   batteryReadingContext,
   saveBatteryReadings,
+  assignBatteryToMatch,
+  releaseUnusedBattery,
+  returnMatchBattery,
   renameBattery,
   BATTERY_STATUSES,
   isLowStock,
@@ -122,27 +125,38 @@ const ROW = {
       <div class="pit-status-row">${chips(TASK_STATUS_UI, item.status)}</div>
     </div>`;
   },
-  batteries(item, { active } = {}) {
+  batteries(item, { active, current, readyIds } = {}) {
     const inUse=active?.get(item.id);
     const context=batteryReadingContext(item);
     const history=matchBatteryLogs().map(match=>({match,log:normalizeBatteryLog(match.battery)})).filter(entry=>entry.log?.id===item.id);
     const matchId=context?.match.id||"";
     const start=context?.log.startVoltage||item.nextStartVoltage||"";
     const end=context?.log.endVoltage||"";
-    const mayStart=Boolean(context || (item.status==="ready"&&!item.flagged));
-    const mayEnd=Boolean(context);
-    const label=context ? "Match "+context.match.label+(context.log.endVoltage?" · recorded":" · save ending voltage to return to charger") : item.status==="ready" ? "Next match · measure before assignment" : "Mark Ready before measuring for the next match";
-    return `<div class="pit-card${item.flagged ? " flagged" : ""}" data-id="${esc(item.id)}">
+    const canAssign=Boolean(current&&!current.battery&&readyIds?.has(item.id));
+    const canReturn=Boolean(inUse);
+    const canCorrect=Boolean(context?.log.endVoltage);
+    const stage=Boolean(!current&&!context&&item.status==="ready"&&!item.flagged);
+    const mayStart=canAssign||canCorrect||stage;
+    const mayEnd=canReturn||canCorrect;
+    const action=canAssign?"assign-match-battery":canReturn?"return-match-battery":"save-readings";
+    const actionLabel=canAssign?"Assign to "+current.label:canReturn?"Return to charger":canCorrect?"Correct readings":"Save readings";
+    const actionMatch=canAssign?current.id:matchId;
+    const label=inUse?"Match "+inUse.match.label+" · measure ending voltage before charging":
+      context?"Match "+context.match.label+" · recorded":
+      canAssign?"Ready for "+current.label+" · measure starting voltage":
+      item.status==="ready"?"Ready · select and measure for the next match":"Mark Ready once physically charged";
+    return `<div class="pit-card${item.flagged ? " flagged" : ""}${canReturn?" battery-in-use":""}" data-id="${esc(item.id)}">
       <div class="pit-card-row">
         <label class="battery-flag" title="Flag for attention; exclude from available rotation">${flagBox(item)}<span>Flag</span></label>
         <div class="pit-card-fields">
           <div class="batt-top-row">
             <button type="button" class="pit-input batt-id battery-name" data-action="rename-battery" aria-label="Rename battery ${esc(item.label || "unnamed battery")}">${esc(item.label || "Name this battery")}</button>
             <div class="battery-voltage-pair">
-              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage type="number" inputmode="decimal" min="0" max="20" step="0.001" autocomplete="off" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="Not recorded" ${mayStart?"":"disabled"}></label>
+              <label class="desk-field"><span>Starting voltage (V)</span><input class="pit-input" data-start-voltage type="number" inputmode="decimal" min="0" max="20" step="0.001" autocomplete="off" aria-label="Battery starting voltage (V)" value="${esc(start)}" placeholder="Not recorded" ${mayStart?"":canReturn?"readonly":"disabled"}></label>
               <label class="desk-field"><span>Ending voltage (V)</span><input class="pit-input" data-end-voltage type="number" inputmode="decimal" min="0" max="20" step="0.001" autocomplete="off" aria-label="Battery ending voltage (V)" value="${esc(end)}" placeholder="Not recorded" ${mayEnd?"":"disabled"}></label>
             </div>
-            <button type="button" class="desk-button primary battery-save" data-action="save-readings" data-match-id="${esc(matchId)}" ${mayStart?"":"disabled"}>Save readings</button>
+            <button type="button" class="desk-button primary battery-save" data-action="${action}" data-match-id="${esc(actionMatch)}" ${mayStart||mayEnd?"":"disabled"}>${esc(actionLabel)}</button>
+            ${canReturn&&current?.id===matchId?'<button type="button" class="desk-button battery-save" data-action="release-match-battery" data-match-id="'+esc(matchId)+'">Release unused battery</button>':""}
           </div>
         </div>
         ${inUse ? "" : deleteBtn()}
@@ -226,6 +240,8 @@ function mount(element, sdk, cardId) {
     selfSaving: false,
     active: null,
     batterySelection: "all",
+    batteryMatchKey: "",
+    batteryMatchId: null,
     rosterMode: null,
     rosterMessage: "",
     isEditing: () => {
@@ -322,8 +338,13 @@ function mount(element, sdk, cardId) {
     if(section==="field"){renderFieldPreview(body);return;}
     let items = sortItems(section, notes[section], settings);
     if (section === "batteries") {
-      const active = outstandingBatteryAssignments();
-      const available = availableBatteries(notes);
+      const matches=matchBatteryLogs(), current=matches.find(m=>!m.finished);
+      const active = outstandingBatteryAssignments(matches);
+      const available = availableBatteries(notes,matches);
+      const newId=current?.id||"";
+      if(ctx.batteryMatchId!==null&&ctx.batteryMatchId!==newId)ctx.batterySelection="all";
+      ctx.batteryMatchId=newId;
+      ctx.batteryMatchKey=JSON.stringify([current?.id,current?.label,current?.battery,[...active].map(([id,{match,log}])=>[id,match.id,log])]);
       const readyIds = new Set(available.map(b => b.id));
       const others = notes.batteries.filter(b => !readyIds.has(b.id));
       const option = b => `<option value="id:${esc(b.id)}">${esc(b.label || "Unnamed battery")} · ${esc(active.has(b.id)?"In use":BATTERY_STATUS_UI[b.status].label)}${b.flagged ? " · Flagged" : ""}</option>`;
@@ -336,6 +357,14 @@ function mount(element, sdk, cardId) {
       if (ctx.batterySelection.startsWith("id:") && !notes.batteries.some(b => "id:"+b.id === ctx.batterySelection)) ctx.batterySelection = "all";
       if (ctx.batterySelection === "ready") items = items.filter(b => readyIds.has(b.id));
       else if (ctx.batterySelection.startsWith("id:")) items = items.filter(b => "id:"+b.id === ctx.batterySelection);
+      // Assigned packs always stay visible (even when the Ready filter would
+      // otherwise hide them). Pending returns from earlier matches stay visible.
+      const pinned=notes.batteries.filter(b=>active.has(b.id)).sort((a,b)=>Number(b.id===current?.battery?.id)-Number(a.id===current?.battery?.id));
+      items=[...pinned,...items.filter(b=>!active.has(b.id))];
+      const matchLabel=current?current.battery
+        ? "Match "+current.label+" · "+current.battery.label+(current.battery.endVoltage?" · Returned":" · Assigned")
+        : "Match "+current.label+" · Select a Ready battery, measure and assign"
+        : "No upcoming match";
       const rename = ctx.rosterMode?.id ? notes.batteries.find(b => b.id === ctx.rosterMode.id) : null;
       const form = ctx.rosterMode ? `<div class="battery-roster-form">
         <strong>${rename ? "Rename battery" : "Register battery names"}</strong>
@@ -343,7 +372,7 @@ function mount(element, sdk, cardId) {
         <textarea data-battery-names rows="${rename ? 1 : 4}" aria-label="Battery names" placeholder="Doc Brown&#10;Marty McFly">${rename ? esc(rename.label) : ""}</textarea></label>
         <div class="desk-actions"><button type="button" class="desk-button primary" data-action="save-roster">${rename?"Save name":"Add to roster"}</button><button type="button" class="desk-button" data-action="close-roster">Cancel</button></div>
       </div>` : "";
-      body.innerHTML = picker + form + `<p class="desk-message" role="status">${esc(ctx.rosterMessage || (ctx.rosterMode ? "New batteries require a readiness check." : ""))}</p>` + (items.length ? items.map(item => ROW.batteries(item,{active})).join("") : '<p class="pit-empty">No batteries in this selection.</p>');
+      body.innerHTML = '<div class="battery-match-banner" role="status">'+esc(matchLabel)+'</div>'+picker + form + `<p class="desk-message" role="status">${esc(ctx.rosterMessage || (ctx.rosterMode ? "New batteries require a readiness check." : ""))}</p>` + (items.length ? items.map(item => ROW.batteries(item,{active,current,readyIds})).join("") : '<p class="pit-empty">No batteries in this selection.</p>');
       body.querySelector("[data-battery-picker]").value = ctx.batterySelection;
       if(!canEditBattery(loadRole())){
         body.querySelectorAll("input,textarea,button").forEach(el=>{if(el.dataset.action!=="export-battery-csv")el.disabled=true;});
@@ -411,6 +440,18 @@ function mount(element, sdk, cardId) {
       ctx.rosterMessage = result.message;
       if (result.ok) { ctx.rosterMode = null; ctx.batterySelection = "all"; draw(); }
       else root.querySelector(".battery-roster-form + .desk-message").textContent = result.message;
+    } else if (["assign-match-battery","return-match-battery","release-match-battery"].includes(action)) {
+      const found=rowOf(button);
+      if(!found)return;
+      if(action==="release-match-battery"&&!window.confirm("Release this battery only if it was NOT used in the match?"))return;
+      const result=save(()=>action==="assign-match-battery"
+        ?assignBatteryToMatch(found.id,button.dataset.matchId,found.row.querySelector("[data-start-voltage]").value)
+        :action==="return-match-battery"
+          ?returnMatchBattery(found.id,button.dataset.matchId,found.row.querySelector("[data-end-voltage]").value)
+          :releaseUnusedBattery(found.id,button.dataset.matchId));
+      ctx.rosterMessage=result.message;
+      if(result.ok){ctx.batterySelection=action==="release-match-battery"?"all":"id:"+found.id;draw();}
+      else root.querySelector(".pit-body > .desk-message").textContent=result.message;
     } else if (action === "save-readings") {
       const found=rowOf(button);
       if(!found)return;
@@ -508,7 +549,16 @@ function mount(element, sdk, cardId) {
     window.removeEventListener("storage", onStorage);
     window.removeEventListener(PIT_RECORDS_EVENT,onRecords);
   };
-  const onRecords=event=>{if(!element.isConnected){cleanup();return;}if(event.detail===EVENT_DESK_KEY)refreshMatchTasks();};
+  const onRecords=event=>{if(!element.isConnected){cleanup();return;}if(event.detail===EVENT_DESK_KEY){
+    refreshMatchTasks();
+    // Schedule advancement can be a local Event Desk write. Keep the lower
+    // battery action tied to the actual next match, without flashing on sign-offs.
+    const matches=matchBatteryLogs(),current=matches.find(m=>!m.finished);
+    const key=JSON.stringify([current?.id,current?.label,current?.battery,[...outstandingBatteryAssignments(matches)].map(([id,{match,log}])=>[id,match.id,log])]);
+    if(ctx.active==="batteries"&&key!==ctx.batteryMatchKey&&!ctx.selfSaving){
+      if(ctx.isEditing())ctx.dirty=true;else draw();
+    }
+  }};
   const onStorage = (event) => {
     if(event.key===EVENT_DESK_KEY||event.key===null)refreshMatchTasks();
     if (event.key === null || event.key === "pitNotes" || event.key === "robotParts" || event.key === "cardSettings") external();

@@ -9,9 +9,9 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0 Lab Beta 8 — role-based pit crew (test only)
+## JiggaGrid 2.0 Lab Beta 9 — role-based pit crew (test only)
 
-**Latest development build: 2.0.0-beta.8. Production remains 1.3.0 (two
+**Latest development build: 2.0.0-beta.9. Production remains 1.3.0 (two
 tablets).** The Lab app is separate from production and 1.x Lab, with its own
 package, data and Bluetooth service. Update every v2 Lab tablet together;
 Beta 6 and later cannot sync with earlier five-check v2 builds.
@@ -21,6 +21,7 @@ Beta 6 and later cannot sync with earlier five-check v2 builds.
 - Drive Team has the **final sign-off** after the three other roles have
   actually signed and Drive checks are complete. The persistent approval
   panel shows the remaining blockers, rather than hiding them in a message.
+- Electrical selects a Ready pack, enters starting voltage and taps **Assign to Q…** in Batteries. After the match enter ending voltage and tap **Return to charger**. Event Desk shows a read-only battery summary.
 - Each role gets an orange/green status outline. Eleven per-match checks:
   five in Event Desk, six in the lower role workspace. Drive has the offline
   full-screen field; Mechanical can open local 3D robot models.

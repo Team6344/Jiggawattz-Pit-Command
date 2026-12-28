@@ -497,3 +497,8 @@ html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
 .pit-match-task-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .pit-match-task-grid label { padding:6px 8px; gap:8px; }
 .pit-match-task-grid label:has(input:disabled) { opacity:.65; cursor:default; }
+
+/* One-tap battery assignment and return in the Electrical workspace. */
+.battery-match-banner {border-left:4px solid var(--brand-orange);background:var(--bg-raised);border-radius:6px;padding:8px 10px;font-weight:700;overflow-wrap:anywhere;}
+.pit-card.battery-in-use {border-color:var(--brand-orange);}
+.battery-in-use [data-start-voltage]:read-only {color:var(--text-muted);background:var(--bg-raised);}

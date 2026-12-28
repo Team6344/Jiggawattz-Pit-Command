@@ -1,5 +1,5 @@
 # Drive Team — final approval quick reference
-**JiggaGrid v2.0 Lab Beta 8 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 9 · Team 6344 · Practice only**
 
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
@@ -9,7 +9,7 @@ last approval before the match and advances the match afterward.
 1. Confirm match, alliance, partners/opponents and official queue information.
 2. Tap the field image to open it full-screen. Review intended starting
    position and autonomous strategy with Controls/drive crew. Back returns to
-   the workspace. Beta 8 does not yet record a drawn path or position marker.
+   the workspace. Beta 9 does not yet record a drawn path or position marker.
 3. Check **Starting position** and **Auton Selected** in the lower Field pane
    after the team has agreed them. Check **Drive team ready** in Event Desk.
 4. Read the Mechanical, Electrical and Controls signature chips. Each must

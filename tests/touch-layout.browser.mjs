@@ -89,7 +89,7 @@ try {
       await minimum(page.locator(".batt-id"),target,false);
       await minimum(page.getByRole("button",{name:"Schedule",exact:true}),target);
       assert.equal(await page.locator("#labReleaseBadge").isVisible(),Boolean(expectedBadge));
-      await minimum(page.locator(".desk-readiness select[aria-label=\"Match battery\"]"),target,false);
+      await minimum(page.getByLabel("Select battery"),target,false);
     }
     await page.reload();
     await page.waitForSelector(".batt-id");
@@ -109,24 +109,23 @@ try {
     assert.equal(await page.locator(".pit-card [data-field=cycles]").count(),0);
     assert.equal(await page.locator(".battery-flag").innerText(),"Flag");
     await page.locator(".battery-flag input").check();
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole("button",{name:"Assign to Q1",exact:true}).count(),0);
     await page.locator(".battery-flag input").uncheck();
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).locator('option[value="doc"]').evaluate(el=>el.disabled),true);
+    assert.equal(await page.getByRole("button",{name:"Assign to Q1",exact:true}).isEnabled(),true);
     const startVoltage=page.getByLabel("Battery starting voltage (V)",{exact:true});
     assert.equal(await startVoltage.getAttribute("type"),"number");
     assert.equal(await startVoltage.getAttribute("inputmode"),"decimal");
     await startVoltage.pressSequentially("abc-e+12.8");
     assert.equal(await startVoltage.inputValue(),"12.8");
     assert.equal(await page.getByLabel("Battery ending voltage (V)",{exact:true}).isDisabled(),true);
-    await page.getByRole("button",{name:"Save readings",exact:true}).click();
-    assert.equal(await page.locator(".desk-readiness").getByLabel("Match battery").count(),1);
-    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).inputValue(),"doc");
+    await page.getByRole("button",{name:"Assign to Q1",exact:true}).click();
+    assert.equal(await page.locator(".desk-readiness").getByLabel("Match battery").count(),0);
+    assert.match(await page.locator(".desk-battery-summary").innerText(),/Dr. Emmett Brown/);
     assert.equal(await page.locator(".event-desk").getByLabel(/voltage/i).count(),0);
     assert.equal(await page.locator(".event-desk").getByRole("button",{name:"Assign battery",exact:true}).count(),0);
     page.once("dialog",dialog=>dialog.dismiss());
-    await page.getByLabel("Match battery",{exact:true}).selectOption("");
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).inputValue(),"doc");
+    await page.getByRole("button",{name:"Release unused battery",exact:true}).click();
+    assert.match(await page.locator(".desk-battery-summary").innerText(),/Dr. Emmett Brown/);
     for (const label of await page.locator(".desk-checks label").all()) await label.click();
     assert.equal(await page.locator(".desk-checkbox").count(),5);
     for(const [section,labels] of [["tasks",["Bumper Color Checked","Guarding Checked"]],["checkins",["Drive test","Programming changes"]],["field",["Starting position","Auton Selected"]]]){
@@ -158,8 +157,8 @@ try {
     assert.equal(await endVoltage.getAttribute("inputmode"),"decimal");
     await endVoltage.pressSequentially("abc+e-12.1");
     assert.equal(await endVoltage.inputValue(),"12.1");
-    await page.getByRole("button",{name:"Save readings",exact:true}).click();
-    assert.equal(await page.getByLabel("Match battery",{exact:true}).isDisabled(),true);
+    await page.getByRole("button",{name:"Return to charger",exact:true}).click();
+    assert.match(await page.locator(".desk-battery-summary").innerText(),/Ending reading saved/);
     assert.ok(!(await page.locator(".event-desk").innerText()).includes("12.1"));
     await page.locator(".battery-history summary").click();
     assert.match(await page.locator(".battery-history").innerText(),/12.8 → 12.1 V/);
@@ -197,8 +196,7 @@ try {
     assert.match(await page.locator(".desk-current h2").innerText(),/Q2/);
     await page.getByRole("button",{name:"Ready",exact:true}).click();
     await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.7");
-    await page.getByRole("button",{name:"Save readings",exact:true}).click();
-    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
+    await page.getByRole("button",{name:"Assign to Q2",exact:true}).click();
     await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
     const endPrompt=page.getByRole("dialog",{name:"Record ending voltage"});
     const promptField=endPrompt.getByLabel("Ending voltage (V)",{exact:true});
@@ -282,8 +280,7 @@ try {
     assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
     await page.getByRole("button",{name:"Ready",exact:true}).click();
     await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
-    await page.getByRole("button",{name:"Save readings",exact:true}).click();
-    await page.getByLabel("Match battery",{exact:true}).selectOption("doc");
+    await page.getByRole("button",{name:"Assign to Q3",exact:true}).click();
     await page.getByLabel("Electrical / battery",{exact:true}).check();
     await signRole("Electrical","EL");
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
@@ -398,7 +395,7 @@ try {
     }else{
       await role("electrical");
       await page.getByLabel("Battery ending voltage (V)",{exact:true}).fill("12.2");
-      await page.getByRole("button",{name:"Save readings",exact:true}).click();
+      await page.getByRole("button",{name:"Return to charger",exact:true}).click();
       await role("drive");
     }
     await page.evaluate(()=>sessionStorage.setItem("testNativeJunction","1"));

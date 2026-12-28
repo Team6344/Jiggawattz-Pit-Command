@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 8: role-based pit operations
+# JiggaGrid v2.0.0 Beta 9: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -215,3 +215,22 @@ The field position and autonomous checks are confirmations only in Beta 8.
 Interactive starting-position and route drawing are planned in
 [issue #20](https://github.com/Team6344/Jiggawattz-Pit-Command/issues/20).
 No transport/schema change from Beta 6/7.
+
+
+### Beta 9: streamlined battery actions
+Electrical (and Admin) select an available Ready pack in Batteries, enter the
+actual starting voltage, then tap **Assign to Q…**. One action creates the
+match battery log; no Event Desk dropdown or separate save step. The assigned
+pack and outstanding returns remain visible even under the Ready filter.
+The starting voltage is read-only during the active assignment; enter the
+ending voltage and tap **Return to charger**. Match history and Charging
+status are saved; the next match can be advanced on Drive when the ending
+reading arrives. Release unused battery requires confirmation and is available
+only for a current, unreturned assignment. Do not release a pack that ran a
+match. If an old match was advanced before return, the outstanding pack stays
+reserved until its ending reading is saved. Historical returned readings may
+still be corrected in the roster. The old no-match staged start remains
+supported, but it is not required for normal match assignment.
+Drive and Admin/Electrical see only the read-only assigned battery and
+return status in Event Desk; the other roles do not see battery controls.
+No peer schema, Bluetooth UUID, cadence or production change.

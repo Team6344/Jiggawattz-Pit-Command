@@ -1,10 +1,10 @@
 import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet, JUNCTION_ROLE_EVENT } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
-import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
+import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, signCrew } from "../../core/pitRoles.js";
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
-import { loadNotes, saveNotes, normalizeItem, availableBatteries, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
+import { loadNotes, saveNotes, normalizeItem, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
 
 import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { currentBatteryCsv } from "../../data/batteryCsv.js";
@@ -108,41 +108,6 @@ export function createEventDeskCard() {
     let message="";
     const persist=()=>{const ok=save(desk);if(!ok)message="Warning: local storage could not save. Export a backup.";return ok;};
     const usageChanged=()=>window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT));
-    const batteryPicker=match=>{
-      const log=match.battery;
-      const ready=log?[]:availableBatteries(loadNotes(),desk.matches);
-      const measured=ready.some(b=>measuredVoltage(b.nextStartVoltage)!==null);
-      const select=h("select",{"aria-label":"Match battery",disabled:!canEditBattery(loadRole())||(log?Boolean(log.endVoltage):!ready.length)},
-        ...(log?[h("option",{value:log.id,text:log.label}),...(!log.endVoltage?[h("option",{value:"",text:"Release unused battery…"})]:[])]:
-          [h("option",{value:"",text:ready.length?(measured?"Choose a ready battery":"Save starting voltage in Batteries"):"No ready batteries"}),...ready.map(b=>{const valid=measuredVoltage(b.nextStartVoltage)!==null;return h("option",{value:b.id,disabled:!valid,text:b.label+(valid?"":" · needs starting voltage")});})]));
-      select.value=log?.id||"";
-      const info=h("p",{class:"desk-message",role:"status","data-battery-message":"",hidden:""});
-      const warn=text=>{info.textContent=text;info.hidden=false;select.value=log?.id||"";};
-      select.addEventListener("change",()=>{
-        if(!canEditBattery(loadRole())){warn("Electrical manages match batteries.");return;}
-        if(log){
-          if(select.value!==""||log.endVoltage){select.value=log.id;return;}
-          if(!window.confirm("Release "+log.label+" only if it was NOT used in this match?")){select.value=log.id;return;}
-          const before=structuredClone(match);
-          if(loadRole()!=="all")ensureCrew(match);
-          delete match.battery;invalidateElectrical(match);
-          if(persist()){usageChanged();draw();}
-          else{desk=load();Object.assign(match,before);warn(message);draw();}
-          return;
-        }
-        if(!select.value)return;
-        const b=availableBatteries(loadNotes(),desk.matches).find(b=>b.id===select.value),v=measuredVoltage(b?.nextStartVoltage);
-        if(!b){warn("Choose an available Ready battery.");return;}
-        if(v===null){warn("Save the starting reading in Batteries first.");return;}
-        const before=structuredClone(match);
-        if(loadRole()!=="all")ensureCrew(match);
-        match.battery={id:b.id,label:b.label,startVoltage:v,endVoltage:"",assignedAt:appNow().toISOString(),returnedAt:""};
-        invalidateElectrical(match);
-        if(persist()){usageChanged();draw();}
-        else{desk=load();Object.assign(match,before);warn(message);draw();}
-      });
-      return h("div",{class:"desk-battery-picker"},h("label",{class:"desk-field desk-battery-select"},h("span",{text:"Match battery"}),select),info);
-    };
     const completionPermission=()=>canManageMatch(loadRole())&&(loadRole()!=="drive"||isJunctionTablet());
     const junctionRequired="Only Drive Team at the Central Junction advances matches. Check Sync Settings.";
     const endingRequired=match=>"Electrical must save the ending voltage for "+match.label+" ("+match.battery.label+") before Drive Team completes the match. Sync and check Ending reading status.";
@@ -271,7 +236,7 @@ export function createEventDeskCard() {
           progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";
           if(roleWorkflow)draw();
         }}),h("span",{text:label})));});
-        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...(canEditBattery(role)?[batteryPicker(current)]:role==="drive"?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||"Awaiting Electrical")+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
+        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...((canEditBattery(role)||role==="drive")?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||(canEditBattery(role)?"Assign in Batteries":"Awaiting Electrical"))+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
         if(roleWorkflow){
           const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.filter(r=>r!=="drive").map(r=>{
             const complete=crewRoleSigned(current,r),who=current.crew?.[r]?.by;

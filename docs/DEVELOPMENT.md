@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.8. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors testing 2.0.0-beta.9. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -196,7 +196,7 @@ confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
 
 
-## v2.0 Lab Beta 8 regression checklist
+## v2.0 Lab Beta 9 regression checklist
 
 - Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
 - Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
@@ -213,3 +213,9 @@ in Batteries. A previously recorded ending voltage never prompts twice.
 - Verify documents match installed version; never promote a beta until the
   coach accepts physical testing. A four-tablet rehearsal and sustained
   Bluetooth reliability test remain necessary before production deployment.
+
+
+- Test Beta 9 assignment in Batteries with no staged reading, reject missing
+  or invalid readings and stale match IDs, verify read-only Event Desk, preserve
+  outstanding reservations and historical corrections, reject release of
+  returned packs, then verify return and synced Drive advancement.
