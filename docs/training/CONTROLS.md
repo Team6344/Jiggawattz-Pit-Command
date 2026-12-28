@@ -1,5 +1,5 @@
 # Controls — quick reference
-**JiggaGrid v2.0 Lab Beta 9 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 10 · Team 6344 · Practice only**
 
 **Your responsibility:** software and controls readiness, drive test and review
 of programming changes. Keep the Drive Team informed about the chosen

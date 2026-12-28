@@ -116,7 +116,7 @@ export function matchParts(m){
     mechanical:{checks:ROLES.mechanical.checks.map(i=>Boolean(m.checks[i])),signature:crew.mechanical||null},
     electrical:{checks:ROLES.electrical.checks.map(i=>Boolean(m.checks[i])),battery:m.battery||null,signature:crew.electrical||null},
     controls:{checks:ROLES.controls.checks.map(i=>Boolean(m.checks[i])),signature:crew.controls||null},
-    drive:{checks:ROLES.drive.checks.map(i=>Boolean(m.checks[i])),signature:crew.drive||null,signedBy:m.crew?"":m.signedBy,signedAt:m.crew?"":m.signedAt},
+    drive:{checks:ROLES.drive.checks.map(i=>Boolean(m.checks[i])),signature:crew.drive||null,signedBy:m.crew?"":m.signedBy,signedAt:m.crew?"":m.signedAt,...(m.fieldPlan?{fieldPlan:m.fieldPlan}:{})},
   };
 }
 export function combineMatchParts(p){
@@ -124,6 +124,7 @@ export function combineMatchParts(p){
   for(const role of ROLE_IDS)ROLES[role].checks.forEach((i,n)=>checks[i]=Boolean(p[role].checks[n]));
   const m={...p.schedule,checks,signedBy:p.drive.signedBy,signedAt:p.drive.signedAt};
   if(p.electrical.battery)m.battery=p.electrical.battery;
+  if(p.drive.fieldPlan)m.fieldPlan=p.drive.fieldPlan;
   if(p.mode.crew||ROLE_IDS.some(r=>p[r].signature)){
     m.crew={};
     for(const role of ROLE_IDS)if(p[role].signature)m.crew[role]=p[role].signature;

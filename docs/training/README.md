@@ -1,5 +1,5 @@
 # JiggaGrid pit crew training
-**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 9 · Practice only**
+**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 10 · Practice only**
 
 Use this guide to train the crew before competition. Production is currently
 the separate 1.3.0 app. A coach should approve procedures and test the
@@ -44,7 +44,7 @@ Conduit's local role between Mechanical, Electrical and Controls.
 2. Mechanical, Electrical and Controls perform actual checks, complete
    their upper and lower tasks, enter initials, and press their role's Sign off
    button. Orange means pending; green means that role has valid approval.
-3. Drive Team checks starting position, autonomous selection, driver readiness.
+3. Drive Team opens the field planner, chooses alliance robot starting positions and sketches routes, then checks starting position, autonomous selection and driver readiness.
    Verify all three prerequisite signatures in Event Desk. When the FINAL
    SIGN-OFF panel says prerequisites met, enter initials and tap **Final sign-off ·
    Drive Team**. Green final approval means app checks are complete, not
@@ -54,7 +54,7 @@ Conduit's local role between Mechanical, Electrical and Controls.
 5. After the match, Electrical measures the returned pack before charging and
    taps **Return to charger** with the actual Ending voltage in Batteries. Drive confirms Ending reading saved,
    then **Match complete → next → Complete & next match**.
-6. Confirm the next match and orange outlines. Repeat from step 1.
+6. Confirm the next match, orange outlines and empty Current field plan. Previous sketches remain available in the history selector. Repeat from step 1.
 
 ## Coach-led 20–30 minute rehearsal
 

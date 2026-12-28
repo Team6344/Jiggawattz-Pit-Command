@@ -4,7 +4,7 @@ import { registerPitRefresh } from "../src/core/pitRefresh.js";
 import { crewBasis,crewRoleSigned,crewReady } from "../src/core/pitRoles.js";
 import { normalizeDesk,installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
 const A="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",B="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
-const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v2",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
+const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v3",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
 const match=(id="q3",label="Q3",overrides={})=>({id,label,time:"11:30",alliance:"red",partners:"254",opponents:"",checks:Array(11).fill(false),signedBy:"",finished:false,signedAt:"",...overrides});
 const battery=(id,label,status="ready")=>({id,label,voltage:"12.5",cycles:"0",status,flagged:false});
 const task=(id,task)=>({id,task,component:"",partId:null,status:"pending",flagged:false});

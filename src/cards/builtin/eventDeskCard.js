@@ -1,3 +1,4 @@
+import { normalizeFieldPlan } from "../../data/fieldPlan.js";
 import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet, JUNCTION_ROLE_EVENT } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
@@ -22,6 +23,7 @@ export function normalizeDesk(raw,{legacyChecks=false}={}) {
     finished: Boolean(m.finished), signedAt: clean(m.signedAt, 40),
     ...(normalizeBatteryLog(m.battery) ? { battery: normalizeBatteryLog(m.battery) } : {}),
     ...(normalizeCrew(m.crew) ? {crew:normalizeCrew(m.crew)} : {}),
+    ...(normalizeFieldPlan(m.fieldPlan)?{fieldPlan:normalizeFieldPlan(m.fieldPlan)}:{}),
   })).filter((m)=>m.label) : [];
   for(const m of matches)if(m.crew){
     m.signedBy=crewReady(m,legacyChecks)?m.crew.drive.by:"";
@@ -49,6 +51,31 @@ export function setCurrentMatchTask(expectedId,index,value){
   if(!setCrewCheck(current,role,index,Boolean(value))||!save(desk))return false;
   refreshCommittedPitData({event:true,sections:[]});
   return true;
+}
+// Only Drive/Admin may edit a plan, only for the persisted current match.
+export function getFieldMatchState(){
+  const desk=load();
+  return {current:desk.matches.find(m=>!m.finished)||null,history:desk.matches.filter(m=>m.finished&&m.fieldPlan)};
+}
+export function saveMatchFieldPlan(matchId,expectedPlan,value){
+  const role=loadRole(),desk=load(),match=desk.matches.find(m=>!m.finished);
+  if(!["drive","all"].includes(role)||!match||match.id!==matchId)return {ok:false,message:"Current match changed. Review the field before editing."};
+  if(JSON.stringify(match.fieldPlan||null)!==JSON.stringify(expectedPlan||null))return {ok:false,message:"Plan changed on another tablet. Review it before editing."};
+  const next=normalizeFieldPlan(value);
+  if(value&&!next)return {ok:false,message:"Invalid field plan."};
+  if(JSON.stringify(next||null)===JSON.stringify(match.fieldPlan||null))return {ok:true};
+  if(next)match.fieldPlan=next;else delete match.fieldPlan;
+  // A strategy edit is not a sign-off. Require the crew to review both
+  // confirmations again; preserve all unrelated role signatures.
+  if(role!=="all"||match.crew){
+    if(!match.crew)match.crew={};
+    delete match.crew.drive;
+  }
+  match.checks[5]=false;match.checks[6]=false;
+  match.signedBy="";match.signedAt="";
+  if(!save(desk))return {ok:false,message:"Could not save plan. Retry."};
+  refreshCommittedPitData({event:true,sections:[]});
+  return {ok:true};
 }
 export function setEventName(value) {
   const desk=load(), name=clean(value,120);
@@ -320,7 +347,7 @@ export function createEventDeskCard() {
         if(!window.confirm("Append "+incoming.length+" matches to the queue?")){message="Import cancelled.";draw();return false;}
         const previous=desk;
         desk=normalizeDesk({...desk,matches:[...desk.matches,...incoming.map(m=>{
-          const {battery,crew,...schedule}=m;void battery;void crew;
+          const {battery,crew,fieldPlan,...schedule}=m;void battery;void crew;void fieldPlan;
           return {...schedule,id:crypto.randomUUID(),checks:CHECKS.map(()=>false),signedAt:"",signedBy:"",finished:false};
         })]});
         if(!persist()){desk=previous;draw();return false;}
@@ -332,7 +359,13 @@ export function createEventDeskCard() {
       if(!canManageMatch(loadRole()))return;
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
-      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing)Object.assign(existing,draft);else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
+      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing){
+        if(existing.fieldPlan&&(existing.alliance!==draft.alliance||existing.partners!==draft.partners)){
+          draft.checks[5]=false;draft.checks[6]=false;draft.signedBy="";draft.signedAt="";
+          if(draft.crew){draft.crew={...draft.crew};delete draft.crew.drive;}
+        }
+        Object.assign(existing,draft);
+      }else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
     };
     const refreshBatteries=()=>{if(!element.isConnected){window.removeEventListener(NOTES_EVENT,refreshBatteries);return;}if(!root.contains(document.activeElement))draw();};
     const refreshMatchReadings=event=>{
@@ -369,9 +402,9 @@ export function createEventDeskCard() {
 }
 export function installBackupApi() {
   window.PitCommandBatteryCsv=currentBatteryCsv;
-  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v2",date:appNow().toISOString(),event:load(),notes:loadNotes()});
+  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v3",date:appNow().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup,{silentNotes=false}={})=>{
-    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
+    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
     const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};
     return save(normalizeDesk(backup.event)) && saveNotes(notes,{notify:!silentNotes});
   };

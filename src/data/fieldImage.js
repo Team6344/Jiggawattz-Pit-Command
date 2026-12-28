@@ -2,8 +2,14 @@
 // The bundled field image is WPILib BSD-3-Clause; see public/fields/WPILib-LICENSE.txt.
 export const FIELD_DB_NAME="jiggagrid-field-image-v1";
 const DB=FIELD_DB_NAME,STORE="field",KEY="current";
-export const DEFAULT_FIELD={title:"2026 REBUILT field",src:new URL("fields/2026-rebuilt.webp",document.baseURI).href,credit:"2026 field image · FIRST and WPILib contributors"};
+export const DEFAULT_FIELD={id:"wpilib:2026-rebuilt-0c71ae120187c1480",title:"2026 REBUILT field",src:new URL("fields/2026-rebuilt.webp",document.baseURI).href,credit:"2026 field image · FIRST and WPILib contributors"};
 let cached,loading;
+const digest=async bytes=>"sha256:"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).map(b=>b.toString(16).padStart(2,"0")).join("");
+async function identify(field){
+  if(field.id)return field;
+  return {...field,id:await digest(new TextEncoder().encode(field.src))};
+}
+
 function database(){
   return new Promise((resolve,reject)=>{
     if(typeof indexedDB==="undefined"){reject(Error("Local image storage unavailable."));return;}
@@ -21,8 +27,21 @@ async function transact(mode,fn){
 }
 export async function getFieldImage(){
   if(cached)return cached;
-  if(!loading)loading=transact("readonly",s=>s.get(KEY)).then(v=>v?.src&&v?.title?v:DEFAULT_FIELD).catch(()=>DEFAULT_FIELD).then(v=>(cached=v));
+  if(!loading)loading=transact("readonly",s=>s.get(KEY)).then(async v=>{
+    if(!v?.src||!v?.title)return DEFAULT_FIELD;
+    const field=await identify(v);
+    // Store old custom fields by content identity for later match history.
+    // Failure to archive must not hide the current image.
+    try{await transact("readwrite",s=>s.put(field,field.id));}catch{/* current retained */}
+    return field;
+  }).catch(()=>DEFAULT_FIELD).then(v=>(cached=v));
   return loading;
+}
+export async function getFieldImageById(id){
+  if(id===DEFAULT_FIELD.id)return DEFAULT_FIELD;
+  const current=await getFieldImage();
+  if(current.id===id)return current;
+  try{const archived=await transact("readonly",s=>s.get(id));return archived?.id===id&&archived.src?archived:null;}catch{return null;}
 }
 export async function saveFieldImage(file){
   if(!file||(!["image/png","image/jpeg","image/webp"].includes(file.type)&&!/\.(png|jpe?g|webp)$/i.test(file.name))||file.size>6*1024*1024)throw Error("Choose a PNG, JPEG or WebP image up to 6 MB.");
@@ -37,7 +56,8 @@ export async function saveFieldImage(file){
     const src=canvas.toDataURL("image/webp",0.86);
     if(src.length>3_000_000)throw Error("Could not store such a large image.");
     const title=(file.name.replace(/\.[^.]+$/,"").trim()||"Custom field").slice(0,100);
-    const value={title,src,credit:"Local field image · loaded on this tablet"};
+    const value={id:await digest(await file.arrayBuffer()),title,src,credit:"Local field image · loaded on this tablet"};
+    await transact("readwrite",s=>s.put(value,value.id));
     await transact("readwrite",s=>s.put(value,KEY));cached=value;loading=undefined;return value;
   }finally{URL.revokeObjectURL(url);}
 }

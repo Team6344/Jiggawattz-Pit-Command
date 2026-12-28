@@ -177,7 +177,7 @@ try {
     assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
     await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.accept());
-    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3"}]}))});
+    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3",partners:"254, 1678",alliance:"blue"}]}))});
     await page.locator(".desk-row").filter({hasText:"Q3"}).waitFor();
     await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.dismiss());
@@ -312,8 +312,47 @@ try {
     await page.waitForFunction(()=>document.querySelector(".crew-fullscreen-image")?.naturalWidth>0);
     const box=await page.locator(".crew-fullscreen-field").boundingBox();
     assert.ok(box&&box.width>=width-2&&box.height>=height-2,"Field overlay covers viewport");
+    const sketch=page.locator(".field-plan-overlay.field-plan-editable");
+    await sketch.waitFor({state:"visible"});
+    const fieldBounds=await sketch.boundingBox();
+    assert.ok(fieldBounds&&fieldBounds.width>100&&fieldBounds.height>50,"Field annotation surface visible");
+    const at=(x,y)=>({x:fieldBounds.x+fieldBounds.width*x,y:fieldBounds.y+fieldBounds.height*y});
+    const start=at(.18,.64);
+    await page.touchscreen.tap(start.x,start.y);
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[0].start);
+    await page.getByRole("button",{name:"Draw path",exact:true}).click();
+    await page.mouse.move(start.x,start.y);await page.mouse.down();
+    for(const [x,y] of [[.3,.5],[.45,.4],[.64,.25]]){const p=at(x,y);await page.mouse.move(p.x,p.y,{steps:5});}
+    await page.mouse.up();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[0].path.length>=2);
+    await page.getByRole("button",{name:"Partner 1 · 254",exact:true}).click();
+    await page.getByRole("button",{name:"Set start",exact:true}).click();
+    const partner=at(.26,.8);await page.touchscreen.tap(partner.x,partner.y);
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start);
+    const savedPlan=await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan);
+    assert.equal(savedPlan.robots[0].team,"6344");
+    assert.equal(savedPlan.robots[1].team,"254");
+    assert.equal(savedPlan.robots[2].team,"1678");
+    assert.ok(Math.abs(savedPlan.robots[0].start[0]-180)<12);
+    assert.equal(savedPlan.alliance,"blue");
+    if(width===1280){
+      await page.screenshot({path:"/tmp/JiggaGrid-Beta10-field-preview.png"});
+      await page.setViewportSize({width:800,height:1280});
+      await page.waitForFunction(()=>document.querySelector(".field-plan-overlay")?.getBoundingClientRect().width>100);
+      assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),savedPlan);
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=>document.querySelector(".field-plan-overlay")?.getBoundingClientRect().width>100);
+    }
+    await page.getByRole("button",{name:"Undo",exact:true}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start===null);
+    await page.getByRole("button",{name:"Partner 1 · 254",exact:true}).click();
+    await page.touchscreen.tap(partner.x,partner.y);
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start);
+
     if(width===1280){
       await page.reload();await page.locator(".crew-fullscreen-field").waitFor();
+      await page.locator(".field-plan-overlay circle").first().waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
       await page.waitForFunction(()=>document.querySelector(".crew-fullscreen-image")?.naturalWidth>0);
     }
     await page.getByRole("button",{name:"Back",exact:true}).click();
@@ -410,6 +449,21 @@ try {
     await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
     await completion.getByRole("button",{name:"Complete & next match",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q4/);
+    await page.getByRole("button",{name:"Open game field full screen"}).click();
+    await page.locator(".field-plan-overlay.field-plan-editable").waitFor();
+    assert.equal(await page.locator(".field-plan-overlay circle,.field-plan-overlay polyline").count(),0,"The next match starts with an empty plan");
+    const savedOption=page.getByLabel("Match plan history").locator("option").filter({hasText:"Saved · Q3"});
+    const previousId=await savedOption.getAttribute("value");
+    await page.getByLabel("Match plan history").selectOption(previousId);
+    await page.locator(".field-plan-overlay polyline").first().waitFor();
+    assert.equal(await page.getByRole("button",{name:"Draw path",exact:true}).isDisabled(),true);
+    assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
+    await page.getByLabel("Match plan history").selectOption("");
+    await page.locator(".field-plan-overlay.field-plan-editable").waitFor();
+    assert.equal(await page.locator(".field-plan-overlay polyline").count(),0);
+    await page.getByRole("button",{name:"Back",exact:true}).click();
+    console.log("PASS per-match alliance markers and route persistence/history");
+
     assert.equal(await page.getByLabel("Starting position",{exact:true}).isChecked(),false);
     assert.equal(await page.getByLabel("Auton Selected",{exact:true}).isChecked(),false);
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");

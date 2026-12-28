@@ -1,5 +1,5 @@
 # Drive Team — final approval quick reference
-**JiggaGrid v2.0 Lab Beta 9 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 10 · Team 6344 · Practice only**
 
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
@@ -7,9 +7,14 @@ last approval before the match and advances the match afterward.
 ## Before every match
 
 1. Confirm match, alliance, partners/opponents and official queue information.
-2. Tap the field image to open it full-screen. Review intended starting
-   position and autonomous strategy with Controls/drive crew. Back returns to
-   the workspace. Beta 9 does not yet record a drawn path or position marker.
+2. Tap the field image to open the alliance planner. Pick our robot or a
+   numbered partner identified by team number. Tap **Set start** and touch the
+   field to place its marker. Tap **Draw path** and drag to sketch its route.
+   Repeat for the other robots. Each completed edit is saved for this match.
+   Undo, Clear robot or Clear plan allow corrections. Back returns to the
+   workspace. Use the match history selector to review a completed match;
+   Current opens a new/empty plan as the match advances. These are strategy
+   sketches, not executable robot paths.
 3. Check **Starting position** and **Auton Selected** in the lower Field pane
    after the team has agreed them. Check **Drive team ready** in Event Desk.
 4. Read the Mechanical, Electrical and Controls signature chips. Each must
@@ -18,7 +23,7 @@ last approval before the match and advances the match afterward.
    pending checks, measured battery requirement and Central Junction gating.
    When all prerequisites are met, enter initials and tap **Final sign-off ·
    Drive Team**. The action remains disabled while a prerequisite is pending.
-6. Confirm **SIGNED OFF · ROBOT READY** and green outline. If signature or
+6. Confirm **SIGNED OFF · ROBOT READY** and green outline. If signature, plan or
    check changes, heed **Re-sign required**; verify and sign again.
    Always follow official queue and inspection instructions.
 

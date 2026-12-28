@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 final class BluetoothSync {
     static final int REQUEST=6344;
-    private static final UUID SERVICE=UUID.fromString("c6344004-89fa-4da3-a6ab-571e61f06344");
-    private static final UUID LAB_SERVICE=UUID.fromString("c6344005-89fa-4da3-a6ab-571e61f06344");
+    private static final UUID SERVICE=UUID.fromString("c6344006-89fa-4da3-a6ab-571e61f06344");
+    private static final UUID LAB_SERVICE=UUID.fromString("c6344007-89fa-4da3-a6ab-571e61f06344");
     private static final int MAX_FRAME=2*1024*1024;
     private final Activity activity;
     private final WebView web;

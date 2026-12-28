@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 9: role-based pit operations
+# JiggaGrid v2.0.0 Beta 10: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -50,9 +50,9 @@ signatures remain. The historical signature is visible as re-sign required
 until Drive/Admin signs again. Legacy Admin-only matches retain whole-record
 conflict handling. Deletion versus concurrent edit requires explicit review.
 
-Backups created by v2 are tagged `team6344-pitcommand-v2`; v2 can import an
-explicitly selected v1 backup, but v1 will reject v2 backups instead of
-silently stripping signatures. For Lab tests, import a practice schedule on
+Beta 10 backups are tagged `team6344-pitcommand-v3` to protect field plans.
+Beta 10 accepts earlier v1/v2 backups; older builds reject v3 rather than
+silently dropping field plans. For Lab tests, import a practice schedule on
 one tablet only and seed the others via Bluetooth to avoid duplicate records.
 
 ## Physical validation plan
@@ -211,8 +211,8 @@ approval can require a fresh final approval; the panel identifies re-sign
 required. Admin retains the ability to sign every role, including final
 approval, and the legacy all-in-one workflow for an Admin-only match.
 
-The field position and autonomous checks are confirmations only in Beta 8.
-Interactive starting-position and route drawing are planned in
+The field position and autonomous checks remain manual confirmations.
+Beta 10 adds the interactive field planner requested in
 [issue #20](https://github.com/Team6344/Jiggawattz-Pit-Command/issues/20).
 No transport/schema change from Beta 6/7.
 
@@ -234,3 +234,41 @@ supported, but it is not required for normal match assignment.
 Drive and Admin/Electrical see only the read-only assigned battery and
 return status in Event Desk; the other roles do not see battery controls.
 No peer schema, Bluetooth UUID, cadence or production change.
+
+
+### Beta 10: saved alliance field plans
+Drive Team or Admin: open the Field image full screen. The match heading
+shows current match/alliance, and the three colored robot buttons identify
+our team and the scheduled two alliance partners (unassigned partner slots
+remain placeholders until the schedule is populated). Select a robot, choose
+**Set start**, then tap the desired point. Select **Draw path** and drag to
+draw one route for that robot. Drawing again replaces that robot's route;
+Undo restores the previous edit, Clear robot removes its marker/path, and
+Clear plan asks before removing the entire current plan. Numbered markers and
+paths use matching colors. Each completed gesture saves automatically.
+
+The match history selector opens previously completed matches read-only;
+select Current to return. When the current match advances, Current shows an
+empty field unless a plan already exists for that specific match. Coordinates
+are stored relative to the image, not screen pixels, so rotation does not
+shift starts/paths. Sketch edits clear the two Drive confirmations and any
+final signature, requiring explicit review and re-sign. All three allied
+plans are sketches for human discussion, not official field geometry,
+trajectory generation or executable robot code. No route is required to
+sign off; the existing confirmations still describe the crew's actual checks.
+
+Plans are part of the Drive section of a match: they join backups and causal
+Bluetooth merges while independent Mechanical/Electrical/Controls edits
+remain separate. Simultaneous divergent Drive edits require review.
+Field image pixels remain local. Bundled field has a fixed identity; custom
+images have content identities and locally archived copies for historical
+review. A mismatched/unavailable image or changed alliance team list blocks
+drawing over incorrect geometry; for a current match, clear and redraw only
+after explicit confirmation. Import the matching file on the other tablet
+to see its saved sketch.
+
+**Update every Lab tablet to Beta 10 together.** New Bluetooth service UUID
+isolates earlier builds (Beta 6–9) that cannot interpret field plan records.
+Package, signing key, existing records and Android pairing are unchanged.
+New backups use v3; older backups may be explicitly imported. Production
+1.3 remains untouched.

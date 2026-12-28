@@ -1,5 +1,5 @@
 # Admin / mentor — setup and supervision
-**JiggaGrid v2.0 Lab Beta 9 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 10 · Team 6344 · Practice only**
 
 Admin sees all role tools and can complete/sign every role. It is a local
 workflow selector, not a password or permission system. Restrict role changes
@@ -22,7 +22,7 @@ someone else's approval or bypass real checks.
   image (PNG/JPG/WebP up to 6 MB). Bundled 2026 REBUILT image is for practice.
   Import a matching field locally on the Drive tablet as Admin before switching
   back to Drive. Local CAD GLB loads from Robot → 3D model; do not expect
-  field images or CAD to sync.
+  field image pixels or CAD to sync. Saved field plans do sync in the Drive match record; import matching image files on other tablets.
 
 ## During the event rehearsal
 
