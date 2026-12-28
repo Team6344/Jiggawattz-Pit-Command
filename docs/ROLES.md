@@ -1,8 +1,10 @@
-# JiggaGrid v2.0.0 Beta 1: role-based pit operations
+# JiggaGrid v2.0.0 Beta 8: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
 fictional test data; do not sync or restore v2 backup files into v1.x.
+
+For student handouts and a coach-led rehearsal, see [Pit crew training](training/README.md).
 
 ## Configure the crew
 
@@ -14,10 +16,10 @@ available. All roles see overall readiness and can read the other checks.
 
 | Role | Responsibilities |
 | --- | --- |
-| Mechanical | Mechanical inspection and bumpers/inspection; sign both with initials. |
+| Mechanical | Mechanical inspection and bumpers/inspection in Event Desk; Bumper Color Checked and Guarding Checked in Robot/Parts; sign with initials. |
 | Electrical | Electrical/battery check, named battery roster, starting and ending readings, battery assignment and charging status; sign with initials. |
-| Controls | Software and controls; sign with initials. |
-| Drive team | Use the Central Junction. Manage event schedule, check Drive team ready and perform the final sign-off after the other three roles. Complete the match after Electrical saves the ending reading. |
+| Controls | Software & controls in Event Desk; Drive test and Programming changes in the lower pane; sign with initials. |
+| Drive team | Use the Central Junction. Manage event schedule, check Drive team ready, Starting position and Auton Selected, and perform the final sign-off after the other three roles. Complete the match after Electrical saves the ending reading. |
 | Admin | Every check, schedule and battery function; can sign any role, including final drive approval. No override of required checks or starting measurement. For a match with no role-specific workflow started, Admin retains the 1.3 single-crew sign-off workflow. Once roles are used, Admin signs per role. |
 
 The selector is a workflow aid, **not account authentication or a security
@@ -30,7 +32,7 @@ Electrical records the end voltage in Batteries and returns the battery to
 Charging before Drive Team advances to the next match. If the reading is
 missing, Drive Team sees a reminder and must wait for Electrical. Admin may
 use the existing completion prompt (including explicit Record later).
-Admin and Electrical may manage batteries; other roles see a read-only view.
+Admin and Electrical may manage batteries; Drive sees only the assigned battery and ending-reading status. Mechanical and Controls do not see battery tools.
 Only Admin or Drive Team has schedule/import/completion controls; Drive Team
 final approval and advancement require the Junction topology role.
 
@@ -58,12 +60,12 @@ one tablet only and seed the others via Bluetooth to avoid duplicate records.
 1. Install v2 Lab on the test pair, pair in Android, approve the Conduit and
    start Junction. Use Drive role on Junction, Mechanical on Conduit. Import
    a fictional schedule only on Junction and sync. Role should stay local.
-2. On Conduit, check mechanical and bumpers, enter initials and sign off.
+2. On Conduit, check the two upper and two lower Mechanical checks, enter initials and sign off.
    Junction should show their initials and both checks after syncing.
 3. Switch Conduit to Electrical and enter an actual practice battery reading,
    assign and sign; switch to Controls and sign its check. Verify permissions
    and read-only controls before each role's edits.
-4. At Junction, complete the Drive check and sign only after all three others.
+4. At Junction, complete all three Drive checks. Verify the Final Sign-off panel names any pending roles and enables the final button only when prerequisites are met, then enter initials and sign.
    On Conduit, change a prior check and re-sign; Junction must show not-ready
    until a new final sign-off. Electrical records ending voltage then Drive
    advances. Admin can perform every action without circumventing prerequisites.
@@ -193,3 +195,23 @@ and role signature summary. Lower task checkboxes use the current persisted
 match ID, obey role ownership, and update sign-off state and sync immediately.
 They stay mounted independently of field/CAD and notes; new match resets
 them and there is no delete control. No transport/schema change from Beta 6.
+
+
+### Beta 8: explicit final approval
+
+Every role-workflow Event Desk displays three prerequisite signature chips
+(Mechanical, Electrical, Controls), followed by a distinct **FINAL SIGN-OFF ·
+DRIVE TEAM** status panel. It names outstanding actual signatures and any
+remaining Drive checks, battery prerequisite, or Junction requirement.
+Once all prerequisites are satisfied, Drive Team enters initials and presses
+**Final sign-off · Drive Team**. The action is disabled until the checks and
+prerequisites are met. Entering initials is still required. An approved
+match shows the final signer's initials and Robot ready. Changes made after
+approval can require a fresh final approval; the panel identifies re-sign
+required. Admin retains the ability to sign every role, including final
+approval, and the legacy all-in-one workflow for an Admin-only match.
+
+The field position and autonomous checks are confirmations only in Beta 8.
+Interactive starting-position and route drawing are planned in
+[issue #20](https://github.com/Team6344/Jiggawattz-Pit-Command/issues/20).
+No transport/schema change from Beta 6/7.

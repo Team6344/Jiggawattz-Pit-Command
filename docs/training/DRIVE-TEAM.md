@@ -1,0 +1,45 @@
+# Drive Team — final approval quick reference
+**JiggaGrid v2.0 Lab Beta 8 · Team 6344 · Practice only**
+
+**Your responsibility:** Central Junction is the hub; Drive Team gives the
+last approval before the match and advances the match afterward.
+
+## Before every match
+
+1. Confirm match, alliance, partners/opponents and official queue information.
+2. Tap the field image to open it full-screen. Review intended starting
+   position and autonomous strategy with Controls/drive crew. Back returns to
+   the workspace. Beta 8 does not yet record a drawn path or position marker.
+3. Check **Starting position** and **Auton Selected** in the lower Field pane
+   after the team has agreed them. Check **Drive team ready** in Event Desk.
+4. Read the Mechanical, Electrical and Controls signature chips. Each must
+   show actual initials; a checked box alone is insufficient.
+5. Read **FINAL SIGN-OFF · DRIVE TEAM**. It identifies waiting roles, your
+   pending checks, measured battery requirement and Central Junction gating.
+   When all prerequisites are met, enter initials and tap **Final sign-off ·
+   Drive Team**. The action remains disabled while a prerequisite is pending.
+6. Confirm **SIGNED OFF · ROBOT READY** and green outline. If signature or
+   check changes, heed **Re-sign required**; verify and sign again.
+   Always follow official queue and inspection instructions.
+
+## After the match
+
+- Confirm the pack shown in Drive's read-only battery line.
+- Wait for Electrical to save the actual ending reading in Batteries; check
+  **Ending reading saved**. If there is an assigned pack with a missing end
+  reading, Drive cannot advance. Do not invent a reading.
+- Tap **Match complete → next**, review the confirmation, then
+  **Complete & next match**. Cancel leaves the match unchanged.
+- Confirm the new current match, reset checks and orange status. If a match
+  has no battery, the completion confirmation states that explicitly.
+
+## When the final button is unavailable
+
+Check the persistent approval panel first. Ask the named role to complete and
+sign its own checks. Verify the assigned pack has a real start reading. If
+the panel says Central Junction, check your Sync Settings topology. If a role
+claims it has signed but remains pending on Junction, verify current match
+and Bluetooth status together. Never silently switch to Admin to bypass an
+unverified inspection.
+
+[All roles and practice drill](README.md)

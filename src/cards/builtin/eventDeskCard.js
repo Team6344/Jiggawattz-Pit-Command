@@ -1,7 +1,7 @@
 import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
-import { appNow, isJunctionTablet } from "../../core/junctionTime.js";
+import { appNow, isJunctionTablet, JUNCTION_ROLE_EVENT } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
-import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, preDriveReady, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
+import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
 import { loadNotes, saveNotes, normalizeItem, availableBatteries, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
@@ -235,7 +235,9 @@ export function createEventDeskCard() {
         const additions=matches.filter(m=>!ids.has(m.id));desk.name=event.name||eventCode;desk.matches.push(...additions);desk=normalizeDesk(desk);persist();message="Imported "+additions.length+" new matches.";draw();
       }catch(err){message="Could not import: "+err.message;draw();}
     };
+    let updateFinalApproval=()=>{};
     const draw=()=>{
+      updateFinalApproval=()=>{};
       const role=loadRole(), manage=canManageMatch(role);
       const current=desk.matches.find(m=>!m.finished);
       const ready=isReady(current);
@@ -271,19 +273,40 @@ export function createEventDeskCard() {
         }}),h("span",{text:label})));});
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...(canEditBattery(role)?[batteryPicker(current)]:role==="drive"?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||"Awaiting Electrical")+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
         if(roleWorkflow){
-          const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.map(r=>{
+          const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.filter(r=>r!=="drive").map(r=>{
             const complete=crewRoleSigned(current,r),who=current.crew?.[r]?.by;
             return h("span",{class:complete?"crew-done":"crew-pending","data-crew-role":r,text:ROLES[r].label+": "+(complete?"✓ "+who:who?"Re-sign required":"Pending")});
           }));
+          const finalStatus=h("div",{class:"crew-final-status",role:"status","aria-live":"polite","data-crew-role":"drive"});
+          const finalTitle=h("strong",{text:"FINAL SIGN-OFF · DRIVE TEAM"});
+          const finalDetail=h("span",{class:"crew-final-detail"});
+          finalStatus.append(finalTitle,finalDetail);
           const signRoles=role==="all"?ROLE_IDS:[role];
-          const signButtons=h("div",{class:"crew-sign-actions"},...signRoles.map(r=>button("Sign off "+ROLES[r].label,()=>{
-            const before=structuredClone(current);
-            const result=signCrew(current,loadRole(),r,sign.value,{junction:isJunctionTablet(),hasBatteries:loadNotes().batteries.some(b=>b.label.trim())});
-            if(result.ok&&!persist()){desk=load();Object.assign(current,before);message="Could not save sign-off.";}else message=result.message;
-            draw();
-          },"desk-button primary")));
-          main.append(progressSection,roles,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign),signButtons));
-          if(role==="drive"&&!preDriveReady(current))main.append(h("p",{class:"desk-message",text:"Final sign-off requires Mechanical, Electrical and Controls."}));
+          const signButtons=h("div",{class:"crew-sign-actions"},...signRoles.map(r=>{
+            const b=button(r==="drive"?"Final sign-off · Drive Team":"Sign off "+ROLES[r].label,()=>{
+              const before=structuredClone(current);
+              const result=signCrew(current,loadRole(),r,sign.value,{junction:isJunctionTablet(),hasBatteries:loadNotes().batteries.some(b=>b.label.trim())});
+              if(result.ok&&!persist()){desk=load();Object.assign(current,before);message="Could not save sign-off.";}else message=result.message;
+              draw();
+            },"desk-button primary"+(r==="drive"?" crew-final-button":""));
+            if(r==="drive")b.setAttribute("aria-describedby","crew-final-detail");
+            return b;
+          }));
+          finalDetail.id="crew-final-detail";
+          updateFinalApproval=()=>{
+            const blockers=driveApprovalBlockers(current,role,{junction:isJunctionTablet(),hasBatteries:loadNotes().batteries.some(b=>b.label.trim())});
+            const complete=crewRoleSigned(current,"drive"), previous=Boolean(current.crew?.drive);
+            finalStatus.classList.toggle("crew-final-done",complete);
+            finalStatus.classList.toggle("crew-final-waiting",!complete&&blockers.length>0);
+            const own=role==="drive"||role==="all";
+            const detail=complete?"✓ "+current.crew.drive.by+" · Robot ready":
+              (previous?"Re-sign required · ":"")+(blockers.length?blockers.join(" · "):own?"All prerequisites met. Enter initials and give final approval.":"All prerequisites met. Waiting for Drive Team at Central Junction.");
+            finalDetail.textContent=detail;
+            const b=signButtons.querySelector(".crew-final-button");
+            if(b)b.disabled=blockers.length>0;
+          };
+          updateFinalApproval();
+          main.append(progressSection,roles,finalStatus,h("div",{class:"desk-signoff"},h("div",{class:"desk-sign"},sign),signButtons));
         }else{
           main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{
             if(loadRole()!=="all")return;
@@ -370,6 +393,8 @@ export function createEventDeskCard() {
       }
       root.scrollTop=scroll;
     });
+    const refreshJunctionRole=()=>{if(!element.isConnected){window.removeEventListener(JUNCTION_ROLE_EVENT,refreshJunctionRole);return;}updateFinalApproval();};
+    window.addEventListener(JUNCTION_ROLE_EVENT,refreshJunctionRole);
     window.addEventListener(ROLE_EVENT,refreshRole);
     window.addEventListener(EVENT_NAME_CHANGED,refreshEventName);
     window.addEventListener(BATTERY_MATCH_EVENT,refreshMatchReadings);

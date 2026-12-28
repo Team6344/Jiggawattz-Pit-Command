@@ -1,5 +1,10 @@
-# JiggaGrid 1.3.0 — Bluetooth setup and operations
+# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 8)
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
+
+**Production:** 1.3.0 remains the stable two-tablet release. Its exact guide
+is available at [the v1.3.0 tag](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/v1.3.0/docs/SYNC.md).
+This development guide describes 2.0.0-beta.8 Lab. Never mix production,
+1.x Lab, or pre-Beta-6 v2 devices with the current v2 Lab.
 
 ## 1. What it does
 
@@ -33,24 +38,22 @@ on that configuration at an event.
 
 ## 2. Install or update
 
-1. On a computer, download **JiggaGrid-1.3.0.apk** from the
-   [v1.3.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
-2. If upgrading from production 1.0.0 or 1.1.0, first use **Export backup**
-   and keep the JSON somewhere safe. The package ID is unchanged, so an
-   in-place update with the official signing certificate should retain data.
-3. Enable USB debugging only as required for installation, connect each
-   Android device, accept its ADB authorization, and install the APK:
+Export a backup from the current Lab first if test records matter. Obtain the
+signed **JiggaGrid-Lab-2.0.0-beta.8.apk** from the maintainer. The Lab launcher
+is **JiggaGrid 2 Lab BETA** and displays LAB · BETA inside the app.
+Connect each tablet to the computer, enable USB debugging as needed, and
+accept its ADB authorization.
 
-   ```sh
-   adb devices
-   adb install -r ~/Downloads/JiggaGrid-1.3.0.apk
-   ```
+```sh
+adb devices
+adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.8.apk
+```
 
-   With two devices connected at once, use `adb -s <serial> install -r ...`
-   to select each. Android Settings → Install unknown apps is another
-   option if sideloading directly. No rooting or Google account is needed.
-4. Open **JiggaGrid** on every tablet. Install the same released version
-   on each tablet before setting up Bluetooth sync. Lab is a separate app; use the same production release on both.
+With two devices connected use `adb -s <serial> install -r ...`. Do not
+uninstall or clear data to update. All v2 Lab tablets must run the same build;
+Beta 6 changed the service UUID to isolate incompatible five-check peers.
+The v2 package is `org.team6344.pitcommand.lab.v2`. Existing paired devices
+remain paired. Install production 1.3.0 only from the stable release above.
 
 ## 3. Set up Bluetooth once
 
@@ -93,8 +96,7 @@ need to know Bluetooth connection details in routine operation.
 
 ## 4. Everyday operation
 
-- Use either tablet to create and edit matches, tasks, maintenance notes,
-  batteries and other synced pit records. Save changes before leaving a form.
+- Set each tablet’s local pit crew role in Settings (separate from its Bluetooth topology). Drive Team uses Junction; Mechanical, Electrical and Controls use Conduits. Admin can access all tools. Save changes before leaving a form. See [role setup](ROLES.md) and [training](training/README.md).
 - In auto mode, leave the EC open; it will check the CJ and synchronize
   without anyone touching the Sync button.
 - **Check** is the last successful contact/revision check. **Sync** is the
@@ -122,8 +124,7 @@ need to know Bluetooth connection details in routine operation.
 | Conflicting edits | Auto-sync pauses; explicit manual review is required. |
 
 These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. The one-second target is 75% shorter than the original four-second check.
-Verify it on the paired tablets before competition; it may increase radio
+input focus, and competing ECs affect latency. Verify the Beta 8 one-second target on the paired tablets before competition; it may increase radio
 connection frequency and battery use. Error backoff and full reconciliation
 intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
 outside working Bluetooth range.
@@ -140,12 +141,11 @@ Optional The Blue Alliance data is not fetched through another tablet;
 offline match times/results remain manual. Export/import backup is a
 separate local operation and can change what is synchronized next.
 
-Records have stable IDs and revision history. Edits on different records
-merge without overwriting one another, including when both tablets were
+Records have stable IDs and revision history. Edits on different records or different roles of the same match
+merge without overwriting one another, including when tablets were
 disconnected. Deleted records retain history so stale peers do not silently
-bring them back. Conflicting edits to the same record require a decision:
-there is no silent newest-timestamp-wins behavior. A conflicting upcoming
-match loses sign-off and must be reviewed again. Treat official match queues
+bring them back. Conflicting edits to the same record or same role partition require a decision:
+there is no silent newest-timestamp-wins behavior. The affected upcoming role loses sign-off and final Drive approval must be reviewed again. Normal committed merges refresh the affected cards in-place rather than reloading the full app. Treat official match queues
 and field announcements as authoritative.
 
 ## 6. Recover from a disconnect or conflict
@@ -156,7 +156,7 @@ ON. After its retry, it will merge independent edits from both devices. If
 needed, tap Sync on the EC for a manual exchange. Check both tablets before
 assuming every record is current.
 
-**Conflict:** When the same record was edited independently, the EC shows a
+**Conflict:** When the same record or same role partition was edited independently, the EC shows a
 conflict status and stops automatic exchanges. Tap **Sync** there. Compare
 the two records, choose the correct complete record (**Keep this**, **Keep
 other**), review/apply the choices, and allow the CJ to confirm if prompted.
@@ -186,8 +186,7 @@ records before making significant changes.
 
 Tap the sync status text for diagnostics: tablet name/ID, role, Bluetooth
 availability, remembered partner/approved devices, listener/scheduler state,
-last check, last attempt and error. For stubborn issues, record both
-status rows/error messages and app versions. Do not clear production data
+last check, last attempt and error. If sync stops updating, capture both status rows, recent Check/Sync times, error messages and app versions if practical, then close and reopen both apps and restart Junction/Auto. Do not assume the last successful transfer confirms a new change arrived. Do not clear production data
 without a verified backup.
 
 ## 8. Manual two-tablet mode (1.0 behavior)
@@ -210,7 +209,7 @@ mode; both remain editable.
 - [ ] Keep a manual checklist/backup plan so the pit can operate if sync is
   unavailable.
 
-**Physical validation:** On 2026-12-23 Team 6344 tested two Fire HD 10
+**Historical stable validation:** On 2026-12-23 Team 6344 tested two Fire HD 10
 (2019) tablets running LineageOS 24.0 with independent edits, rapid CJ→EC
 updates, clean configuration with reversed roles, two minutes of
 Bluetooth disconnection, automatic reconnect merging separate edits and
@@ -218,6 +217,8 @@ manual resolution of same-record conflicts. 159 JavaScript tests and 26
 native scheduler assertions pass. Other Android models and full-shift
 endurance are not yet validated. The 1 CJ + 3 EC configuration is supported
 by design, not a tested hardware claim.
+
+During v2 Lab testing on Dec 27, two-tablet role sign-off, CAD loading and sync were exercised. A sync stall required reopening both apps; later refresh improvements were reported better, but sustained reliability and the four-tablet configuration still need physical validation (issue #19).
 
 This is an offline pit aid, not official competition timing, safety or
 inspection equipment. Always follow official field instructions.

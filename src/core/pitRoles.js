@@ -64,6 +64,18 @@ export function crewRoleSigned(match,role,legacy=false){
   return true;
 }
 export const preDriveReady=(match,legacy=false)=>["mechanical","electrical","controls"].every(role=>crewRoleSigned(match,role,legacy));
+// User-facing blockers are derived from the same persisted checks/signatures
+// as signCrew. A checked box alone never counts as a role approval.
+export function driveApprovalBlockers(match,actingRole,{junction=false,hasBatteries=false}={}){
+  const pending=ROLE_IDS.filter(r=>r!=="drive"&&!crewRoleSigned(match,r));
+  const own=ROLES.drive.checks.filter(i=>!match?.checks?.[i]);
+  return [
+    ...(pending.length?["Awaiting sign-off: "+pending.map(r=>ROLES[r].label).join(", ")]:[]),
+    ...(own.length?["Drive checks pending: "+own.map(i=>CHECK_LABELS[i]).join(", ")]:[]),
+    ...(hasBatteries&&(!match?.battery||!match.battery.startVoltage)?["Electrical must assign a measured battery"]:[]),
+    ...(actingRole==="drive"&&!junction?["Final approval must be on the Central Junction tablet"]:[]),
+  ];
+}
 export function crewReady(match,legacy=false){return !!match?.crew&&crewRoleSigned(match,"drive",legacy);}
 export function setCrewCheck(match,role,index,value){
   if(!ownsCheck(role,index)||match.finished||Boolean(match.checks[index])===Boolean(value))return false;

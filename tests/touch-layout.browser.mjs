@@ -234,7 +234,7 @@ try {
     }
     async function signRole(label,initials){
       await page.getByLabel("Sign-off initials").fill(initials);
-      await page.getByRole("button",{name:"Sign off "+label,exact:true}).click();
+      await page.getByRole("button",{name:label==="Drive team"?"Final sign-off · Drive Team":"Sign off "+label,exact:true}).click();
     }
     // Q3 is a clean match. Exercise every device role in the actual app
     // (the simultaneous four-peer convergence test runs separately).
@@ -288,6 +288,9 @@ try {
     await signRole("Electrical","EL");
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="electrical"]').innerText(),/✓ EL/);
+    await role("drive");
+    assert.match(await page.locator(".crew-final-detail").innerText(),/Awaiting sign-off: Controls/);
+    assert.equal(await page.getByRole("button",{name:"Final sign-off · Drive Team",exact:true}).isEnabled(),false);
     await role("controls");
     assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["checkins"]);
     assert.match(await page.locator(".pit-title").innerText(),/Programming Changes/);
@@ -321,9 +324,12 @@ try {
     await page.getByLabel("Drive team ready",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Starting position",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Auton Selected",{exact:true}).check();
-    await signRole("Drive team","DR");
-    assert.match(await page.locator(".event-desk > .desk-message").last().innerText(),/Central Junction/);
+    const finalButton=page.getByRole("button",{name:"Final sign-off · Drive Team",exact:true});
+    assert.equal(await finalButton.isEnabled(),false);
+    assert.match(await page.locator(".crew-final-detail").innerText(),/Central Junction/);
     await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"junction",age:0}));
+    assert.equal(await finalButton.isEnabled(),true);
+    assert.match(await page.locator(".crew-final-detail").innerText(),/All prerequisites met/);
     await signRole("Drive team","DR");
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
@@ -334,7 +340,9 @@ try {
     await page.getByLabel("Mechanical inspection",{exact:true}).check();
     await signRole("Mechanical","M2");
     assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/Re-sign required/);
-    await role("drive");await signRole("Drive team","D2");
+    await role("drive");
+    assert.match(await page.locator(".crew-final-detail").innerText(),/Re-sign required/);
+    await signRole("Drive team","D2");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await page.reload();await page.waitForSelector(".desk-checkbox");
     assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Drive team");
