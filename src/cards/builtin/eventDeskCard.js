@@ -1,4 +1,4 @@
-import { normalizeFieldPlan } from "../../data/fieldPlan.js";
+import { normalizeFieldPlan, normalizeStations, allianceTeams, opponentTeams } from "../../data/fieldPlan.js";
 import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet, JUNCTION_ROLE_EVENT } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
@@ -24,6 +24,7 @@ export function normalizeDesk(raw,{legacyChecks=false,legacyRollups=false}={}) {
     ...(normalizeBatteryLog(m.battery) ? { battery: normalizeBatteryLog(m.battery) } : {}),
     ...(normalizeCrew(m.crew) ? {crew:normalizeCrew(m.crew)} : {}),
     ...(normalizeFieldPlan(m.fieldPlan)?{fieldPlan:normalizeFieldPlan(m.fieldPlan)}:{}),
+    ...(normalizeStations(m.stations)?{stations:normalizeStations(m.stations)}:{}),
   })).filter((m)=>m.label) : [];
   if(!legacyChecks&&!legacyRollups)for(const m of matches)applyReadinessRollups(m);
   for(const m of matches)if(m.crew){
@@ -59,7 +60,7 @@ export function setCurrentMatchTask(expectedId,index,value){
 // Only Drive/Admin may edit a plan, only for the persisted current match.
 export function getFieldMatchState(){
   const desk=load();
-  return {current:desk.matches.find(m=>!m.finished)||null,history:desk.matches.filter(m=>m.finished&&m.fieldPlan)};
+  return {current:desk.matches.find(m=>!m.finished)||null,history:desk.matches.filter(m=>m.finished&&(m.fieldPlan||m.stations))};
 }
 export function saveMatchFieldPlan(matchId,expectedPlan,value){
   const role=loadRole(),desk=load(),match=desk.matches.find(m=>!m.finished);
@@ -78,6 +79,31 @@ export function saveMatchFieldPlan(matchId,expectedPlan,value){
   match.checks[5]=false;match.checks[6]=false;
   match.signedBy="";match.signedAt="";
   if(!save(desk))return {ok:false,message:"Could not save plan. Retry."};
+  refreshCommittedPitData({event:true,sections:[]});
+  return {ok:true};
+}
+// Station assignments are ordered red/blue schedule data, never inferred
+// from the old unordered own/partner summary when no station data exists.
+export function saveMatchStations(matchId,expected,raw){
+  const role=loadRole(),desk=load(),match=desk.matches.find(m=>!m.finished);
+  if(!["drive","all"].includes(role)||!match||match.id!==matchId)return {ok:false,message:"Current match changed. Review station assignments."};
+  if(JSON.stringify(match.stations||null)!==JSON.stringify(expected||null))return {ok:false,message:"Station assignments changed. Review them before saving."};
+  if(!["blue","red"].includes(match.alliance))return {ok:false,message:"Set the match alliance in Event Desk first."};
+  if(!raw||!Array.isArray(raw.red)||!Array.isArray(raw.blue)||raw.red.length!==3||raw.blue.length!==3||[...raw.red,...raw.blue].some(t=>t&&(!/^\d{1,6}$/.test(String(t))||Number(t)<=0)))return {ok:false,message:"Enter valid team numbers."};
+  const next=normalizeStations(raw),hasAny=[...raw.red,...raw.blue].some(Boolean);
+  if(hasAny&&!next)return {ok:false,message:"Each team can occupy only one driver station."};
+  const own=allianceTeams(match,config.teamNumber),other=opponentTeams(match);
+  if(next){
+    const away=match.alliance==="red"?"blue":"red";
+    if(next[match.alliance].some(t=>t&&!own.includes(t))||next[away].some(t=>t&&!other.includes(t)))return {ok:false,message:"Choose teams from this match's scheduled alliances."};
+  }
+  if(JSON.stringify(match.stations||null)===JSON.stringify(next||null))return {ok:true};
+  if(next)match.stations=next;else delete match.stations;
+  // Changed station lineup requires Drive to review its plan again.
+  match.checks[5]=false;match.checks[6]=false;
+  if(match.crew)delete match.crew.drive;
+  match.signedBy="";match.signedAt="";
+  if(!save(desk))return {ok:false,message:"Could not save driver stations."};
   refreshCommittedPitData({event:true,sections:[]});
   return {ok:true};
 }
@@ -115,7 +141,10 @@ function parseCsv(text) {
   if(!lines.length)throw Error("Empty CSV");
   const header=row(lines.shift()).map(x=>x.trim().toLowerCase());
   if(!header.includes("match"))throw Error("CSV must have a match column");
-  const matches=lines.map((line,i)=>{const values=row(line); const get=(name)=>values[header.indexOf(name)]||"";return {id:"csv-"+i,label:get("match"),time:get("time"),alliance:get("alliance").toLowerCase(),partners:get("partners"),opponents:get("opponents")};});
+  const matches=lines.map((line,i)=>{const values=row(line); const get=(name)=>values[header.indexOf(name)]||"";const stations=normalizeStations({red:[get("red1"),get("red2"),get("red3")],blue:[get("blue1"),get("blue2"),get("blue3")]});
+    const own=String(config.teamNumber),alliance=get("alliance").toLowerCase()||(stations?.red.includes(own)?"red":stations?.blue.includes(own)?"blue":"");
+    const away=alliance==="red"?"blue":"red";
+    return {id:"csv-"+i,label:get("match"),time:get("time"),alliance,partners:get("partners")||(stations?.[alliance]||[]).filter(t=>t&&t!==own).join(", "),opponents:get("opponents")||(stations?.[away]||[]).filter(Boolean).join(", "),...(stations?{stations}:{})};});
   return normalizeDesk({matches}).matches;
 }
 export function matchesFromTba(matches, team=6344) {
@@ -127,7 +156,7 @@ export function matchesFromTba(matches, team=6344) {
     const own=alliance==="red"?red:blue,other=alliance==="red"?blue:red;
     const label=m.comp_level==="qm"?"Q"+m.match_number:String(m.comp_level||"").toUpperCase()+" "+(m.set_number||1)+"-"+m.match_number;
     const stamp=m.predicted_time??m.time;
-    return [{id:m.key,label,time:Number.isFinite(stamp)?new Date(stamp*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"",alliance,partners:own.filter(t=>t!==teamKey).map(t=>t.replace(/^frc/,"")).join(", "),opponents:other.map(t=>t.replace(/^frc/,"")).join(", "),sort:stamp??m.match_number}];
+    return [{id:m.key,label,time:Number.isFinite(stamp)?new Date(stamp*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"",alliance,partners:own.filter(t=>t!==teamKey).map(t=>t.replace(/^frc/,"")).join(", "),opponents:other.map(t=>t.replace(/^frc/,"")).join(", "),...(normalizeStations({red,blue})?{stations:normalizeStations({red,blue})}:{}),sort:stamp??m.match_number}];
   }).sort((a,b)=>a.sort-b.sort);
 }
 export function createEventDeskCard() {
@@ -439,7 +468,9 @@ export function createEventDeskCard() {
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
       root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing){
-        if(existing.fieldPlan&&(existing.alliance!==draft.alliance||existing.partners!==draft.partners)){
+        if(!existing.finished&&(existing.alliance!==draft.alliance||existing.partners!==draft.partners||existing.opponents!==draft.opponents)){
+          if(existing.stations)delete draft.stations;
+          if(!draft.stations&&existing.stations)delete existing.stations;
           draft.checks[5]=false;draft.checks[6]=false;draft.signedBy="";draft.signedAt="";
           if(draft.crew){draft.crew={...draft.crew};delete draft.crew.drive;}
         }
@@ -483,9 +514,9 @@ export function createEventDeskCard() {
 }
 export function installBackupApi() {
   window.PitCommandBatteryCsv=currentBatteryCsv;
-  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v4",date:appNow().toISOString(),event:load(),notes:loadNotes()});
+  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v5",date:appNow().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup,{silentNotes=false}={})=>{
-    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
+    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
     const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};
     return save(normalizeDesk(backup.event)) && saveNotes(notes,{notify:!silentNotes});
   };

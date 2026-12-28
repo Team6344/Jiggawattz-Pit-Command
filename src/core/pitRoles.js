@@ -135,7 +135,7 @@ export const MATCH_PARTS=["schedule","mode","mechanical","electrical","controls"
 export function matchParts(m){
   const crew=m.crew||{};
   return {
-    schedule:{id:m.id,label:m.label,time:m.time,alliance:m.alliance,partners:m.partners,opponents:m.opponents,finished:m.finished},
+    schedule:{id:m.id,label:m.label,time:m.time,alliance:m.alliance,partners:m.partners,opponents:m.opponents,finished:m.finished,...(m.stations?{stations:m.stations}:{})},
     mode:{crew:!!m.crew},
     mechanical:{checks:ROLES.mechanical.checks.map(i=>Boolean(m.checks[i])),signature:crew.mechanical||null},
     electrical:{checks:ROLES.electrical.checks.map(i=>Boolean(m.checks[i])),battery:m.battery||null,signature:crew.electrical||null},

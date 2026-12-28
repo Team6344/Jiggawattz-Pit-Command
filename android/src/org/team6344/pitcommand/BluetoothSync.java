@@ -33,8 +33,8 @@ import java.util.concurrent.locks.ReentrantLock;
 
 final class BluetoothSync {
     static final int REQUEST=6344;
-    private static final UUID SERVICE=UUID.fromString("c6344010-89fa-4da3-a6ab-571e61f06344");
-    private static final UUID LAB_SERVICE=UUID.fromString("c6344011-89fa-4da3-a6ab-571e61f06344");
+    private static final UUID SERVICE=UUID.fromString("c6344012-89fa-4da3-a6ab-571e61f06344");
+    private static final UUID LAB_SERVICE=UUID.fromString("c6344013-89fa-4da3-a6ab-571e61f06344");
     private static final int MAX_FRAME=2*1024*1024;
     private final Activity activity;
     private final WebView web;

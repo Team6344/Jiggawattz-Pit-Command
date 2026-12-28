@@ -177,7 +177,7 @@ try {
     assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
     await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.accept());
-    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3",partners:"254, 1678",alliance:"blue"}]}))});
+    await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3",partners:"254, 1678",opponents:"118, 2056, 1323",alliance:"blue",stations:{blue:["254","6344","1678"],red:["118","2056","1323"]}}]}))});
     await page.locator(".desk-row").filter({hasText:"Q3"}).waitFor();
     await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.dismiss());
@@ -330,6 +330,16 @@ try {
     assert.ok(box&&box.width>=width-2&&box.height>=height-2,"Field overlay covers viewport");
     const sketch=page.locator(".field-plan-overlay.field-plan-editable");
     await sketch.waitFor({state:"visible"});
+    assert.equal(await page.locator("[data-station=blue2] text").allTextContents().then(a=>a.join(" ")), "B2 6344");
+    assert.equal(await page.locator("[data-station=red3] text").allTextContents().then(a=>a.join(" ")), "R3 1323");
+    await page.getByRole("button",{name:"Assign driver stations"}).click();
+    const stations=page.getByRole("dialog",{name:"Assign driver stations"});
+    await stations.getByLabel("Blue 1",{exact:true}).selectOption("6344");
+    await stations.getByRole("button",{name:"Save stations"}).click();
+    await stations.getByText("Each team can occupy only one driver station.").waitFor();
+    await stations.getByLabel("Blue 2",{exact:true}).selectOption("254");
+    await stations.getByRole("button",{name:"Save stations"}).click();
+    await page.waitForFunction(()=>document.querySelector("[data-station=blue1]")?.textContent.includes("6344"));
     const fieldBounds=await sketch.boundingBox();
     assert.ok(fieldBounds&&fieldBounds.width>100&&fieldBounds.height>50,"Field annotation surface visible");
     const at=(x,y)=>({x:fieldBounds.x+fieldBounds.width*x,y:fieldBounds.y+fieldBounds.height*y});
@@ -378,7 +388,21 @@ try {
     await page.touchscreen.tap(partner.x,partner.y);
     await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[1].start);
 
+    await page.getByRole("button",{name:"Opponents",exact:true}).click();
+    await page.getByRole("button",{name:"Opponent 1 · 118",exact:true}).click();
+    const oppBounds=await sketch.boundingBox();
+    const pos={x:oppBounds.x+oppBounds.width*.82,y:oppBounds.y+oppBounds.height*.55};
+    await page.touchscreen.tap(pos.x,pos.y);
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].start);
+    await page.getByRole("button",{name:"Rotate robot right 15 degrees"}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].heading===15);
+    await page.getByRole("button",{name:"Draw path",exact:true}).click();
+    await page.mouse.move(pos.x,pos.y);await page.mouse.down();await page.mouse.move(pos.x-oppBounds.width*.2,pos.y-oppBounds.height*.1,{steps:6});await page.mouse.up();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.opponents?.[0].path.length>1);
+    await page.getByRole("button",{name:"Alliance",exact:true}).click();
+    assert.equal(await page.locator('[data-robot-side="opposing"]').count(),1);
     if(width===1280){
+      await page.screenshot({path:"/tmp/JiggaGrid-Beta15-field-preview.png"});
       await page.reload();await page.locator(".crew-fullscreen-field").waitFor();
       await page.locator(".field-robot-footprint").first().waitFor();
       assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
@@ -486,6 +510,7 @@ try {
     const previousId=await savedOption.getAttribute("value");
     await page.getByLabel("Match plan history").selectOption(previousId);
     await page.locator(".field-plan-overlay polyline").first().waitFor();
+    assert.equal(await page.locator('[data-robot-side="opposing"]').count(),1,"Opponent sketch survives history");
     assert.equal(await page.getByRole("button",{name:"Draw path",exact:true}).isDisabled(),true);
     assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
     await page.getByLabel("Match plan history").selectOption("");

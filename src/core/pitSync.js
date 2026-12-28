@@ -109,7 +109,7 @@ export function validatePeer(state) {
   return {format:FORMAT,deviceId:state.deviceId,records};
 }
 function backupEntries(backup) {
-  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
+  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
   const out=new Map();
   out.set("event",{rank:0,value:{name:backup.event.name||""}});
   for(const g of GROUPS) {
@@ -170,7 +170,7 @@ export function materializePeer(state) {
   }
   const notes={version:2};
   for(const g of SECTIONS){notes[g]=byGroup(g);if(notes[g].length>1000)fail("Too many "+g+" to merge");}
-  return {format:"team6344-pitcommand-v4",event:{name:v.records.event?.value?.name||"",matches},notes};
+  return {format:"team6344-pitcommand-v5",event:{name:v.records.event?.value?.name||"",matches},notes};
 }
 // Merge independent role sections, never using wall-clock order. Same-role
 // concurrent differences remain human-reviewed. Final approval is derived
@@ -181,7 +181,7 @@ function describePart(part,value){
   const checked=value.checks.filter(Boolean).length+"/"+value.checks.length;
   const sign=value.signature?"Signed by "+value.signature.by+" ("+value.signature.at+")":value.signedBy?"Signed by "+value.signedBy:"Unsigned";
   const battery=value.battery?" · Battery "+value.battery.label+" "+value.battery.startVoltage+"→"+(value.battery.endVoltage||"?")+" V":"";
-  const plan=value.fieldPlan?" · Field sketch: "+value.fieldPlan.robots.filter(r=>r.start||r.path.length).map(r=>(r.team||"Partner")+" ("+(r.start?"start":"no start")+", "+r.path.length+" path points)").join("; "):"";
+  const plan=value.fieldPlan?" · Field sketch: "+[...value.fieldPlan.robots,...(value.fieldPlan.opponents||[])].filter(r=>r.start||r.path.length).map(r=>(r.team||"Partner")+" ("+(r.start?"start":"no start")+", "+r.path.length+" path points)").join("; "):"";
   return checked+" checked · "+sign+battery+plan;
 }
 function mergeCrewMatch(key,x,y,a,b,choices,resolver,rank,clock,conflicts,resolved){
@@ -307,7 +307,7 @@ export function installPitSyncApi(){
   });
   // Only the native shell calls these functions. No JavascriptInterface or
   // new privileged web bridge is introduced.
-  const editing=()=>Boolean(document.querySelector('.desk-complete-dialog[open],.desk-role-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form,.field-planning-drawing')||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
+  const editing=()=>Boolean(document.querySelector('.desk-complete-dialog[open],.desk-role-dialog[open],.field-station-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form,.field-planning-drawing')||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
   window.PitCommandPeerInfo=safe(()=>({revision:pitRevision(),editing:editing()}));
   window.PitCommandPeerApplyLive=safe((expected,proposed,background)=>{
     if(background&&editing())fail("Local entry in progress; retry when finished");

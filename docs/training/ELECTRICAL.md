@@ -1,5 +1,5 @@
 # Electrical — quick reference
-**JiggaGrid v2.0 Lab Beta 14 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 15 · Team 6344 · Practice only**
 
 **Your responsibility:** electrical inspection, battery rotation and real
 voltage readings. Follow team electrical safety and battery handling procedures.

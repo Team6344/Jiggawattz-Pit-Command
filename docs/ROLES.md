@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 14: role-based pit operations
+# JiggaGrid v2.0.0 Beta 15: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -381,3 +381,31 @@ Validate three simultaneous Conduits separately before competition.
 New transport UUIDs require all Beta 14 tablets together; same package,
 backup v4/data and pairing are retained. Earlier Lab beta source is
 preserved as a fallback; production 1.3 remains untouched.
+
+
+### Beta 15: numbered driver stations and optional opposing robots
+
+The bundled REBUILT field shows B1–B3 and R1–R3 at their physical stations.
+The Blue Alliance import retains both ordered team-key arrays; team 6344's
+station is highlighted. Manual and older schedules show unassigned stations
+until Drive/Admin uses **Assign stations** to choose the published order.
+CSV imports may include red1, red2, red3, blue1, blue2, blue3. Do not infer
+station order from a partner list. Duplicate or out-of-alliance assignments are
+rejected. Custom field images show station assignments in text, not uncalibrated
+locations.
+
+**Opponents** selects opposing robots instead of the three alliance robots;
+tap **Alliance** to switch back. Both sets of marks remain visible. Opposing
+routes and footprints use dashed styling. All six robot positions, headings,
+and routes remain match-specific, including read-only history. Editing a lineup
+or sketch requires Drive to review its confirmations again. Plans are human
+strategy sketches, never executable robot paths.
+
+Beta 15 backup v5 retains station assignments and opponent sketches; v1–v4
+can still be imported. Update both/all Lab tablets together. Beta 14's
+persistent synchronization engine is unchanged except for UUID isolation.
+The two-tablet Beta 14 field trial was reported working flawlessly so far;
+four-tablet physical validation remains outstanding.
+
+References: [FIRST REBUILT manual, Figure 5-14](https://firstfrc.blob.core.windows.net/frc2026/Manual/2026GameManual.pdf#page=28);
+[TBA station-order reference](https://pkg.go.dev/github.com/the-blue-alliance/tba-cli%40v0.4.0/internal/frc#Station).

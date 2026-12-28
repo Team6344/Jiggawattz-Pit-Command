@@ -1,5 +1,5 @@
 # Mechanical — quick reference
-**JiggaGrid v2.0 Lab Beta 14 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 15 · Team 6344 · Practice only**
 
 **Your responsibility:** robot mechanical condition, bumpers, correct bumper
 color and guarding. Your signature tells Drive Team your work has been checked.

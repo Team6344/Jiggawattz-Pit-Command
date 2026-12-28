@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only. Team 6344.
 import {beforeEach,expect,it} from "vitest";
-import {allianceTeams,emptyFieldPlan,normalizeFieldPlan,quantizePoint,reducePath,FIELD_PLAN_POINTS,robotFootprintPixels,REBUILT_FIELD_ID,rotateRobotHeading} from "../src/data/fieldPlan.js";
-import {getFieldMatchState,saveMatchFieldPlan,installBackupApi,normalizeDesk} from "../src/cards/builtin/eventDeskCard.js";
+import {allianceTeams,emptyFieldPlan,normalizeFieldPlan,quantizePoint,reducePath,FIELD_PLAN_POINTS,robotFootprintPixels,REBUILT_FIELD_ID,rotateRobotHeading,normalizeStations,stationAnchors,emptyRobots,OPPONENT_PATH_POINTS} from "../src/data/fieldPlan.js";
+import {getFieldMatchState,saveMatchFieldPlan,installBackupApi,normalizeDesk,saveMatchStations,matchesFromTba} from "../src/cards/builtin/eventDeskCard.js";
 import {emptyPeer,capturePeer,planPeer,materializePeer} from "../src/core/pitSync.js";
 import {signCrew,crewRoleSigned,crewReady} from "../src/core/pitRoles.js";
 const field={id:"wpilib:2026-rebuilt-test",title:"Practice field"};
@@ -35,7 +35,7 @@ it("saves the current plan and clears only Drive confirmations/signature; histor
   for(const r of ["mechanical","electrical","controls"])expect(crewRoleSigned(after,r)).toBe(true);
   expect(saveMatchFieldPlan("q1",null,plan()).ok).toBe(false); // stale plan
   expect(saveMatchFieldPlan("q2",null,plan()).ok).toBe(false); // stale match
-  const b=window.PitCommandBackup();expect(b.format).toBe("team6344-pitcommand-v4");
+  const b=window.PitCommandBackup();expect(b.format).toBe("team6344-pitcommand-v5");
   b.event.matches[0].finished=true;expect(window.PitCommandRestore(b)).toBe(true);
   expect(getFieldMatchState().current.id).toBe("q2");
   expect(getFieldMatchState().current.fieldPlan).toBeUndefined();
@@ -61,6 +61,10 @@ it("synchronizes field plan in Drive partition independently of Electrical, and 
 it("keeps maximum sketches across a 250-match queue within existing peer size limit",()=>{
   const m=match();const p=plan();
   for(const r of p.robots)r.path=Array.from({length:FIELD_PLAN_POINTS},(_,i)=>[i*20,999-i*20]);
+  p.opponents=emptyRobots(["118","2056","1323"]);
+  for(const r of [...p.robots,...p.opponents]){r.start=[999,999];r.heading=345;}
+  for(const r of p.opponents)r.path=Array.from({length:OPPONENT_PATH_POINTS},(_,i)=>[999-i,999-i*2]);
+  m.stations={blue:["254","6344","1678"],red:["118","2056","1323"]};
   const matches=Array.from({length:250},(_,i)=>({...m,id:"q"+i,label:"Q"+i,fieldPlan:p,finished:i!==249}));
   const peer=capturePeer(emptyPeer(H),{format:"team6344-pitcommand-v3",event:{name:"Practice",matches},notes});
   expect(materializePeer(peer).event.matches.length).toBe(250);
@@ -94,4 +98,43 @@ it("rotates individual robots in both directions, wraps heading and preserves it
   const peer=capturePeer(emptyPeer(H),backup(m));
   expect(materializePeer(peer).event.matches[0].fieldPlan.robots[0].heading).toBe(15);
   expect(rotateRobotHeading(r,-15)).toBe(true);expect(r.heading).toBeUndefined();
+});
+
+it("retains true TBA driver station order and leaves manual schedule unknown",()=>{
+  const stations={red:["118","2056","1323"],blue:["254","6344","1678"]};
+  const m=matchesFromTba([{key:"test_qm1",comp_level:"qm",match_number:1,alliances:{red:{team_keys:stations.red.map(t=>"frc"+t)},blue:{team_keys:stations.blue.map(t=>"frc"+t)}}}])[0];
+  expect(m.stations).toEqual(stations);expect(m.partners).toBe("254, 1678");
+  expect(normalizeDesk({matches:[{...m,stations:undefined}]}).matches[0].stations).toBeUndefined();
+  expect(normalizeStations({red:["frc118","118",""],blue:[]})).toBeUndefined();
+  expect(stationAnchors(REBUILT_FIELD_ID).map(a=>a.color+a.number)).toEqual(["blue1","blue2","blue3","red1","red2","red3"]);
+  expect(stationAnchors("custom")).toEqual([]);
+});
+it("permits only current Drive/Admin station edits, rejects stale, duplicate and foreign teams, and retains finished lineup",()=>{
+  const m={...match(),alliance:"blue",opponents:"118, 2056, 1323"};
+  const lineup={blue:["254","6344","1678"],red:["118","2056","1323"]};
+  for(const r of ["mechanical","electrical","controls","drive"])expect(signCrew(m,"all",r,r,{junction:true}).ok).toBe(true);
+  window.PitCommandRestore(backup(m));
+  expect(saveMatchStations("q1",null,{...lineup,blue:["6344","6344","1678"]}).ok).toBe(false);
+  expect(saveMatchStations("q1",null,{...lineup,blue:["9999","6344","1678"]}).ok).toBe(false);
+  expect(saveMatchStations("q2",null,lineup).ok).toBe(false);
+  localStorage.setItem("pitCrewRole","mechanical");expect(saveMatchStations("q1",null,lineup).ok).toBe(false);
+  localStorage.setItem("pitCrewRole","drive");expect(saveMatchStations("q1",null,lineup).ok).toBe(true);
+  expect(saveMatchStations("q1",null,lineup).ok).toBe(false);
+  const cur=getFieldMatchState().current;
+  expect(cur.stations).toEqual(lineup);expect(cur.crew.drive).toBeUndefined();
+  for(const r of ["mechanical","electrical","controls"])expect(crewRoleSigned(cur,r)).toBe(true);
+  const b=window.PitCommandBackup();b.event.matches[0].finished=true;expect(window.PitCommandRestore(b)).toBe(true);
+  expect(getFieldMatchState().history[0].stations).toEqual(lineup);
+});
+it("normalizes opponent-only sketches and syncs all six robot marks, headings and station order",()=>{
+  const m={...match(),alliance:"blue",opponents:"118, 2056, 1323",stations:{red:["118","2056","1323"],blue:["254","6344","1678"]}};
+  const p=emptyFieldPlan(field,allianceTeams(m,6344),"blue");
+  p.opponents=emptyRobots(["118","2056","1323"]);p.opponents[0].start=[900,900];p.opponents[0].heading=345;
+  p.opponents[0].path=Array.from({length:48},(_,i)=>[999-i*2,999-i*3]);
+  const normalized=normalizeFieldPlan(p);expect(normalized.opponents[0].path).toHaveLength(OPPONENT_PATH_POINTS);
+  expect(normalized.robots[0].start).toBeNull();
+  m.fieldPlan=normalized;
+  const peer=capturePeer(emptyPeer(H),{...backup(m),format:"team6344-pitcommand-v5"});
+  const merged=planPeer(emptyPeer(EC),peer);
+  expect(merged.backup.event.matches[0]).toMatchObject({stations:m.stations,fieldPlan:normalized});
 });
