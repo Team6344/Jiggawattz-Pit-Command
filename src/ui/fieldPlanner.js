@@ -3,7 +3,7 @@
 import { loadRole } from "../core/pitRoles.js";
 import { config } from "../../config.js";
 import { getFieldImage, getFieldImageById } from "../data/fieldImage.js";
-import { allianceTeams,emptyFieldPlan,normalizeFieldPlan,quantizePoint,reducePath } from "../data/fieldPlan.js";
+import { allianceTeams,emptyFieldPlan,normalizeFieldPlan,quantizePoint,reducePath,robotFootprintPixels,rotateRobotHeading,ROBOT_ROTATION_STEP } from "../data/fieldPlan.js";
 import { getFieldMatchState,saveMatchFieldPlan } from "../cards/builtin/eventDeskCard.js";
 import { PIT_RECORDS_EVENT } from "../core/storage.js";
 import { EVENT_DESK_KEY } from "../data/batteryWorkflow.js";
@@ -24,14 +24,19 @@ export function mountFieldPlanner(panel,label,image,credit){
   const overlay=svgNode("svg",{class:"field-plan-overlay",role:"img","aria-label":"Alliance starting positions and drawn paths"});
   const startMode=button("Set start",()=>setMode("start"));
   const drawMode=button("Draw path",()=>setMode("draw"));
+  const rotateLeft=button("⟲ 15°",()=>editRobot(r=>rotateRobotHeading(r,-ROBOT_ROTATION_STEP)));
+  rotateLeft.setAttribute("aria-label","Rotate robot left 15 degrees");
+  const rotateRight=button("⟳ 15°",()=>editRobot(r=>rotateRobotHeading(r,ROBOT_ROTATION_STEP)));
+  rotateRight.setAttribute("aria-label","Rotate robot right 15 degrees");
+  const headingText=el("span","field-plan-angle");headingText.setAttribute("aria-label","Selected robot heading");
   const undoButton=button("Undo",undo);
-  const clearRobot=button("Clear robot",()=>editRobot(r=>{r.start=null;r.path=[];}));
+  const clearRobot=button("Clear robot",()=>editRobot(r=>{r.start=null;r.path=[];delete r.heading;}));
   const clearAll=button("Clear plan",()=>{
     if(selectedId||!view||!plan||!window.confirm("Clear this match’s entire field plan?"))return;
     commit(null);
   });
   function button(text,action){const b=el("button","desk-button",text);b.type="button";b.addEventListener("click",action);return b;}
-  tools.append(startMode,drawMode,undoButton,clearRobot,clearAll);
+  tools.append(startMode,drawMode,rotateLeft,rotateRight,headingText,undoButton,clearRobot,clearAll);
   toolbar.append(matchSelect,teamsRow,tools,status);
   stage.append(image,overlay);panel.append(toolbar,stage,credit);
   let selectedId="",selectedRobot=0,mode="start",view=null,plan=null,field=null,currentField=null;
@@ -54,6 +59,9 @@ export function mountFieldPlanner(panel,label,image,credit){
     startMode.disabled=drawMode.disabled=clearRobot.disabled=!editable;
     clearAll.disabled=historical||!view||!plan;
     undoButton.disabled=!editable||!undoStack.length;
+    const placed=plan?.robots[selectedRobot]?.start;
+    rotateLeft.disabled=rotateRight.disabled=!editable||!placed;
+    headingText.textContent=placed?(plan.robots[selectedRobot].heading||0)+"°":"—";
     overlay.classList.toggle("field-plan-editable",editable);
     const hint=historical?"Saved match plan · read-only":!view?"No upcoming match":!field?"Loading field…":!editable?"Plan uses a different field image or alliance. Clear it to start over.":mode==="start"?"Tap the field to place "+(labels[selectedRobot]||"the selected robot")+".":"Drag on the field to draw "+(labels[selectedRobot]||"the selected robot")+"’s path.";
     status.textContent=notice||hint;
@@ -70,6 +78,7 @@ export function mountFieldPlanner(panel,label,image,credit){
     const box=overlay.getBoundingClientRect();overlay.replaceChildren();
     if(!field||!box.width||!box.height||plan&&field.id!==plan.fieldId)return;
     const coord=p=>[p[0]*box.width/1000,p[1]*box.height/1000];
+    const footprint=robotFootprintPixels(field.id,box.width,box.height);
     const robots=plan?.robots||emptyFieldPlan(field,allianceTeams(view,config.teamNumber),view?.alliance).robots;
     for(let i=0;i<3;i++){
       const r=robots[i],color=COLORS[i],path=gesture&&gesture.robot===i&&gesture.mode==="draw"?gesture.points:r.path;
@@ -82,11 +91,18 @@ export function mountFieldPlanner(panel,label,image,credit){
       const start=gesture&&gesture.robot===i&&gesture.mode==="start"?gesture.points.at(-1):r.start;
       if(start){
         const [x,y]=coord(start);
-        overlay.append(svgNode("circle",{cx:x,cy:y,r:13,fill:color,stroke:"#171629","stroke-width":2.5}));
-        const text=svgNode("text",{x,y:y+4,"text-anchor":"middle",fill:"#171629","font-size":11,"font-weight":"bold"});text.textContent=String(i+1);overlay.append(text);
+        const rect=svgNode("rect",{class:"field-robot-footprint","data-robot-slot":i,x:x-footprint.width/2,y:y-footprint.height/2,width:footprint.width,height:footprint.height,fill:color,"fill-opacity":.85,stroke:"#171629","stroke-width":Math.min(2.5,footprint.width*.12)});
+        const heading=r.heading||0;
+        const group=svgNode("g",{class:"field-robot-heading","data-heading":heading,transform:"rotate("+heading+" "+x+" "+y+")"});
+        const title=svgNode("title",{});title.textContent=(r.team||"Robot "+(i+1))+" · 24 × 24 in "+(footprint.calibrated?"scaled footprint":"approximate footprint")+" · "+heading+"° from field top";rect.append(title);group.append(rect);
+        const frontY=y-footprint.height/2, half=footprint.width*.23;
+        group.append(svgNode("path",{class:"field-robot-front",d:"M "+x+" "+(frontY+footprint.height*.05)+" L "+(x-half)+" "+(frontY+footprint.height*.26)+" L "+(x+half)+" "+(frontY+footprint.height*.26)+" Z",fill:"#171629"}));
+        overlay.append(group);
+        const font=Math.min(14,footprint.height*.5);
+        const text=svgNode("text",{x,y:y+font*.48,"text-anchor":"middle",fill:"#171629","font-size":font,"font-weight":"bold"});text.textContent=String(i+1);overlay.append(text);
         if(r.team){
-          const right=x>box.width-66;
-          const tag=svgNode("text",{x:x+(right?-17:17),y:Math.max(13,Math.min(box.height-3,y+4)),"text-anchor":right?"end":"start",fill:color,stroke:"#171629","stroke-width":3,"paint-order":"stroke","font-size":12,"font-weight":"bold"});
+          const offset=footprint.width/2+5,right=x+offset+48>box.width;
+          const tag=svgNode("text",{x:x+(right?-offset:offset),y:Math.max(13,Math.min(box.height-3,y+4)),"text-anchor":right?"end":"start",fill:color,stroke:"#171629","stroke-width":3,"paint-order":"stroke","font-size":12,"font-weight":"bold"});
           tag.textContent=r.team;overlay.append(tag);
         }
       }
@@ -124,7 +140,7 @@ export function mountFieldPlanner(panel,label,image,credit){
     if(plan&&!actual)notice="Saved field image unavailable on this tablet. Import the matching image to view the sketch.";
     else if(!selectedId&&plan&&!teamsMatch)notice="Alliance teams changed. Clear the current plan and redraw for this alliance.";
     label.textContent=(view?.label?view.label+" · ":"")+(view?.alliance?view.alliance.toUpperCase()+" · ":"")+(plan?.fieldTitle||field.title);
-    credit.textContent=field.credit;
+    credit.textContent=field.credit+" · 24 × 24 in robot footprints"+(robotFootprintPixels(field.id,1,1).calibrated?"":" (custom image scale approximate)");
     if(image.getAttribute("src")!==field.src)image.src=field.src;
     renderControls();positionOverlay();
   }

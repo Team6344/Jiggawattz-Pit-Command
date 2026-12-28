@@ -1,5 +1,5 @@
 # Admin / mentor — setup and supervision
-**JiggaGrid v2.0 Lab Beta 10 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 11 · Team 6344 · Practice only**
 
 Admin sees all role tools and can complete/sign every role. It is a local
 workflow selector, not a password or permission system. Restrict role changes

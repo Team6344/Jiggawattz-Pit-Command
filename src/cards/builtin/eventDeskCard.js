@@ -402,9 +402,9 @@ export function createEventDeskCard() {
 }
 export function installBackupApi() {
   window.PitCommandBatteryCsv=currentBatteryCsv;
-  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v3",date:appNow().toISOString(),event:load(),notes:loadNotes()});
+  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v4",date:appNow().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup,{silentNotes=false}={})=>{
-    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
+    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
     const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};
     return save(normalizeDesk(backup.event)) && saveNotes(notes,{notify:!silentNotes});
   };

@@ -518,3 +518,5 @@ html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
 .field-plan-overlay {position:absolute;touch-action:none;user-select:none;pointer-events:none;overflow:hidden;}
 .field-plan-overlay.field-plan-editable {pointer-events:auto;cursor:crosshair;}
 @media(max-width:600px){.field-plan-toolbar .desk-button {padding:4px 7px;font-size:12px;}.field-plan-match{font-size:13px;}.field-plan-status{font-size:12px;}}
+
+.field-plan-angle {min-width:2.5em;text-align:center;font-size:13px;font-weight:700;color:#ffe0bd;}

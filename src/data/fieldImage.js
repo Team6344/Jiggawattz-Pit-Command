@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only. Team 6344.
 // The bundled field image is WPILib BSD-3-Clause; see public/fields/WPILib-LICENSE.txt.
+import { REBUILT_FIELD_ID } from "./fieldPlan.js";
 export const FIELD_DB_NAME="jiggagrid-field-image-v1";
 const DB=FIELD_DB_NAME,STORE="field",KEY="current";
-export const DEFAULT_FIELD={id:"wpilib:2026-rebuilt-0c71ae120187c1480",title:"2026 REBUILT field",src:new URL("fields/2026-rebuilt.webp",document.baseURI).href,credit:"2026 field image · FIRST and WPILib contributors"};
+export const DEFAULT_FIELD={id:REBUILT_FIELD_ID,title:"2026 REBUILT field",src:new URL("fields/2026-rebuilt.webp",document.baseURI).href,credit:"2026 field image · FIRST and WPILib contributors"};
 let cached,loading;
 const digest=async bytes=>"sha256:"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).map(b=>b.toString(16).padStart(2,"0")).join("");
 async function identify(field){

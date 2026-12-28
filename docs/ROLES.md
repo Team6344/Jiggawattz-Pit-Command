@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 10: role-based pit operations
+# JiggaGrid v2.0.0 Beta 11: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -50,9 +50,9 @@ signatures remain. The historical signature is visible as re-sign required
 until Drive/Admin signs again. Legacy Admin-only matches retain whole-record
 conflict handling. Deletion versus concurrent edit requires explicit review.
 
-Beta 10 backups are tagged `team6344-pitcommand-v3` to protect field plans.
-Beta 10 accepts earlier v1/v2 backups; older builds reject v3 rather than
-silently dropping field plans. For Lab tests, import a practice schedule on
+Beta 11 backups are tagged `team6344-pitcommand-v4` to protect saved field headings.
+Beta 11 accepts earlier v1/v2/v3 backups; older builds reject v4 rather than
+silently dropping headings. For Lab tests, import a practice schedule on
 one tablet only and seed the others via Bluetooth to avoid duplicate records.
 
 ## Physical validation plan
@@ -272,3 +272,26 @@ isolates earlier builds (Beta 6–9) that cannot interpret field plan records.
 Package, signing key, existing records and Android pairing are unchanged.
 New backups use v3; older backups may be explicitly imported. Production
 1.3 remains untouched.
+
+
+### Beta 11: scaled, rotating robot footprints
+The three robot start markers are now approximately 24 × 24 inches on the
+field, rather than screen-size circles. The bundled 2026 REBUILT field uses
+[WPILib 2026.2.1 field dimensions and image corners](https://github.com/wpilibsuite/allwpilib/blob/v2026.2.1/fieldImages/src/main/native/resources/edu/wpi/first/fields/2026-rebuilt.json):
+54.269 × 26.474 ft, interior corners (245,118)–(3942,1914) in the original
+4196 × 2035 image, resized without crop. This accounts for image margins.
+Custom field images without calibration metadata use an explicitly approximate
+standard-field scale. This is a planning sketch, not a clearance/inspection
+tool; actual robot/bumpers may differ.
+
+After placing a footprint, choose that robot and tap **⟲ 15°** or **⟳ 15°**
+to rotate left/right. The dark triangle marks the robot front; 0° faces the
+top of the field image, positive angles rotate clockwise. The heading and
+position are saved independently for each robot and retained in match history.
+Rotation is an edit and requires re-confirming Drive readiness. Earlier plans
+without a saved heading display at 0°. Route endpoints remain small circles.
+
+Update all v2 Lab tablets to Beta 11 together. New Bluetooth service UUID
+isolates earlier builds that cannot interpret the heading. New v4 backups
+retain headings; v1/v2/v3 backups are accepted. Android pairing, package,
+existing data, cadence and stable 1.3 are unchanged.

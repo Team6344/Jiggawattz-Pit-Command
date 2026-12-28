@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.10. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors testing 2.0.0-beta.11. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -196,7 +196,7 @@ confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
 
 
-## v2.0 Lab Beta 10 regression checklist
+## v2.0 Lab Beta 11 regression checklist
 
 - Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
 - Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
@@ -226,3 +226,8 @@ in Batteries. A previously recorded ending voltage never prompts twice.
   read-only completed-match review, unavailable custom field identity,
   Drive signature invalidation, old backups and simultaneous independent
   role edits, with new Bluetooth UUID isolation.
+
+
+- Beta 11 footprints: verify calibrated 24-inch size under resize/rotation,
+  per-robot saved heading with visual front, older plans default to 0°,
+  v4 backup and newer Bluetooth UUID isolation.

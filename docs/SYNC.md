@@ -1,9 +1,9 @@
-# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 10)
+# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 11)
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
 
 **Production:** 1.3.0 remains the stable two-tablet release. Its exact guide
 is available at [the v1.3.0 tag](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/v1.3.0/docs/SYNC.md).
-This development guide describes 2.0.0-beta.10 Lab. Never mix production,
+This development guide describes 2.0.0-beta.11 Lab. Never mix production,
 1.x Lab, or pre-Beta-6 v2 devices with the current v2 Lab.
 
 ## 1. What it does
@@ -39,19 +39,19 @@ on that configuration at an event.
 ## 2. Install or update
 
 Export a backup from the current Lab first if test records matter. Obtain the
-signed **JiggaGrid-Lab-2.0.0-beta.10.apk** from the maintainer. The Lab launcher
+signed **JiggaGrid-Lab-2.0.0-beta.11.apk** from the maintainer. The Lab launcher
 is **JiggaGrid 2 Lab BETA** and displays LAB · BETA inside the app.
 Connect each tablet to the computer, enable USB debugging as needed, and
 accept its ADB authorization.
 
 ```sh
 adb devices
-adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.10.apk
+adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.11.apk
 ```
 
 With two devices connected use `adb -s <serial> install -r ...`. Do not
 uninstall or clear data to update. All v2 Lab tablets must run the same build;
-Beta 10 changes the service UUID to isolate older builds lacking the field plan format. Existing pairings and data are retained.
+Beta 11 changes the service UUID to isolate older builds lacking saved headings. Existing pairings and data are retained.
 The v2 package is `org.team6344.pitcommand.lab.v2`. Existing paired devices
 remain paired. Install production 1.3.0 only from the stable release above.
 
@@ -124,7 +124,7 @@ need to know Bluetooth connection details in routine operation.
 | Conflicting edits | Auto-sync pauses; explicit manual review is required. |
 
 These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. Verify the Beta 10 one-second target on the paired tablets before competition; it may increase radio
+input focus, and competing ECs affect latency. Verify the Beta 11 one-second target on the paired tablets before competition; it may increase radio
 connection frequency and battery use. Error backoff and full reconciliation
 intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
 outside working Bluetooth range.

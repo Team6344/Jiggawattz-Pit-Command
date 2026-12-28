@@ -108,7 +108,7 @@ export function validatePeer(state) {
   return {format:FORMAT,deviceId:state.deviceId,records};
 }
 function backupEntries(backup) {
-  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
+  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
   const out=new Map();
   out.set("event",{rank:0,value:{name:backup.event.name||""}});
   for(const g of GROUPS) {
@@ -169,7 +169,7 @@ export function materializePeer(state) {
   }
   const notes={version:2};
   for(const g of SECTIONS){notes[g]=byGroup(g);if(notes[g].length>1000)fail("Too many "+g+" to merge");}
-  return {format:"team6344-pitcommand-v3",event:{name:v.records.event?.value?.name||"",matches},notes};
+  return {format:"team6344-pitcommand-v4",event:{name:v.records.event?.value?.name||"",matches},notes};
 }
 // Merge independent role sections, never using wall-clock order. Same-role
 // concurrent differences remain human-reviewed. Final approval is derived

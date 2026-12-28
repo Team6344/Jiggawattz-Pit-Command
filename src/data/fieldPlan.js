@@ -10,6 +10,7 @@ export function normalizeFieldPlan(raw){
   const robots=raw.robots.map(r=>({
     team:team(r?.team),
     start:point(r?.start),
+    ...(point(r?.start)&&Number.isInteger(r?.heading)&&r.heading>0&&r.heading<360?{heading:r.heading}:{}),
     path:Array.isArray(r?.path)?r.path.slice(0,FIELD_PLAN_POINTS).map(point).filter(Boolean):[],
   }));
   for(const r of robots)if(r.path.length<2)r.path=[];
@@ -44,4 +45,32 @@ export function reducePath(points,limit=FIELD_PLAN_POINTS){
     if(out.at(-1)!==clean[k])out.push(clean[k]);
   }
   out.push(clean.at(-1));return out;
+}
+
+
+// Scale using WPILib v2026.2.1 REBUILT field metadata, including image
+// margins. The original 4196 × 2035 image is resized without cropping.
+// https://github.com/wpilibsuite/allwpilib/blob/v2026.2.1/fieldImages/src/main/native/resources/edu/wpi/first/fields/2026-rebuilt.json
+export const REBUILT_FIELD_ID="wpilib:2026-rebuilt-0c71ae120187c1480";
+export const ROBOT_FOOTPRINT_INCHES=24;
+export function robotFootprintPixels(fieldId,width,height){
+  if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return {width:0,height:0,calibrated:false};
+  if(fieldId===REBUILT_FIELD_ID)return {
+    width:width*(3942-245)/4196*ROBOT_FOOTPRINT_INCHES/(54.269*12),
+    height:height*(1914-118)/2035*ROBOT_FOOTPRINT_INCHES/(26.474*12),
+    calibrated:true,
+  };
+  // Imported images do not carry field corners/dimensions. Approximate a
+  // standard-size field using the longer image axis; no calibration claim.
+  const size=Math.max(width,height)*ROBOT_FOOTPRINT_INCHES/(54.269*12);
+  return {width:size,height:size,calibrated:false};
+}
+
+
+export const ROBOT_ROTATION_STEP=15;
+export function rotateRobotHeading(robot,delta){
+  if(!robot?.start||!Number.isInteger(delta))return false;
+  const heading=((Number(robot.heading||0)+delta)%360+360)%360;
+  if(heading)robot.heading=heading;else delete robot.heading;
+  return true;
 }

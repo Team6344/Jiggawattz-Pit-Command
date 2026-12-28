@@ -1,5 +1,5 @@
 # JiggaGrid pit crew training
-**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 10 · Practice only**
+**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 11 · Practice only**
 
 Use this guide to train the crew before competition. Production is currently
 the separate 1.3.0 app. A coach should approve procedures and test the

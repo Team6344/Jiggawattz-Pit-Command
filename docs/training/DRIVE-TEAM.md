@@ -1,5 +1,5 @@
 # Drive Team — final approval quick reference
-**JiggaGrid v2.0 Lab Beta 10 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 11 · Team 6344 · Practice only**
 
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
@@ -9,7 +9,7 @@ last approval before the match and advances the match afterward.
 1. Confirm match, alliance, partners/opponents and official queue information.
 2. Tap the field image to open the alliance planner. Pick our robot or a
    numbered partner identified by team number. Tap **Set start** and touch the
-   field to place its marker. Tap **Draw path** and drag to sketch its route.
+   field to place its 24 × 24-inch footprint. Use ⟲ 15° / ⟳ 15° to rotate it; the dark triangle indicates the front. Tap **Draw path** and drag to sketch its route.
    Repeat for the other robots. Each completed edit is saved for this match.
    Undo, Clear robot or Clear plan allow corrections. Back returns to the
    workspace. Use the match history selector to review a completed match;

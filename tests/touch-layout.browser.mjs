@@ -320,6 +320,13 @@ try {
     const start=at(.18,.64);
     await page.touchscreen.tap(start.x,start.y);
     await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[0].start);
+    await page.getByRole("button",{name:"Rotate robot right 15 degrees"}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[0].heading===15);
+    await page.getByRole("button",{name:"Rotate robot left 15 degrees"}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[0].heading===undefined);
+    await page.getByRole("button",{name:"Rotate robot right 15 degrees"}).click();
+    await page.waitForFunction(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan?.robots[0].heading===15);
+
     await page.getByRole("button",{name:"Draw path",exact:true}).click();
     await page.mouse.move(start.x,start.y);await page.mouse.down();
     for(const [x,y] of [[.3,.5],[.45,.4],[.64,.25]]){const p=at(x,y);await page.mouse.move(p.x,p.y,{steps:5});}
@@ -335,8 +342,14 @@ try {
     assert.equal(savedPlan.robots[2].team,"1678");
     assert.ok(Math.abs(savedPlan.robots[0].start[0]-180)<12);
     assert.equal(savedPlan.alliance,"blue");
+    const footprint=page.locator('.field-robot-footprint[data-robot-slot="0"]');
+    const fw=Number(await footprint.getAttribute("width")),fh=Number(await footprint.getAttribute("height"));
+    assert.ok(Math.abs(fw/fieldBounds.width-(3697/4196*2/54.269))<.002,"24-inch footprint width is field-scaled");
+    assert.ok(Math.abs(fh/fieldBounds.height-(1796/2035*2/26.474))<.002,"24-inch footprint height is field-scaled");
+    assert.equal(savedPlan.robots[0].heading,15);
+    assert.match(await footprint.locator("xpath=..").getAttribute("transform"),/^rotate\(15 /);
     if(width===1280){
-      await page.screenshot({path:"/tmp/JiggaGrid-Beta10-field-preview.png"});
+      await page.screenshot({path:"/tmp/JiggaGrid-Beta11-field-preview.png"});
       await page.setViewportSize({width:800,height:1280});
       await page.waitForFunction(()=>document.querySelector(".field-plan-overlay")?.getBoundingClientRect().width>100);
       assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan),savedPlan);
@@ -351,7 +364,7 @@ try {
 
     if(width===1280){
       await page.reload();await page.locator(".crew-fullscreen-field").waitFor();
-      await page.locator(".field-plan-overlay circle").first().waitFor();
+      await page.locator(".field-robot-footprint").first().waitFor();
       assert.deepEqual(await page.evaluate(()=>window.PitCommandBackup().event.matches.find(m=>m.label==="Q3").fieldPlan.robots[0]),savedPlan.robots[0]);
       await page.waitForFunction(()=>document.querySelector(".crew-fullscreen-image")?.naturalWidth>0);
     }
@@ -451,7 +464,7 @@ try {
     assert.match(await page.locator(".desk-current h2").innerText(),/Q4/);
     await page.getByRole("button",{name:"Open game field full screen"}).click();
     await page.locator(".field-plan-overlay.field-plan-editable").waitFor();
-    assert.equal(await page.locator(".field-plan-overlay circle,.field-plan-overlay polyline").count(),0,"The next match starts with an empty plan");
+    assert.equal(await page.locator(".field-robot-footprint,.field-plan-overlay circle,.field-plan-overlay polyline").count(),0,"The next match starts with an empty plan");
     const savedOption=page.getByLabel("Match plan history").locator("option").filter({hasText:"Saved · Q3"});
     const previousId=await savedOption.getAttribute("value");
     await page.getByLabel("Match plan history").selectOption(previousId);
