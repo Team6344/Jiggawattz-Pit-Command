@@ -1,5 +1,5 @@
 # Admin / mentor — setup and supervision
-**JiggaGrid v2.0 Lab Beta 16 · Team 6344 · Practice only**
+**JiggaGrid 2.0.0 · Team 6344 · Pit crew reference**
 
 Admin sees all role tools and can complete/sign every role. It is a local
 workflow selector, not a password or permission system. Restrict role changes
@@ -8,8 +8,7 @@ someone else's approval or bypass real checks.
 
 ## First setup
 
-- Use the same isolated Lab version on every test tablet. Do not uninstall or
-  clear data to update. Production remains 1.3.0.
+- Use the same 2.0.0 production version on every tablet. Back up prior records first; start with fresh event data. Do not mix Lab or 1.3 devices.
 - Pair devices in Android, then set up one Central Junction, approve up to
   three Energy Conduits, start Junction and enable Auto on the approved ECs.
   [Detailed setup](../SYNC.md).
@@ -47,9 +46,7 @@ normal split workflow, Electrical records the value and Drive advances.
 - Confirm recent Check and Sync on all devices; review conflicts explicitly.
   Note that settings, credentials, local role, field images and CAD files
   are local. Keep individual copies as appropriate.
-- Run the [coach-led rehearsal](README.md). Validate four physical tablets,
-  repeat multiple matches, test disconnection/recovery and endurance before
-  proposing production v2. Issue #19 is still under physical validation.
+- Run the [coach-led rehearsal](README.md). Validate four physical tablets, repeat multiple matches, and test disconnection/recovery and endurance before competition. Issue #19 remains under extended physical validation.
 - Ensure radio use is permitted by current event rules and event staff.
   Maintain a manual backup procedure. The app is not official safety,
   inspection, scoring or timing equipment.

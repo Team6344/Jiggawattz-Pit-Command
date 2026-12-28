@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.16. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors to JiggaGrid 2.0.0. The stable source tag is v2.0.0; the historical sections below record development milestones. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -13,8 +13,7 @@ competition data or exchanging test records with production tablets.
 Lab and production do not sync with one another. For a normal event,
 install the same official release on every device.
 
-Build an isolated Lab APK after configuring the Android SDK and a private
-signing key as described in the [build instructions](../README.md):
+On a future explicitly versioned beta/rc/dev branch, build an isolated Lab APK after configuring the Android SDK and a private signing key as described in the [build instructions](../README.md). For the stable 2.0.0 source, use the standard build without PIT_LAB_BUILD.
 
 ```sh
 PIT_LAB_BUILD=1 ./android/build.sh
@@ -22,9 +21,7 @@ PIT_LAB_BUILD=1 ./android/build.sh
 
 Use the same Lab signing certificate for updates. Install the resulting APK
 on each test device, one at a time. Fictional records are recommended for
-all development tests. If moving test records to production is intentional,
-export a JSON backup and import it only after protecting existing production
-records; import replaces the included local records, not a silent merge.
+all development tests. For 2.0 deployment start with fresh data. Do not assume v1.3 sync journals or Lab data can migrate automatically. Export backups before any intentional restore; import replaces the included local records.
 
 ## Fresh-setup test
 
@@ -196,7 +193,7 @@ confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
 
 
-## v2.0 Lab Beta 16 regression checklist
+## v2.0 historical Lab regression checklist (through Beta 16)
 
 - Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
 - Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
@@ -267,3 +264,10 @@ in Batteries. A previously recorded ending voltage never prompts twice.
   confirmed Clear plan through the actual field UI. Verify branch truncation
   after new edits, reopening/reloading, remote plan change, match advance,
   and disabled controls for completed history. Keep the Beta 15 sync UUID.
+
+
+## 2.0.0 release verification
+- 230 app tests, 61 native scheduler/clock/wire assertions, all four actual browser tablet layouts.
+- Schedule imports: reject case-insensitive duplicate labels and more than 250 matches without partial writes; TBA repeated IDs remain idempotent; manual edits cannot create duplicate labels.
+- Signed production APK: versionCode 50, package org.team6344.pitcommand. Verify the APK, exact source and SHA256SUMS on the release page.
+- Two-tablet Lab testing does not establish four-tablet physical coverage. Keep distinct Lab/production packages and Bluetooth service IDs; no 1.3 peer-journal migration in this release.

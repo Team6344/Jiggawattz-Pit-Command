@@ -1,0 +1,28 @@
+digraph JiggaGridWorkflow {
+  graph [rankdir=TB, bgcolor="white", pad=0.23, nodesep=0.19, ranksep=0.36, fontname="DejaVu Sans", label="JIGGAGRID 2.0  |  PIT CREW WORKFLOW\nYale Jiggawattz • Team 6344 • Version 2.0.0", labelloc=t, fontsize=20, fontcolor="#1B1464"];
+  node [shape=box, style="rounded,filled", fillcolor="#F2F4FA", color="#1B1464", fontcolor="#1B1464", fontname="DejaVu Sans", fontsize=12, margin="0.12,0.09", penwidth=1.55];
+  edge [color="#54617A", fontname="DejaVu Sans", fontsize=10, fontcolor="#38435B", arrowsize=0.7, penwidth=1.4];
+  setup [label="BEFORE EVENT • ADMIN / DRIVE\nPair & approve ECs • set roles and event\nImport queue ONCE on Junction • verify packs", fillcolor="#1B1464",fontcolor="white"];
+  current [label="CURRENT MATCH\nConfirm match, alliance and teams",fillcolor="#FFF0DE",color="#F47721"];
+  m [label="MECHANICAL • EC\nBumper color\nGuarding\nConfirm initials"];
+  e [label="ELECTRICAL • EC\nMeasure/assign Ready pack\nElectrical check\nConfirm initials"];
+  c [label="CONTROLS • EC\nDrive test\nProgramming changes\nConfirm initials"];
+  d [label="DRIVE • JUNCTION\nReview field plan\nStarting position\nAuton Selected"];
+  sync [label="JUNCTION • LIVE READINESS\nThree valid role signatures + Drive checks\nVerify battery assignment and current match",fillcolor="#E5ECFF"];
+  gate [shape=diamond, style="filled",label="All prerequisites\nvalid?",fillcolor="#FFF0DE",color="#F47721",margin="0.10",width=2.0];
+  pending [label="PENDING • ORANGE\nIdentify missing/changed check\nCorrect, verify and re-sign",fillcolor="#FFF0DE",color="#F47721"];
+  approval [label="DRIVE: FINAL APPROVAL\nEnter initials and confirm\nGREEN = signed off",fillcolor="#DCF3E4",color="#247648"];
+  play [label="MATCH\nFollow official queue, inspection\nand safety procedures",fillcolor="#1B1464",fontcolor="white"];
+  returned [label="ELECTRICAL • AFTER MATCH\nMeasure actual end voltage\nReturn to charger",fillcolor="#E5ECFF"];
+  saved [shape=diamond,style=filled,label="Ending reading\nsaved?",fillcolor="#FFF0DE",color="#F47721",margin="0.10",width=2.0];
+  wait [label="WAIT FOR ELECTRICAL\nSave reading • verify match / pack",fillcolor="#FFF0DE",color="#F47721"];
+  next [label="DRIVE • COMPLETE & NEXT\nConfirm completion\nNew match: fresh checks and sketch",fillcolor="#DCF3E4",color="#247648"];
+  done [label="END OF DAY\nExport backup + battery CSV\nReview packs and issues",fillcolor="#1B1464",fontcolor="white"];
+  setup -> current; current -> {m e c d}; {rank=same;m;e;c;d}
+  {m e c d} -> sync; sync -> gate; gate -> approval [label="YES"]; gate -> pending [label="NO"];
+  {rank=same;gate;pending} pending -> sync [label="Recheck",constraint=false];
+  approval -> play; play -> returned; returned -> saved; saved -> next [label="YES"]; saved -> wait [label="NO"];
+  {rank=same;saved;wait} wait -> returned [constraint=false,label="Recheck"];
+  next -> current [constraint=false,label="Next match",color="#F47721",fontcolor="#B14F11",penwidth=2];
+  next -> done [label="No matches left"];
+}

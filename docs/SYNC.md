@@ -1,10 +1,12 @@
-# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 16)
+# JiggaGrid 2.0.0 — Bluetooth setup and operations
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
 
-**Production:** 1.3.0 remains the stable two-tablet release. Its exact guide
-is available at [the v1.3.0 tag](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/v1.3.0/docs/SYNC.md).
-This development guide describes 2.0.0-beta.16 Lab. Never mix production,
-1.x Lab, or Beta 14 and older devices with Beta 16. Beta 15 can exchange plans with Beta 16; update all tablets for consistent controls.
+**Current production: 2.0.0.** All tablets participating in one event
+must use the same production version. Lab and production use separate
+packages, data and Bluetooth service UUIDs. Do not mix v1.3, Lab, or v2
+production devices. The previous v1.3.0 release is retained in history;
+fresh event setup is the expected 2.0 deployment. No automatic v1.3 peer
+journal migration is supported.
 
 ## 1. What it does
 
@@ -28,9 +30,9 @@ server, team Wi-Fi hotspot, Google Play requirement, or cloud account.
                 (tested)   (planned) (planned)
 ```
 
-Beta 14 keeps one authenticated Bluetooth connection per approved EC,
+JiggaGrid 2.0 keeps one paired Bluetooth connection per approved EC,
 up to three; the CJ serializes merge transactions rather than closing the
-connection between them. This is a hub-and-spoke topology, not a mesh. **Stable and physically validated: one CJ
+connection between them. This is a hub-and-spoke topology, not a mesh. **Physical scope exercised during Lab development: one CJ
 plus one EC (two tablets).** The software permits up to three approved ECs
 (1 CJ + 3 ECs, four tablets total). The multi-EC configuration is expected to
 work, but simultaneous multi-EC use, capacity, range and long-shift power
@@ -39,22 +41,23 @@ on that configuration at an event.
 
 ## 2. Install or update
 
-Export a backup from the current Lab first if test records matter. Obtain the
-signed **JiggaGrid-Lab-2.0.0-beta.16.apk** from the maintainer. The Lab launcher
-is **JiggaGrid 2 Lab BETA** and displays LAB · BETA inside the app.
+Export and verify any prior data before installation. Obtain the signed
+**JiggaGrid-2.0.0.apk** from the [2.0.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v2.0.0). The launcher is **JiggaGrid**, without a LAB or BETA badge.
 Connect each tablet to the computer, enable USB debugging as needed, and
 accept its ADB authorization.
 
 ```sh
 adb devices
-adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.16.apk
+adb install -r ~/Downloads/JiggaGrid-2.0.0.apk
 ```
 
-With two devices connected use `adb -s <serial> install -r ...`. Do not
-uninstall or clear data to update. All v2 Lab tablets must run the same build;
-Beta 16 retains the Beta 15 service UUID, persistent transport and v5 backup. Pairings and data are retained. The local field undo/redo journal is not synced; committed sketches sync normally.
-The v2 package is `org.team6344.pitcommand.lab.v2`. Existing paired devices
-remain paired. Install production 1.3.0 only from the stable release above.
+With two devices connected select each by its ADB serial. Use the same
+signed production build on every tablet. The production package is
+org.team6344.pitcommand; the Lab app stays separate.
+Use fresh event data: do not create a mixed-version peer network or clear
+prior records before verifying your backups. A mentor should coordinate
+initial setup and choose one authoritative Junction. See the
+[deployment checklist](RELEASE-CHECKLIST.md).
 
 ## 3. Set up Bluetooth once
 
@@ -112,7 +115,7 @@ need to know Bluetooth connection details in routine operation.
 - To disable auto-sync, choose **Sync Settings → Turn auto-sync off** on the
   EC. To stop the CJ, tap **Stop Junction**.
 
-### When does synchronization happen? (Beta 14 experimental)
+### When does synchronization happen?
 
 | Trigger | What happens |
 | --- | --- |
@@ -129,9 +132,7 @@ Conduits. A busy Junction replies to wait and retry. Heartbeat loss closes
 a stalled idle link; failed exchanges close the link and re-reconcile,
 rather than reusing uncertain buffered messages. These are target times,
 not actual radio latency guarantees. Radio range, active entry, manual
-conflict review and multiple peers affect delivery. No sync occurs while
-the app is closed. Beta 14 requires physical validation; 1.3 production
-remains the accepted stable two-tablet version.
+conflict review and multiple peers affect delivery. No sync occurs while the app is closed. Physical multi-Conduit endurance testing remains outstanding.
 
 ## 5. What is synchronized?
 
@@ -140,7 +141,7 @@ alliance details, completion/readiness and sign-off), pit notes, robot tasks,
 battery inventory and status, parts records, check-ins and per-match field plans. The field image itself stays local.
 
 **Not synchronized:** Android or JiggaGrid settings, API keys/credentials,
-custom cards, CAD files/models, browser data, or arbitrary tablet files.
+custom cards, CAD files/models, field images, local undo/redo history, browser data, or arbitrary tablet files.
 Optional The Blue Alliance data is not fetched through another tablet;
 offline match times/results remain manual. Export/import backup is a
 separate local operation and can change what is synchronized next.
@@ -208,7 +209,7 @@ mode; both remain editable.
 - [ ] Charge devices, mount and power the CJ safely; open JiggaGrid and
   Start Junction.
 - [ ] Check the EC registration, Auto ON and recent Check time.
-- [ ] Verify both devices show the same match queue, readiness and pit records.
+- [ ] Verify all devices show the same match queue, readiness and pit records.
 - [ ] Make a JSON backup at the start/end of the day and before any updates.
 - [ ] Keep a manual checklist/backup plan so the pit can operate if sync is
   unavailable.
@@ -222,7 +223,7 @@ native scheduler assertions pass. Other Android models and full-shift
 endurance are not yet validated. The 1 CJ + 3 EC configuration is supported
 by design, not a tested hardware claim.
 
-During v2 Lab testing on Dec 27, two-tablet role sign-off, CAD loading and sync were exercised. A sync stall required reopening both apps; later refresh improvements were reported better, but sustained reliability and the four-tablet configuration still need physical validation (issue #19).
+During v2 Lab testing on Dec 27, two-tablet role sign-off, CAD loading, field plans and persistent synchronization were exercised. Initial Beta 14 persistent sync was reported working flawlessly so far, and Beta 15 field planning worked well. Sustained reliability and simultaneous four-tablet operation still need validation (issue #19). The final 2.0.0 code was tested locally and in CI; this does not substitute for real radio hardware testing.
 
 This is an offline pit aid, not official competition timing, safety or
 inspection equipment. Always follow official field instructions.

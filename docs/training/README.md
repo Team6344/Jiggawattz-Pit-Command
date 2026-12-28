@@ -1,9 +1,7 @@
 # JiggaGrid pit crew training
-**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 16 · Practice only**
+**Yale Jiggawattz · Team 6344 · 2.0.0 · Pit crew training**
 
-Use this guide to train the crew before competition. Production is currently
-the separate 1.3.0 app. A coach should approve procedures and test the
-four-tablet configuration before deploying v2 in the pits.
+Use this guide to train the crew before competition. The current release is 2.0.0. A coach should approve procedures and test the four-tablet configuration before relying on it at competition.
 
 ## The operating model
 
@@ -25,7 +23,7 @@ Conduit's local role between Mechanical, Electrical and Controls.
 
 ## Before the first match
 
-1. Coach: install the same Lab build on all test tablets, configure Bluetooth
+1. Coach: install the same 2.0.0 production build on all tablets, configure Bluetooth
    roles and approve known Conduits ([setup and troubleshooting](../SYNC.md)).
 2. Set tablet clocks and time zones, charge them, open JiggaGrid and keep it awake.
 3. Set each local role in Settings → Pit crew role → Save.
@@ -40,10 +38,12 @@ Conduit's local role between Mechanical, Electrical and Controls.
 
 ## Match cycle (repeat for every match)
 
+See the [printable workflow chart](../WORKFLOW.md) for the entire role sequence.
+
 1. Confirm match number, time, alliance and intended battery.
 2. Mechanical, Electrical and Controls perform actual checks, complete
    their actual tasks (Mechanical and Controls in the lower pane; Electrical in Event Desk). The last task prompts for initials; enter them and confirm sign-off. Orange means pending; green means that role has valid approval.
-3. Drive Team opens the field planner, chooses alliance robot starting positions and sketches routes, then checks starting position and autonomous selection; Drive team ready follows automatically.
+3. Drive Team opens the field planner, chooses alliance robot starting positions and sketches routes, uses Undo/Redo to correct sketches as needed, then checks starting position and autonomous selection; Drive team ready follows automatically.
    Verify all three prerequisite signatures in Event Desk. When the FINAL SIGN-OFF panel says prerequisites met, the initials prompt opens. Enter initials and tap **Confirm final approval**. Green final approval means app checks are complete, not
    official inspection or authorization to enter the field.
 4. If a check changes or a role re-signs, stop and review. Drive approval

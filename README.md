@@ -39,12 +39,15 @@ hardware validation and long-shift endurance remain outstanding. Follow
 event rules and keep a manual backup checklist.
 
 **Start here:** [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases)
-· [Current role workflow](docs/ROLES.md)
+· [User guide](docs/USER-GUIDE.md)
+· [Role workflow](docs/ROLES.md)
+· [Match flowchart](docs/WORKFLOW.md)
 · [Training](docs/training/README.md)
 · [Bluetooth setup](docs/SYNC.md)
-· [Developer guide](docs/DEVELOPMENT.md).
-The Beta 16 guides describe the same workflow; finalized 2.0 guides follow
-on the development branch. Stable 1.3 release remains in Git history.
+· [Deployment checklist](docs/RELEASE-CHECKLIST.md)
+· [Developer guide](docs/DEVELOPMENT.md)
+· [Wiki](https://github.com/Team6344/Jiggawattz-Pit-Command/wiki).
+Stable 1.3 release remains in Git history.
 
 ## Android features
 
