@@ -43,12 +43,12 @@ describe("offline two-way pit sync",()=>{
  });
  it("never combines disjoint match checks into a false sign-off",()=>{
    let [a,b]=peers(backup([match()]));
-   a=capturePeer(a,backup([match("q3","Q3",{checks:[true,true,true,true,true],signedBy:"A",signedAt:"2026-12-23"})]));
+   a=capturePeer(a,backup([match("q3","Q3",{checks:Array(11).fill(true),signedBy:"A",signedAt:"2026-12-23"})]));
    b=capturePeer(b,backup([match("q3","Q3",{checks:[false,true,false,false,false]})]));
    expect(planPeer(a,b).conflicts).toHaveLength(1);
    const result=planPeer(a,b,{"match:q3":A},A);
    expect(result.backup.event.matches[0].signedBy).toBe("");
-   expect(result.backup.event.matches[0].checks).toEqual([true,true,true,true,true,false,false,false,false,false,false]);
+   expect(result.backup.event.matches[0].checks).toEqual(Array(11).fill(true));
    expect(planPeer(b,result.state).backup.event.matches[0].signedBy).toBe("");
  });
  it("recovers from one-sided application when the connection drops",()=>{
@@ -236,7 +236,7 @@ describe("upgrade five-check peer state to eleven checks",()=>{
    }
    expect(upgraded.records["match:removed"].value).toBeNull();
    const current=upgraded.records["match:old"].value;
-   expect(current.checks).toEqual([true,true,true,true,true,false,false,false,false,false,false]);
+   expect(current.checks).toEqual([false,true,false,false,false,false,false,false,false,false,false]);
    expect(current.signedBy).toBe("");
    expect(crewRoleSigned(current,"electrical")).toBe(true);
    expect(crewRoleSigned(current,"mechanical")).toBe(false);
@@ -247,4 +247,19 @@ describe("upgrade five-check peer state to eleven checks",()=>{
    const malformed=structuredClone(peer);malformed.records["match:old"].value.label=" Q1 ";
    expect(()=>validatePeer(malformed)).toThrow(/noncanonical/);
  });
+});
+
+
+it("migrates canonical pre-rollup eleven-check peers without inventing signatures or altering completed history",()=>{
+  const old=match("old","Q1",{checks:[false,true,false,false,false,false,false,true,true,false,false]});
+  const historical=match("done","Q2",{finished:true,checks:[true,true,true,true,true,false,false,false,false,false,false],signedBy:"Coach"});
+  const peer=capturePeer(emptyPeer(A),backup([old,historical]));
+  // Beta 12 allowed bottom tasks and upper checks to differ.
+  peer.records["match:old"].value=normalizeDesk({matches:[old]},{legacyRollups:true}).matches[0];
+  const upgraded=validatePeer(peer);
+  expect(upgraded.records["match:old"].value.checks.slice(0,5)).toEqual([true,true,false,true,false]);
+  expect(upgraded.records["match:old"].value.signedBy).toBe("");
+  expect(upgraded.records["match:old"].clock).toEqual(peer.records["match:old"].clock);
+  expect(upgraded.records["match:done"].value).toEqual(peer.records["match:done"].value);
+  expect(capturePeer(upgraded,materializePeer(upgraded)).records).toEqual(upgraded.records);
 });

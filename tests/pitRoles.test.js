@@ -27,8 +27,8 @@ describe("role workflow",()=>{
    for(const i of ROLES.drive.checks)setCrewCheck(m,"drive",i,true);
    expect(signCrew(m,"drive","drive","D",{junction:false}).ok).toBe(false);
    expect(sign(m,"drive","D").ok).toBe(true);expect(crewReady(m)).toBe(true);
-   setCrewCheck(m,"mechanical",0,false);expect(crewReady(m)).toBe(false);
-   setCrewCheck(m,"mechanical",0,true);sign(m,"mechanical","M2");
+   setCrewCheck(m,"mechanical",8,false);expect(crewReady(m)).toBe(false);
+   setCrewCheck(m,"mechanical",8,true);sign(m,"mechanical","M2");
    expect(crewReady(m)).toBe(false);expect(signCrew(m,"all","drive","ADMIN",{junction:false}).ok).toBe(true);expect(crewReady(m)).toBe(true);
    invalidateElectrical(m);expect(crewReady(m)).toBe(false);
  });
@@ -57,7 +57,7 @@ describe("role workflow",()=>{
    hub=capturePeer(hub,backup(m));
    for(let i=0;i<3;i++){const p=planPeer(spokes[i],hub);expect(p.conflicts).toEqual([]);expect(crewReady(p.backup.event.matches[0])).toBe(true);expect(p.backup.event.matches[0].battery.id).toBe("b1");spokes[i]=p.state;hub=planPeer(hub,p.state).state;}
    // A later new mechanical signature invalidates only the final approval.
-   const changed=materializePeer(spokes[0]).event.matches[0];setCrewCheck(changed,"mechanical",0,false);setCrewCheck(changed,"mechanical",0,true);sign(changed,"mechanical","M2");
+   const changed=materializePeer(spokes[0]).event.matches[0];setCrewCheck(changed,"mechanical",8,false);setCrewCheck(changed,"mechanical",8,true);sign(changed,"mechanical","M2");
    const next=planPeer(hub,capturePeer(spokes[0],backup(changed)));
    expect(next.conflicts).toEqual([]);expect(crewReady(next.backup.event.matches[0])).toBe(false);
    expect(crewRoleSigned(next.backup.event.matches[0],"electrical")).toBe(true);
@@ -67,7 +67,7 @@ describe("role workflow",()=>{
    let a=capturePeer(emptyPeer(ids[0]),backup(m)),b=planPeer(emptyPeer(ids[1]),a).state;a=planPeer(a,b).state;
    let x=materializePeer(a).event.matches[0],y=materializePeer(b).event.matches[0];
    complete(x,"drive","D");
-   setCrewCheck(y,"controls",2,false);setCrewCheck(y,"controls",2,true);sign(y,"controls","C2");
+   setCrewCheck(y,"controls",9,false);setCrewCheck(y,"controls",9,true);sign(y,"controls","C2");
    a=capturePeer(a,backup(x));b=capturePeer(b,backup(y));
    const ab=planPeer(a,b),ba=planPeer(b,a);
    expect(ab.conflicts).toEqual([]);expect(ab.state.records).toEqual(ba.state.records);
@@ -93,7 +93,7 @@ it("requires every new assigned task and invalidates only owning and final appro
   const m=match();
   expect(CHECK_LABELS.slice(5)).toEqual(["Starting position","Auton Selected","Bumper Color Checked","Guarding Checked","Drive test","Programming changes"]);
   const oldCheck=[["mechanical",0],["mechanical",3],["controls",2],["drive",4]];
-  for(const [r,i] of oldCheck)setCrewCheck(m,r,i,true);
+  for(const [r,i] of oldCheck)expect(setCrewCheck(m,r,i,true)).toBe(false);
   for(const r of ["mechanical","controls","drive"])expect(sign(m,r,"X").ok).toBe(false);
   expect(setCrewCheck(m,"electrical",7,true)).toBe(false);
   expect(setCrewCheck(m,"mechanical",5,true)).toBe(false);

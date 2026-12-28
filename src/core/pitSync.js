@@ -3,7 +3,7 @@
 // No wall-clock ordering or automatic last-writer-wins for competing edits.
 import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
 import { SECTIONS, normalizeItem, batteryNameKey } from "../data/pitNotes.js";
-import { LEGACY_CHECK_COUNT, MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
+import { LEGACY_CHECK_COUNT, CHECK_LABELS, MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
 import { refreshCommittedPitData } from "./pitRefresh.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
@@ -95,7 +95,8 @@ export function validatePeer(state) {
       // identity, rank, causal clocks, tombstones or completion history.
       // The OLD record must be canonical under the exact old checklist.
       const legacy=groupOf(key)==="match"&&Array.isArray(r.value?.checks)&&r.value.checks.length===LEGACY_CHECK_COUNT;
-      if(!legacy||!eq(normalizeDesk({matches:[r.value]},{legacyChecks:true}).matches[0],r.value))fail("Invalid or noncanonical sync data");
+      const previousRollups=groupOf(key)==="match"&&r.value?.checks?.length===CHECK_LABELS.length&&eq(normalizeDesk({matches:[r.value]},{legacyRollups:true}).matches[0],r.value);
+      if(!previousRollups&&(!legacy||!eq(normalizeDesk({matches:[r.value]},{legacyChecks:true}).matches[0],r.value)))fail("Invalid or noncanonical sync data");
     }
     const parts=groupOf(key)==="match"&&value!==null?Object.fromEntries(MATCH_PARTS.map(part=>{
       const c=validateClock(r.parts?.[part]);

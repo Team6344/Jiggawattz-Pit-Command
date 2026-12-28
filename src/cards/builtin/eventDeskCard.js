@@ -2,7 +2,7 @@ import { normalizeFieldPlan } from "../../data/fieldPlan.js";
 import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet, JUNCTION_ROLE_EVENT } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
-import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, signCrew } from "../../core/pitRoles.js";
+import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditCheck, isRollupCheck, ACTUAL_CHECKS, applyReadinessRollups, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, signCrew } from "../../core/pitRoles.js";
 import { config } from "../../../config.js";
 import { readJson, writeJson } from "../../core/storage.js";
 import { loadNotes, saveNotes, normalizeItem, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
@@ -13,7 +13,7 @@ import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_K
 
 const KEY = EVENT_DESK_KEY;
 const clean = (value, length = 100) => String(value ?? "").trim().slice(0, length);
-export function normalizeDesk(raw,{legacyChecks=false}={}) {
+export function normalizeDesk(raw,{legacyChecks=false,legacyRollups=false}={}) {
   const labels=legacyChecks?CHECKS.slice(0,LEGACY_CHECK_COUNT):CHECKS;
   const matches = Array.isArray(raw?.matches) ? raw.matches.slice(0, 250).map((m, i) => ({
     id: clean(m.id || String(i), 120), label: clean(m.label, 30), time: clean(m.time, 30),
@@ -25,6 +25,7 @@ export function normalizeDesk(raw,{legacyChecks=false}={}) {
     ...(normalizeCrew(m.crew) ? {crew:normalizeCrew(m.crew)} : {}),
     ...(normalizeFieldPlan(m.fieldPlan)?{fieldPlan:normalizeFieldPlan(m.fieldPlan)}:{}),
   })).filter((m)=>m.label) : [];
+  if(!legacyChecks&&!legacyRollups)for(const m of matches)applyReadinessRollups(m);
   for(const m of matches)if(m.crew){
     m.signedBy=crewReady(m,legacyChecks)?m.crew.drive.by:"";
     m.signedAt=crewReady(m,legacyChecks)?m.crew.drive.at:"";
@@ -319,8 +320,9 @@ export function createEventDeskCard() {
       if(current) {
         const roleWorkflow=role!=="all"||Boolean(current.crew);
         const signed=h("span",{class:"desk-signed",text:ready?"Signed by "+(current.crew?.drive?.by||current.signedBy):"Not signed off"});
-        const progress=h("progress",{class:"desk-progress",max:CHECKS.length,value:current.checks.filter(Boolean).length,"aria-label":"Readiness checks complete"});
-        const count=h("span",{class:"desk-check-count","aria-live":"polite",text:current.checks.filter(Boolean).length+" / "+CHECKS.length+" complete"});
+        const actualCount=()=>ACTUAL_CHECKS.filter(i=>current.checks[i]).length;
+        const progress=h("progress",{class:"desk-progress",max:ACTUAL_CHECKS.length,value:actualCount(),"aria-label":"Readiness tasks complete"});
+        const count=h("span",{class:"desk-check-count","aria-live":"polite",text:actualCount()+" / "+ACTUAL_CHECKS.length+" complete"});
         const sign=h("input",{placeholder:"Student initials / name","aria-label":"Sign-off initials",value:roleWorkflow?"":current.signedBy});
         const alliance=h("span",{class:"desk-alliance "+(current.alliance||"unassigned"),text:current.alliance?current.alliance.toUpperCase()+" ALLIANCE":"ALLIANCE TBD"});
         matchTitle.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})));
@@ -328,14 +330,14 @@ export function createEventDeskCard() {
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>{
           if(index>=LEGACY_CHECK_COUNT)return;
-          checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!ownsCheck(role,index),onchange:(e)=>{
+          checks.append(h("label",{class:"desk-check"+(isRollupCheck(index)?" desk-rollup":""),...(isRollupCheck(index)?{title:"Automatically follows the assigned tasks below"}:{})},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!canEditCheck(role,index),onchange:(e)=>{
           const checked=e.target.checked, before=structuredClone(current),actor=loadRole();
-          if(!setCrewCheck(current,actor,index,checked))return;
+          if(!setCrewCheck(current,actor,index,checked)){e.target.checked=Boolean(current.checks[index]);return;}
           if(before.signedBy)sign.value="";
           const saved=persist();
           if(!saved){desk=load();Object.assign(current,before);}
           status.className="desk-status not-ready";status.textContent=roleStatusText();signed.textContent="Not signed off";
-          progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";
+          progress.value=actualCount();count.textContent=progress.value+" / "+ACTUAL_CHECKS.length+" complete";
           if(roleWorkflow)draw();
           if(saved&&checked&&SUBORDINATE_ROLES.includes(actor))queueAutoSignoff(current.id,actor);
         }}),h("span",{text:label})));});

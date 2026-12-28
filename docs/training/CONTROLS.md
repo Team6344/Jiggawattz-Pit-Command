@@ -1,5 +1,5 @@
 # Controls — quick reference
-**JiggaGrid v2.0 Lab Beta 12 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 13 · Team 6344 · Practice only**
 
 **Your responsibility:** software and controls readiness, drive test and review
 of programming changes. Keep the Drive Team informed about the chosen
@@ -9,10 +9,11 @@ autonomous routine and any change affecting operation.
 
 - Verify match and alliance in Event Desk.
 - Verify the deployed configuration with the team's normal safe test
-  procedure in an authorized test area; check **Software & controls**.
+  procedure in an authorized test area.
 - In the lower Programming Changes pane, check **Drive test** after the
   agreed test is complete and **Programming changes** after review (including
-  if there were no changes).
+  if there were no changes). **Software & controls** in Event Desk checks
+  itself only after both lower tasks are checked.
 - Use **＋ Change** to record a programming change or outstanding review, as
   appropriate. The record list is separate from the permanent per-match checks.
 - The last assigned check opens the initials prompt. Enter initials/name and tap **Confirm sign-off**; cancel leaves it pending. Your outline should turn

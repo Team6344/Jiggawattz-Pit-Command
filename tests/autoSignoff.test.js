@@ -22,7 +22,7 @@ function upper(i){const check=el.querySelectorAll(".desk-checkbox")[i];check.che
 
 it("last Mechanical task in lower workspace prompts, Cancel leaves pending, explicit initials signs and turns green",()=>{
  mount("mechanical",make());
- upper(0);upper(3);setCurrentMatchTask("q1",7,true);vi.advanceTimersByTime(1);expect(prompt()).toBeNull();
+ setCurrentMatchTask("q1",7,true);vi.advanceTimersByTime(1);expect(prompt()).toBeNull();
  expect(el.querySelector('[aria-label="Sign-off initials"]')).toBeNull();
  setCurrentMatchTask("q1",8,true);vi.advanceTimersByTime(1);
  expect(prompt()).not.toBeNull();expect(crewRoleSigned(current(),"mechanical")).toBe(false);
@@ -38,9 +38,8 @@ it("last Mechanical task in lower workspace prompts, Cancel leaves pending, expl
  expect(el.querySelector(".desk-status").textContent).toBe("MECHANICAL SIGNED OFF");
  expect(el.querySelector('[aria-label="Sign-off initials"]')).toBeNull();
 });
-it("last upper checkbox also prompts",()=>{
- const m=make();m.checks[0]=m.checks[7]=m.checks[8]=true;
- mount("mechanical",m);upper(3);vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
+it("Electrical still has one actual upper checkbox and prompts",()=>{
+ mount("electrical",make());upper(1);vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
 });
 it("an arriving Drive prerequisite queues the explicit final prompt, defers during field view, and rechecks on confirmation",()=>{
  setAppClock({source:"junction"});
@@ -57,8 +56,8 @@ it("an arriving Drive prerequisite queues the explicit final prompt, defers duri
  expect(roleSignoffStatus(window.PitCommandBackup().event,"drive")).toBe("signed");
 });
 it("stale match confirmation cannot sign a replacement match",()=>{
- const m=make();m.checks[9]=m.checks[10]=true;
- mount("controls",m);upper(2);vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
+ const m=make();m.checks[9]=true;
+ mount("controls",m);setCurrentMatchTask("q1",10,true);vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
  const b=window.PitCommandBackup();b.event.matches[0].finished=true;window.PitCommandRestore(b);
  prompt().querySelector("input").value="CO";click("Confirm sign-off");
  expect(prompt()).toBeNull();expect(crewRoleSigned(window.PitCommandBackup().event.matches[1],"controls")).toBe(false);

@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 12: role-based pit operations
+# JiggaGrid v2.0.0 Beta 13: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -16,10 +16,10 @@ available. All roles see overall readiness and can read the other checks.
 
 | Role | Responsibilities |
 | --- | --- |
-| Mechanical | Mechanical inspection and bumpers/inspection in Event Desk; Bumper Color Checked and Guarding Checked in Robot/Parts; sign with initials. |
+| Mechanical | Bumper Color Checked and Guarding Checked in Robot/Parts automatically populate Bumpers and inspection / Mechanical inspection in Event Desk; sign with initials. |
 | Electrical | Electrical/battery check, named battery roster, starting and ending readings, battery assignment and charging status; sign with initials. |
-| Controls | Software & controls in Event Desk; Drive test and Programming changes in the lower pane; sign with initials. |
-| Drive team | Use the Central Junction. Manage event schedule, check Drive team ready, Starting position and Auton Selected, and perform the final sign-off after the other three roles. Complete the match after Electrical saves the ending reading. |
+| Controls | Drive test and Programming changes in the lower pane automatically populate Software & controls; sign with initials. |
+| Drive team | Use the Central Junction. Manage event schedule, check Starting position and Auton Selected (Drive team ready follows automatically), and perform the final sign-off after the other three roles. Complete the match after Electrical saves the ending reading. |
 | Admin | Every check, schedule and battery function; can sign any role, including final drive approval. No override of required checks or starting measurement. For a match with no role-specific workflow started, Admin retains the 1.3 single-crew sign-off workflow. Once roles are used, Admin signs per role. |
 
 The selector is a workflow aid, **not account authentication or a security
@@ -60,12 +60,12 @@ one tablet only and seed the others via Bluetooth to avoid duplicate records.
 1. Install v2 Lab on the test pair, pair in Android, approve the Conduit and
    start Junction. Use Drive role on Junction, Mechanical on Conduit. Import
    a fictional schedule only on Junction and sync. Role should stay local.
-2. On Conduit, check the two upper and two lower Mechanical checks, enter initials and sign off.
+2. On Conduit, check the two lower Mechanical tasks and verify both upper indicators, enter initials and sign off.
    Junction should show their initials and both checks after syncing.
 3. Switch Conduit to Electrical and enter an actual practice battery reading,
    assign and sign; switch to Controls and sign its check. Verify permissions
    and read-only controls before each role's edits.
-4. At Junction, complete all three Drive checks. Verify the Final Sign-off panel names any pending roles and enables the final button only when prerequisites are met, then enter initials and sign.
+4. At Junction, complete both lower Drive checks. Verify the Final Sign-off panel names any pending roles and enables the final button only when prerequisites are met, then enter initials and sign.
    On Conduit, change a prior check and re-sign; Junction must show not-ready
    until a new final sign-off. Electrical records ending voltage then Drive
    advances. Admin can perform every action without circumventing prerequisites.
@@ -323,3 +323,33 @@ Admin can still sign each role explicitly, using the same initials dialog;
 the legacy Admin-only match workflow remains intact. No data format,
 Bluetooth service or timing changes from Beta 11; update all Lab tablets
 together for consistent user experience.
+
+
+### Beta 13: seven actual checks, automatic upper readiness rollup
+Crew members check the necessary tasks in their lower workspace only, with
+one exception: Electrical still directly checks **Electrical / battery**
+after completing the inspection. The upper checkmarks are read-only
+summaries of the lower tasks:
+
+| Lower tasks (one tap each) | Automatic upper indicator |
+| --- | --- |
+| Guarding Checked | Mechanical inspection |
+| Bumper Color Checked | Bumpers and inspection |
+| Drive test **and** Programming changes | Software & controls |
+| Starting position **and** Auton Selected | Drive team ready |
+
+The readiness count is out of seven real tasks, not eleven duplicate
+checkboxes. The last real task opens the Beta 12 initials prompt; cancel
+leaves approval pending and confirmation explicitly signs the role and
+turns its border green. Clearing a task clears its upper indicator and
+invalidates relevant approvals. Drive still requires all subordinate
+signatures and explicit final confirmation at the Junction. Admin has all
+lower tasks plus Electrical; role-specific upper indicators are not editable
+even by Admin because they follow recorded tasks.
+
+The original eleven stored check indices, causal partitions, v4 backups,
+Bluetooth UUID and cadence stay unchanged. On upcoming legacy matches,
+normalize old upper values to the actual lower checks and remove any
+affected stale signatures; completed match history stays unchanged.
+The older canonical peer records are accepted for migration. Install the
+same Beta 13 on all Lab tablets for consistent behavior.

@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.12. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors testing 2.0.0-beta.13. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -196,7 +196,7 @@ confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
 
 
-## v2.0 Lab Beta 12 regression checklist
+## v2.0 Lab Beta 13 regression checklist
 
 - Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
 - Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
@@ -238,3 +238,10 @@ in Batteries. A previously recorded ending voltage never prompts twice.
   arrival while full-screen and subsequent confirmation, stale match/role
   guard, and remote merge deferral during the initials dialog. Legacy
   Admin-only sign-off remains available.
+
+
+- Beta 13: lower checks must update their matching read-only upper summary
+  in the same save; composite Controls and Drive summaries require both lower
+  tasks. Verify uncheck invalidates only relevant approvals, count seven
+  actual tasks, keep Electrical independent, and migrate old eleven-check
+  records without altering finished history. Test initials prompt/border.

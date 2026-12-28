@@ -126,7 +126,7 @@ try {
     page.once("dialog",dialog=>dialog.dismiss());
     await page.getByRole("button",{name:"Release unused battery",exact:true}).click();
     assert.match(await page.locator(".desk-battery-summary").innerText(),/Dr. Emmett Brown/);
-    for (const label of await page.locator(".desk-checks label").all()) await label.click();
+    await page.getByLabel("Electrical / battery",{exact:true}).check();
     assert.equal(await page.locator(".desk-checkbox").count(),5);
     for(const [section,labels] of [["tasks",["Bumper Color Checked","Guarding Checked"]],["checkins",["Drive test","Programming changes"]],["field",["Starting position","Auton Selected"]]]){
       await page.locator(`.pit-notes-tab[data-section=${section}]`).click();
@@ -251,7 +251,7 @@ try {
     await role("mechanical");
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.match(await page.locator("#pitCrewRoleBadge").innerText(),/Mechanical/);
-    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),2);
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),0);
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).count(),0);
     await page.locator("#settingsBtn").click();
     assert.equal(await page.locator("#eventName").isEnabled(),false);
@@ -277,10 +277,13 @@ try {
       await page.getByRole("button",{name:"Back",exact:true}).click();
       console.log("PASS real GLB import and reopen");
     }
-    await page.getByLabel("Mechanical inspection",{exact:true}).check();
-    await page.getByLabel("Bumpers and inspection",{exact:true}).check();
+    assert.equal(await page.getByLabel("Mechanical inspection",{exact:true}).isDisabled(),true);
+    assert.equal(await page.getByLabel("Bumpers and inspection",{exact:true}).isDisabled(),true);
     await page.locator("[data-match-tasks]").getByLabel("Bumper Color Checked",{exact:true}).check();
+    assert.equal(await page.getByLabel("Bumpers and inspection",{exact:true}).isChecked(),true);
+    assert.equal(await page.getByLabel("Mechanical inspection",{exact:true}).isChecked(),false);
     await page.locator("[data-match-tasks]").getByLabel("Guarding Checked",{exact:true}).check();
+    assert.equal(await page.getByLabel("Mechanical inspection",{exact:true}).isChecked(),true);
     await signRole("Mechanical","ME",{auto:true,cancelFirst:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator("html").evaluate(el=>window.getComputedStyle(el,"::after").boxShadow),/rgb\(54, 212, 106\)/);
@@ -306,10 +309,11 @@ try {
     await page.getByRole("button",{name:"＋ Change",exact:true}).click();
     await page.getByPlaceholder("Programming change…").fill("Test autonomous path");
     assert.equal(await page.getByPlaceholder("Programming change…").inputValue(),"Test autonomous path");
-    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
-    await page.getByLabel("Software & controls",{exact:true}).check();
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),0);
     await page.locator("[data-match-tasks]").getByLabel("Drive test",{exact:true}).check();
+    assert.equal(await page.getByLabel("Software & controls",{exact:true}).isChecked(),false);
     await page.locator("[data-match-tasks]").getByLabel("Programming changes",{exact:true}).check();
+    assert.equal(await page.getByLabel("Software & controls",{exact:true}).isChecked(),true);
     await signRole("Controls","CO",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="controls"]').innerText(),/✓ CO/);
@@ -382,9 +386,10 @@ try {
     }
     await page.getByRole("button",{name:"Back",exact:true}).click();
     assert.equal(await page.locator(".crew-fullscreen").count(),0);
-    await page.getByLabel("Drive team ready",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Starting position",{exact:true}).check();
+    assert.equal(await page.getByLabel("Drive team ready",{exact:true}).isChecked(),false);
     await page.locator("[data-match-tasks]").getByLabel("Auton Selected",{exact:true}).check();
+    assert.equal(await page.getByLabel("Drive team ready",{exact:true}).isChecked(),true);
     const finalButton=page.getByRole("button",{name:"Final sign-off · Drive Team",exact:true});
     assert.equal(await finalButton.isEnabled(),false);
     assert.match(await page.locator(".crew-final-detail").innerText(),/Central Junction/);
@@ -395,10 +400,10 @@ try {
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await role("mechanical");
-    await page.getByLabel("Mechanical inspection",{exact:true}).uncheck();
+    await page.locator("[data-match-tasks]").getByLabel("Guarding Checked",{exact:true}).uncheck();
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.match(await page.locator(".desk-status").innerText(),/MECHANICAL SIGN-OFF PENDING/);
-    await page.getByLabel("Mechanical inspection",{exact:true}).check();
+    await page.locator("[data-match-tasks]").getByLabel("Guarding Checked",{exact:true}).check();
     await signRole("Mechanical","M2",{auto:true});
     assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/Re-sign required/);
     await role("drive");
@@ -419,7 +424,7 @@ try {
       await page.getByRole("button",{name:"Use bundled field",exact:true}).click();
       await page.getByText("Bundled field restored.").waitFor();
     }
-    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),5);
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
     assert.equal(await page.locator(".crew-sign-actions button").count(),4);
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).isVisible(),true);
     await signRole("Drive team","ADMIN");

@@ -10,7 +10,7 @@ function sign(m,r){for(const i of ROLES[r].checks)setCrewCheck(m,r,i,true);expec
 describe("role screen border",()=>{
  beforeEach(()=>{localStorage.clear();document.documentElement.removeAttribute("data-role-signoff");document.body.innerHTML='<span id="pitCrewRoleBadge"></span>';});
  it("only uses actual signatures for the selected profile",()=>{
-   const m=match();setCrewCheck(m,"mechanical",0,true);setCrewCheck(m,"mechanical",3,true);
+   const m=match();setCrewCheck(m,"mechanical",8,true);setCrewCheck(m,"mechanical",7,true);
    expect(roleSignoffStatus(desk(m),"mechanical")).toBe("pending");sign(m,"mechanical");
    expect(roleSignoffStatus(desk(m),"mechanical")).toBe("signed");
    for(const r of ["electrical","controls","drive","all"])expect(roleSignoffStatus(desk(m),r)).toBe("pending");

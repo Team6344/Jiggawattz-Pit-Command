@@ -1,5 +1,5 @@
 # Drive Team — final approval quick reference
-**JiggaGrid v2.0 Lab Beta 12 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 13 · Team 6344 · Practice only**
 
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
@@ -16,7 +16,8 @@ last approval before the match and advances the match afterward.
    Current opens a new/empty plan as the match advances. These are strategy
    sketches, not executable robot paths.
 3. Check **Starting position** and **Auton Selected** in the lower Field pane
-   after the team has agreed them. Check **Drive team ready** in Event Desk.
+   after the team has agreed them. **Drive team ready** follows automatically
+   when both are complete.
 4. Read the Mechanical, Electrical and Controls signature chips. Each must
    show actual initials; a checked box alone is insufficient.
 5. Read **FINAL SIGN-OFF · DRIVE TEAM**. It identifies waiting roles, your

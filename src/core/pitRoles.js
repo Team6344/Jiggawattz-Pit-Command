@@ -27,12 +27,35 @@ export function saveRole(value){
   return true;
 }
 export const ownsCheck=(role,index)=>ROLES[normalizeRole(role)].checks.includes(index);
+// Bottom tasks are the source of truth. Keep the original indices on disk
+// and on the wire for compatible causal merges, but do not ask for two taps.
+export const READINESS_ROLLUPS={0:[8],3:[7],2:[9,10],4:[5,6]};
+export const isRollupCheck=index=>Object.hasOwn(READINESS_ROLLUPS,index);
+export const ACTUAL_CHECKS=CHECK_LABELS.map((_,i)=>i).filter(i=>!isRollupCheck(i));
+export const canEditCheck=(role,index)=>ownsCheck(role,index)&&!isRollupCheck(index);
+
 export function roleSections(role){
   return ({mechanical:["tasks","parts"],electrical:["batteries"],controls:["checkins"],drive:["field"],all:["tasks","batteries","parts","checkins","field"]})[normalizeRole(role)];
 }
 export const canEditBattery=role=>role==="all"||role==="electrical";
 export const canManageMatch=role=>role==="all"||role==="drive";
 const owner=index=>ROLE_IDS.find(role=>ownsCheck(role,index));
+// Legacy completed matches are immutable historical evidence. Reconcile
+// upcoming records deterministically so previously independent top check
+// marks cannot create a second source of truth or invent an approval.
+export function applyReadinessRollups(match){
+  if(!match||match.finished||match.checks?.length!==CHECK_LABELS.length)return false;
+  let changed=false;
+  for(const [raw,children] of Object.entries(READINESS_ROLLUPS)){
+    const index=Number(raw),done=children.every(i=>Boolean(match.checks[i]));
+    if(Boolean(match.checks[index])===done)continue;
+    match.checks[index]=done;changed=true;
+    if(match.crew)delete match.crew[owner(index)];
+  }
+  if(changed){match.signedBy="";match.signedAt="";}
+  return changed;
+}
+
 const text=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
 export function normalizeCrew(raw){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))return undefined;
@@ -68,7 +91,7 @@ export const preDriveReady=(match,legacy=false)=>["mechanical","electrical","con
 // as signCrew. A checked box alone never counts as a role approval.
 export function driveApprovalBlockers(match,actingRole,{junction=false,hasBatteries=false}={}){
   const pending=ROLE_IDS.filter(r=>r!=="drive"&&!crewRoleSigned(match,r));
-  const own=ROLES.drive.checks.filter(i=>!match?.checks?.[i]);
+  const own=ROLES.drive.checks.filter(i=>!isRollupCheck(i)&&!match?.checks?.[i]);
   return [
     ...(pending.length?["Awaiting sign-off: "+pending.map(r=>ROLES[r].label).join(", ")]:[]),
     ...(own.length?["Drive checks pending: "+own.map(i=>CHECK_LABELS[i]).join(", ")]:[]),
@@ -78,7 +101,7 @@ export function driveApprovalBlockers(match,actingRole,{junction=false,hasBatter
 }
 export function crewReady(match,legacy=false){return !!match?.crew&&crewRoleSigned(match,"drive",legacy);}
 export function setCrewCheck(match,role,index,value){
-  if(!ownsCheck(role,index)||match.finished||Boolean(match.checks[index])===Boolean(value))return false;
+  if(!canEditCheck(role,index)||match.finished||Boolean(match.checks[index])===Boolean(value))return false;
   match.checks=CHECK_LABELS.map((_,i)=>Boolean(match.checks[i]));
   if(role!=="all"||match.crew){
     const crew=ensureCrew(match);
@@ -86,6 +109,7 @@ export function setCrewCheck(match,role,index,value){
     match.signedBy="";match.signedAt="";
   }else {match.signedBy="";match.signedAt="";}
   match.checks[index]=value;
+  applyReadinessRollups(match);
   return true;
 }
 export function invalidateElectrical(match){

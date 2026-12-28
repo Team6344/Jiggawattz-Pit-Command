@@ -1,5 +1,5 @@
 # Admin / mentor — setup and supervision
-**JiggaGrid v2.0 Lab Beta 12 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 13 · Team 6344 · Practice only**
 
 Admin sees all role tools and can complete/sign every role. It is a local
 workflow selector, not a password or permission system. Restrict role changes
@@ -27,8 +27,8 @@ someone else's approval or bypass real checks.
 ## During the event rehearsal
 
 All five lower tool tabs are available: Robot, Batteries, Parts,
-Programming Changes and Field. Use Batteries for **Assign to Q…** and **Return to charger**; the Event Desk battery line is read-only. The original upper checks and six lower
-role tasks are shared match data. In role workflow, sign each role only
+Programming Changes and Field. Use Batteries for **Assign to Q…** and **Return to charger**; the Event Desk battery line is read-only. The four upper role indicators follow the six lower tasks automatically.
+Electrical stays a separate actual check. All are shared match data. In role workflow, sign each role only
 after its actual checks; final Drive approval depends on valid Mechanical,
 Electrical and Controls signatures. Admin can give final approval if
 necessary, but Drive at Junction is the intended operator. Admin-only
