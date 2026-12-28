@@ -1,4 +1,4 @@
-import { registerPitRefresh } from "../../core/pitRefresh.js";
+import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
 import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditBattery, canManageMatch, normalizeCrew, crewReady, crewRoleSigned, preDriveReady, setCrewCheck, ensureCrew, invalidateElectrical, signCrew } from "../../core/pitRoles.js";
@@ -33,6 +33,23 @@ const load = () => normalizeDesk(readJson(KEY, {}));
 const save = (desk) => writeJson(KEY, normalizeDesk(desk));
 const EVENT_NAME_CHANGED = "jiggagrid:event-name-changed";
 export const getEventName = () => load().name;
+const TASK_ROLE_BY_SECTION={tasks:"mechanical",parts:"mechanical",checkins:"controls",field:"drive"};
+export function getCurrentMatchTasks(section){
+  const role=loadRole(), taskRole=role==="all"?TASK_ROLE_BY_SECTION[section]:role;
+  if(!["mechanical","controls","drive"].includes(taskRole))return null;
+  const current=load().matches.find(m=>!m.finished);
+  return {matchId:current?.id||"",label:current?.label||"",tasks:ROLES[taskRole].checks.filter(i=>i>=LEGACY_CHECK_COUNT).map(i=>({index:i,label:CHECKS[i],checked:Boolean(current?.checks[i])}))};
+}
+// Resolve against saved current match on every interaction; a stale lower
+// card may not check the next match or another crew role inadvertently.
+export function setCurrentMatchTask(expectedId,index,value){
+  const role=loadRole(),desk=load(),current=desk.matches.find(m=>!m.finished);
+  if(!current||!expectedId||current.id!==expectedId||!Number.isInteger(index)||index<LEGACY_CHECK_COUNT||!ownsCheck(role,index))return false;
+  if(Boolean(current.checks[index])===Boolean(value))return true;
+  if(!setCrewCheck(current,role,index,Boolean(value))||!save(desk))return false;
+  refreshCommittedPitData({event:true,sections:[]});
+  return true;
+}
 export function setEventName(value) {
   const desk=load(), name=clean(value,120);
   if(desk.name===name)return true;
@@ -241,7 +258,7 @@ export function createEventDeskCard() {
         matchHeader.append(h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
         const checks=h("div",{class:"desk-checks"});
         CHECKS.forEach((label,index)=>{
-          if(index>=LEGACY_CHECK_COUNT&&!ownsCheck(role,index))return;
+          if(index>=LEGACY_CHECK_COUNT)return;
           checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!ownsCheck(role,index),onchange:(e)=>{
           const before=structuredClone(current);
           if(!setCrewCheck(current,loadRole(),index,e.target.checked))return;

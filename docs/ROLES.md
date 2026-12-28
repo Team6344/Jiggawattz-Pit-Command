@@ -181,3 +181,15 @@ Update **every v2 Lab tablet** together. Beta 6 uses a new Bluetooth service
 UUID to prevent older five-check builds from merging with eleven-check builds.
 Existing device pairing, app package, role and data are retained; restart the
 Junction and automatic Conduits normally. Production v1.3 remains unchanged.
+
+### Beta 7 lower role workspace tasks
+
+Move the six permanent tasks out of the Event Desk and into the lower tools
+pane. Mechanical sees them in Robot/Parts, Controls above Programming
+Changes, Drive above the field. Admin sees them on the corresponding
+Robot/Parts, Programming Changes and Field tabs. The upper Event Desk
+retains its five original checkboxes and the overall eleven-check progress
+and role signature summary. Lower task checkboxes use the current persisted
+match ID, obey role ownership, and update sign-off state and sync immediately.
+They stay mounted independently of field/CAD and notes; new match resets
+them and there is no delete control. No transport/schema change from Beta 6.

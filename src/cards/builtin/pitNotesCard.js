@@ -18,13 +18,14 @@ import {
   TASK_STATUSES,
   updateItem,
 } from "../../data/pitNotes.js";
+import { getCurrentMatchTasks,setCurrentMatchTask } from "./eventDeskCard.js";
 import { registerPitRefresh } from "../../core/pitRefresh.js";
 import { loadRole, ROLE_EVENT, canEditBattery, roleSections } from "../../core/pitRoles.js";
 import { findRobotPart, getRobotParts, ROBOT_PARTS_EVENT } from "../../data/robotParts.js";
 import { icon } from "../../lib/icons.js";
 import { escapeHtml as esc } from "../../lib/html.js";
-import { readString, writeString } from "../../core/storage.js";
-import { BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount, matchBatteryLogs, normalizeBatteryLog } from "../../data/batteryWorkflow.js";
+import { readString, writeString, PIT_RECORDS_EVENT } from "../../core/storage.js";
+import { EVENT_DESK_KEY, BATTERY_MATCH_EVENT, outstandingBatteryAssignments, batteryUseCount, matchBatteryLogs, normalizeBatteryLog } from "../../data/batteryWorkflow.js";
 import { downloadBatteryCsv } from "../../data/batteryCsv.js";
 import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
@@ -238,6 +239,7 @@ function mount(element, sdk, cardId) {
   element.innerHTML = `<div class="pit-notes">
     <div class="pit-notes-tabs" role="tablist" data-tabs></div>
     <div class="pit-header"><span class="pit-title" data-title></span><button type="button" class="pit-add-btn" data-action="robot-model" hidden>3D model</button><button type="button" class="pit-add-btn" data-action="add"></button></div>
+    <section class="pit-match-tasks" data-match-tasks hidden aria-label="Current match tasks"></section>
     <div class="pit-body" data-body></div>
     <datalist id="${listId}"></datalist>
   </div>`;
@@ -258,11 +260,39 @@ function mount(element, sdk, cardId) {
     return sections.includes(wanted) ? wanted : sections[0];
   }
 
+  function refreshMatchTasks(force=false) {
+    const area=root.querySelector("[data-match-tasks]");
+    const view=getCurrentMatchTasks(ctx.active);
+    const key=JSON.stringify(view);
+    if(!force&&area.dataset.matchState===key)return;
+    area.dataset.matchState=key;
+    area.hidden=!view;
+    if(!view){area.replaceChildren();return;}
+    const heading=document.createElement("div");heading.className="pit-match-task-heading";
+    const title=document.createElement("strong");title.textContent=view.label?"Match "+view.label+" tasks":"Match tasks";
+    const count=document.createElement("span");count.textContent=view.matchId?view.tasks.filter(t=>t.checked).length+" / "+view.tasks.length+" complete":"No upcoming match";
+    heading.append(title,count);
+    const grid=document.createElement("div");grid.className="pit-match-task-grid";
+    for(const task of view.tasks){
+      const label=document.createElement("label"),input=document.createElement("input"),text=document.createElement("span");
+      input.type="checkbox";input.className="match-task-checkbox";input.checked=task.checked;input.disabled=!view.matchId;
+      input.dataset.taskIndex=String(task.index);text.textContent=task.label;label.append(input,text);grid.append(label);
+      input.addEventListener("change",()=>{
+        if(!setCurrentMatchTask(view.matchId,task.index,input.checked)){
+          refreshMatchTasks(true);
+          const msg=document.createElement("p");msg.className="desk-message";msg.setAttribute("role","status");msg.textContent="Task was not saved. Check the current match and try again.";area.append(msg);
+        }
+      });
+    }
+    area.replaceChildren(heading,grid);
+  }
+
   function draw() {
     ctx.dirty = false;
     const settings = ctx.settings();
     const sections = visibleSections(settings);
     const section = (ctx.active = activeSection(sections, settings));
+    refreshMatchTasks();
     const notes = loadNotes();
     const counts = sectionCounts(notes);
     root.classList.toggle("pit-notes-compact", Boolean(settings.compact));
@@ -476,12 +506,16 @@ function mount(element, sdk, cardId) {
     window.removeEventListener(BATTERY_MATCH_EVENT, external);
     window.removeEventListener(ROBOT_PARTS_EVENT, external);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(PIT_RECORDS_EVENT,onRecords);
   };
+  const onRecords=event=>{if(!element.isConnected){cleanup();return;}if(event.detail===EVENT_DESK_KEY)refreshMatchTasks();};
   const onStorage = (event) => {
+    if(event.key===EVENT_DESK_KEY||event.key===null)refreshMatchTasks();
     if (event.key === null || event.key === "pitNotes" || event.key === "robotParts" || event.key === "cardSettings") external();
   };
   const changeRole=()=>{if(!element.isConnected){cleanup();return;}ctx.rosterMode=null;ctx.active=roleSections(loadRole()).includes(ctx.active)?ctx.active:null;draw();};
   registerPitRefresh(element,changes=>{
+    if(changes.event)refreshMatchTasks();
     const visible=visibleSections(ctx.settings());
     // In particular, a voltage update must not rebuild Drive's field image
     // or Mechanical's CAD view just because the battery records changed.
@@ -490,6 +524,7 @@ function mount(element, sdk, cardId) {
     draw();
     if(body)body.scrollTop=scroll;
   });
+  window.addEventListener(PIT_RECORDS_EVENT,onRecords);
   window.addEventListener(ROLE_EVENT,changeRole);
   window.addEventListener(NOTES_EVENT, external);
   window.addEventListener(BATTERY_MATCH_EVENT, external);

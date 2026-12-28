@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { normalizeDesk, isReady, installBackupApi, matchesFromTba, createEventDeskCard, getEventName, setEventName } from "../src/cards/builtin/eventDeskCard.js";
+import { normalizeDesk, isReady, installBackupApi, matchesFromTba, createEventDeskCard, getEventName, setEventName, setCurrentMatchTask } from "../src/cards/builtin/eventDeskCard.js";
 describe("offline event desk",()=>{
  it("starts each match unready and requires every check plus sign-off",()=>{
    const m=normalizeDesk({matches:[{label:"Q1"}]}).matches[0];
@@ -26,6 +26,8 @@ describe("offline event desk",()=>{
    click("+ Add match");change(el.querySelector('[aria-label="Match number"]'),"Q9");click("Save");
    expect(el.textContent).toContain("ROBOT NOT READY");
    [...el.querySelectorAll('input[type="checkbox"]')].forEach(box=>{box.checked=true;box.dispatchEvent(new Event("change",{bubbles:true}));});
+   installBackupApi();const matchId=window.PitCommandBackup().event.matches[0].id;
+   for(let i=5;i<11;i++)expect(setCurrentMatchTask(matchId,i,true)).toBe(true);
    change(el.querySelector('[aria-label="Sign-off initials"]'),"MR");click("Sign off");
    expect(el.textContent).toContain("SIGNED OFF · ROBOT READY");
    installBackupApi();expect(window.PitCommandBackup().event.matches[0].signedBy).toBe("MR");
@@ -45,10 +47,12 @@ it("renders dedicated readiness checkboxes and updates progress and sign-off",()
   createEventDeskCard().render(el);
   const checks=()=>[...el.querySelectorAll(".desk-checks input.desk-checkbox")];
   const change=(input,on)=>{input.checked=on;input.dispatchEvent(new Event("change",{bubbles:true}));};
-  expect(checks()).toHaveLength(11);
+  expect(checks()).toHaveLength(5);
   expect(el.querySelector(".desk-check-count").textContent).toBe("0 / 11 complete");
   expect(el.querySelector("progress").value).toBe(0);
   checks().forEach(box=>change(box,true));
+  expect(el.querySelector("progress").value).toBe(5);
+  for(let i=5;i<11;i++)expect(setCurrentMatchTask("demo",i,true)).toBe(true);
   expect(el.querySelector("progress").value).toBe(11);
   expect(el.querySelector(".desk-check-count").textContent).toBe("11 / 11 complete");
   expect(el.querySelector(".desk-status").textContent).toBe("ROBOT NOT READY");

@@ -1,5 +1,5 @@
 import { expect, it, beforeEach, vi } from "vitest";
-import { createEventDeskCard, installBackupApi, normalizeDesk } from "../src/cards/builtin/eventDeskCard.js";
+import { createEventDeskCard, installBackupApi, normalizeDesk, setCurrentMatchTask } from "../src/cards/builtin/eventDeskCard.js";
 import { createPitNotesCard } from "../src/cards/builtin/pitNotesCard.js";
 import { registerBatteries, markRosterCharged, loadNotes, availableBatteries, updateItem, saveBatteryReadings } from "../src/data/pitNotes.js";
 import { measuredVoltage, outstandingBatteryAssignments, prioritizeRotation } from "../src/data/batteryWorkflow.js";
@@ -51,6 +51,7 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
   expect(availableBatteries().map(b=>b.id)).toEqual([marty.id]);
   for(const check of el.querySelectorAll(".desk-checkbox")){check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
+  for(let i=5;i<11;i++)expect(setCurrentMatchTask("q1",i,true)).toBe(true);
   field("Sign-off initials","MR");click("Sign off");expect(el.querySelector(".desk-status").textContent).toContain("SIGNED OFF");
   expect(row().querySelector("[data-start-voltage]").value).toBe("12.80");
   expect(row().querySelector("[data-end-voltage]").disabled).toBe(false);

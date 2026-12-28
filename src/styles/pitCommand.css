@@ -44,20 +44,20 @@
 .desk-progress::-webkit-progress-bar { background:var(--bg-raised); border-radius:5px; }
 .desk-progress::-webkit-progress-value { background:#57d589; border-radius:5px; }
 .desk-progress::-moz-progress-bar { background:#57d589; border-radius:5px; }
-.desk-checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 198px),1fr)); gap:8px; }
-.desk-checks label { padding:10px 12px; background:var(--bg-raised); border:1px solid var(--border); border-radius:9px; display:flex; align-items:center; gap:12px; cursor:pointer; min-height:52px; min-width:0; }
-.desk-checks label span { min-width:0; overflow-wrap:anywhere; font-size:15px; font-weight:550; line-height:1.25; }
-.desk-checks label:has(input:checked) { background:#15352b; border-color:#31744e; color:#e4f9e9; }
+:is(.desk-checks,.pit-match-task-grid) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 198px),1fr)); gap:8px; }
+:is(.desk-checks,.pit-match-task-grid) label { padding:10px 12px; background:var(--bg-raised); border:1px solid var(--border); border-radius:9px; display:flex; align-items:center; gap:12px; cursor:pointer; min-height:52px; min-width:0; }
+:is(.desk-checks,.pit-match-task-grid) label span { min-width:0; overflow-wrap:anywhere; font-size:15px; font-weight:550; line-height:1.25; }
+:is(.desk-checks,.pit-match-task-grid) label:has(input:checked) { background:#15352b; border-color:#31744e; color:#e4f9e9; }
 /* The inherited global checkbox is a sliding switch. Give readiness a
    dedicated fixed-size checkmark, explicitly removing the switch knob. */
-.desk-checks input.desk-checkbox[type="checkbox"] {
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"] {
   appearance:none; -webkit-appearance:none; flex:0 0 24px; width:24px; min-width:24px; max-width:24px;
   height:24px; min-height:24px; max-height:24px; margin:0; padding:0;
   border:2px solid #8791ab; border-radius:6px; background:transparent; transition:none;
 }
-.desk-checks input.desk-checkbox[type="checkbox"]::before,
-.desk-checks input.desk-checkbox[type="checkbox"]::after { content:none; }
-.desk-checks input.desk-checkbox[type="checkbox"]:checked {
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]::before,
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]::after { content:none; }
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]:checked {
   border-color:#63da91; background:#63da91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4 10-10' fill='none' stroke='%230a2b1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px 20px no-repeat;
 }
 .desk-signoff { display:flex; flex-direction:column; gap:7px; }
@@ -232,7 +232,7 @@ html[data-touch-size="extra-large"] {
   --touch-gap: 12px;
 }
 html[data-touch-size] :is(button, select, input:not([type="checkbox"]):not([type="hidden"]):not([type="range"]):not([type="file"])),
-html[data-touch-size] :is(.desk-checks label, .legal-detail summary) {
+html[data-touch-size] :is(.desk-checks label, .pit-match-task-grid label, .legal-detail summary) {
   min-height: var(--touch-target);
   box-sizing: border-box;
 }
@@ -240,8 +240,8 @@ html[data-touch-size] button {
   min-width: min(100%, var(--touch-target));
   overflow-wrap: anywhere;
 }
-html[data-touch-size] .desk-checks label { min-height: max(52px, var(--touch-target)); }
-html[data-touch-size] .desk-checks { gap: var(--touch-gap); }
+html[data-touch-size] :is(.desk-checks,.pit-match-task-grid) label { min-height: max(52px, var(--touch-target)); }
+html[data-touch-size] :is(.desk-checks,.pit-match-task-grid) { gap: var(--touch-gap); }
 html[data-touch-size] .desk-row .desk-button { min-height: var(--touch-target); }
 html[data-touch-size] :is(.desk-actions, .desk-sign, .desk-row, .settings-actions, .buttons) {
   gap: var(--touch-gap);
@@ -478,3 +478,14 @@ html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
 html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
   box-shadow:inset 0 0 0 6px #36d46a;
 }
+
+/* Persistent role tasks live with the lower workspace, not Event Desk.
+   Keep the field preview and notes independently mounted during sync. */
+.pit-match-tasks { margin:0 0 10px; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--bg-base); }
+.pit-match-tasks[hidden] { display:none; }
+.pit-match-task-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; margin-bottom:6px; color:var(--text-primary); font-size:14px; }
+.pit-match-task-heading strong { font-size:15px; }
+.pit-match-task-heading span { color:var(--text-muted); font-size:13px; }
+.pit-match-task-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pit-match-task-grid label { padding:6px 8px; gap:8px; }
+.pit-match-task-grid label:has(input:disabled) { opacity:.65; cursor:default; }
