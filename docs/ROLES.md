@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 13: role-based pit operations
+# JiggaGrid v2.0.0 Beta 14: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -353,3 +353,31 @@ normalize old upper values to the actual lower checks and remove any
 affected stale signatures; completed match history stays unchanged.
 The older canonical peer records are accepted for migration. Install the
 same Beta 13 on all Lab tablets for consistent behavior.
+
+
+### Beta 14: experimental event-driven persistent sync
+Stay connected while JiggaGrid is open: each approved Conduit maintains its
+own authenticated RFCOMM connection to Central Junction. Locally saved edits
+wake the Conduit worker immediately; Junction changes send a revision notice
+to every connected peer. Each notice requests a causal merge over the same
+socket, not a new Bluetooth connection. The Junction serializes one merge
+at a time across up to three connected Conduits. The seven-second heartbeat
+carries clock samples and connection health; the one-minute full
+reconciliation remains a safety net. Initial/reconnected links reconcile
+fully; repeated failures retry after 2, 4, 8, 16, 32 and up to 60 seconds.
+Existing input deferral, conflict review, durable merge journal and in-place
+data refresh remain. A partial failed transaction closes its socket rather
+than reusing ambiguous buffered frames. Manual Sync requests a full
+reconciliation on the same live link, or connects if needed. Manual A/B mode
+remains the original one-shot flow.
+
+The toolbar reports connected peers/connection state. Bluetooth sync details
+retains the most recent failure even after recovery, plus last full exchange
+duration and seconds in timestamps. This is a transport experiment; native
+wire and scheduler tests run on the host, not actual Android radios. Test
+both directions, multiple successive matches, idle heartbeat, disconnect
+and reconnect, manual Sync and conflict recovery on physical tablets.
+Validate three simultaneous Conduits separately before competition.
+New transport UUIDs require all Beta 14 tablets together; same package,
+backup v4/data and pairing are retained. Earlier Lab beta source is
+preserved as a fallback; production 1.3 remains untouched.

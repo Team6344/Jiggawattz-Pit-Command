@@ -1,5 +1,5 @@
 # JiggaGrid pit crew training
-**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 13 · Practice only**
+**Yale Jiggawattz · Team 6344 · v2.0.0 Lab Beta 14 · Practice only**
 
 Use this guide to train the crew before competition. Production is currently
 the separate 1.3.0 app. A coach should approve procedures and test the
@@ -35,7 +35,7 @@ Conduit's local role between Mechanical, Electrical and Controls.
    requires internet/read API key; official event queue instructions take priority.
 5. Electrical: register battery names once, confirm physically charged packs,
    mark only actually charged packs Ready. Select a pack, measure starting voltage and tap **Assign to Q…** in Batteries.
-6. Confirm all tablets show recent Check times. Before beginning, each student
+6. Confirm all Conduits are Connected and show recent Check times. Before beginning, each student
    states their role and what they must sign off.
 
 ## Match cycle (repeat for every match)

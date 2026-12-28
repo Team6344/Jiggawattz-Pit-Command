@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.13. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors testing 2.0.0-beta.14. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -196,7 +196,7 @@ confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
 
 
-## v2.0 Lab Beta 13 regression checklist
+## v2.0 Lab Beta 14 regression checklist
 
 - Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
 - Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
@@ -245,3 +245,13 @@ in Batteries. A previously recorded ending voltage never prompts twice.
   tasks. Verify uncheck invalidates only relevant approvals, count seven
   actual tasks, keep Electrical independent, and migrate old eleven-check
   records without altering finished history. Test initials prompt/border.
+
+
+- Beta 14 persistent transport: native PersistentCadence and PersistentWire
+  tests exercise event-based decisions, heartbeat/reconcile/reconnect
+  bounds, control-frame demultiplexing, concurrent frame writes and close.
+  Causal snapshot/commit and browser refresh remain covered by existing
+  tests. Rehearse paired physical links, CJ→EC and EC→CJ saved edits,
+  idle then burst, disconnect/reconnect, foreground pause/resume,
+  manual conflict, manual mode, and three approved Conduits before
+  production promotion. No proof of physical radio concurrency from host tests.
