@@ -1,9 +1,9 @@
-# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 11)
+# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 12)
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
 
 **Production:** 1.3.0 remains the stable two-tablet release. Its exact guide
 is available at [the v1.3.0 tag](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/v1.3.0/docs/SYNC.md).
-This development guide describes 2.0.0-beta.11 Lab. Never mix production,
+This development guide describes 2.0.0-beta.12 Lab. Never mix production,
 1.x Lab, or pre-Beta-6 v2 devices with the current v2 Lab.
 
 ## 1. What it does
@@ -39,14 +39,14 @@ on that configuration at an event.
 ## 2. Install or update
 
 Export a backup from the current Lab first if test records matter. Obtain the
-signed **JiggaGrid-Lab-2.0.0-beta.11.apk** from the maintainer. The Lab launcher
+signed **JiggaGrid-Lab-2.0.0-beta.12.apk** from the maintainer. The Lab launcher
 is **JiggaGrid 2 Lab BETA** and displays LAB · BETA inside the app.
 Connect each tablet to the computer, enable USB debugging as needed, and
 accept its ADB authorization.
 
 ```sh
 adb devices
-adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.11.apk
+adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.12.apk
 ```
 
 With two devices connected use `adb -s <serial> install -r ...`. Do not
@@ -119,12 +119,12 @@ need to know Bluetooth connection details in routine operation.
 | CJ saves a changed record | An EC checks the CJ revision approximately one second after the previous idle check finishes when idle and connected. If different, a full merge starts on that connection. |
 | No records changed | A lightweight revision check exchanges no pit record payload; only **Check** updates. |
 | One minute since last full exchange | A full reconciliation is attempted as a safety net, even when unchanged. |
-| User enters text | Auto-sync defers while the input is active to avoid overwriting an in-progress edit. Save and leave the field. |
+| User enters text | Auto-sync defers while the input or initials confirmation is active to avoid overwriting an in-progress edit. Save and leave the field. |
 | Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than one second. |
 | Conflicting edits | Auto-sync pauses; explicit manual review is required. |
 
 These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. Verify the Beta 11 one-second target on the paired tablets before competition; it may increase radio
+input focus, and competing ECs affect latency. Verify the Beta 12 one-second target on the paired tablets before competition; it may increase radio
 connection frequency and battery use. Error backoff and full reconciliation
 intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
 outside working Bluetooth range.

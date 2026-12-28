@@ -520,3 +520,7 @@ html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
 @media(max-width:600px){.field-plan-toolbar .desk-button {padding:4px 7px;font-size:12px;}.field-plan-match{font-size:13px;}.field-plan-status{font-size:12px;}}
 
 .field-plan-angle {min-width:2.5em;text-align:center;font-size:13px;font-weight:700;color:#ffe0bd;}
+
+/* Initials are requested only when a signature is ready. */
+.crew-sign-actions .crew-final-button[hidden] {display:none!important;}
+.desk-role-dialog .desk-field input {width:100%;min-height:var(--touch-target,48px);}

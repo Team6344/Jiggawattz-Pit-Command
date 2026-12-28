@@ -230,9 +230,21 @@ try {
       await page.locator("#savebutton").click();
       assert.equal(await page.evaluate(()=>localStorage.getItem("pitCrewRole")),value);
     }
-    async function signRole(label,initials){
-      await page.getByLabel("Sign-off initials").fill(initials);
-      await page.getByRole("button",{name:label==="Drive team"?"Final sign-off · Drive Team":"Sign off "+label,exact:true}).click();
+    async function signRole(label,initials,{auto=false,cancelFirst=false}={}){
+      const drive=label==="Drive team",name=drive?"Final sign-off · Drive Team":"Sign off "+label;
+      const dialog=page.getByRole("dialog",{name,exact:true});
+      if(auto)await dialog.waitFor({state:"visible"});
+      else if(!await dialog.isVisible())await page.getByRole("button",{name,exact:true}).click();
+      if(cancelFirst){
+        await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
+        assert.equal(await dialog.count(),0);
+        assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
+        await page.getByRole("button",{name,exact:true}).click();
+      }
+      await dialog.getByLabel("Sign-off initials").fill(initials);
+      await dialog.getByRole("button",{name:drive?"Confirm final approval":"Confirm sign-off",exact:true}).click();
+      assert.equal(await dialog.count(),0);
+      assert.equal(await page.getByLabel("Sign-off initials").count(),0,"No persistent initials box in role workflow");
     }
     // Q3 is a clean match. Exercise every device role in the actual app
     // (the simultaneous four-peer convergence test runs separately).
@@ -269,11 +281,11 @@ try {
     await page.getByLabel("Bumpers and inspection",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Bumper Color Checked",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Guarding Checked",{exact:true}).check();
-    await signRole("Mechanical","ME");
+    await signRole("Mechanical","ME",{auto:true,cancelFirst:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator("html").evaluate(el=>window.getComputedStyle(el,"::after").boxShadow),/rgb\(54, 212, 106\)/);
     assert.match(await page.locator('[data-crew-role="mechanical"]').innerText(),/✓ ME/);
-    assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
+    assert.match(await page.locator(".desk-status").innerText(),/MECHANICAL SIGNED OFF/);
     await role("electrical");
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["batteries"]);
@@ -282,7 +294,7 @@ try {
     await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
     await page.getByRole("button",{name:"Assign to Q3",exact:true}).click();
     await page.getByLabel("Electrical / battery",{exact:true}).check();
-    await signRole("Electrical","EL");
+    await signRole("Electrical","EL",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="electrical"]').innerText(),/✓ EL/);
     await role("drive");
@@ -298,7 +310,7 @@ try {
     await page.getByLabel("Software & controls",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Drive test",{exact:true}).check();
     await page.locator("[data-match-tasks]").getByLabel("Programming changes",{exact:true}).check();
-    await signRole("Controls","CO");
+    await signRole("Controls","CO",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="controls"]').innerText(),/✓ CO/);
     await role("drive");
@@ -379,15 +391,15 @@ try {
     await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"junction",age:0}));
     assert.equal(await finalButton.isEnabled(),true);
     assert.match(await page.locator(".crew-final-detail").innerText(),/All prerequisites met/);
-    await signRole("Drive team","DR");
+    await signRole("Drive team","DR",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await role("mechanical");
     await page.getByLabel("Mechanical inspection",{exact:true}).uncheck();
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
-    assert.match(await page.locator(".desk-status").innerText(),/ROBOT NOT READY/);
+    assert.match(await page.locator(".desk-status").innerText(),/MECHANICAL SIGN-OFF PENDING/);
     await page.getByLabel("Mechanical inspection",{exact:true}).check();
-    await signRole("Mechanical","M2");
+    await signRole("Mechanical","M2",{auto:true});
     assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/Re-sign required/);
     await role("drive");
     assert.match(await page.locator(".crew-final-detail").innerText(),/Re-sign required/);

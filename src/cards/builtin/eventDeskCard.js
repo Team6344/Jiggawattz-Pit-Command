@@ -34,6 +34,8 @@ export function normalizeDesk(raw,{legacyChecks=false}={}) {
 const load = () => normalizeDesk(readJson(KEY, {}));
 const save = (desk) => writeJson(KEY, normalizeDesk(desk));
 const EVENT_NAME_CHANGED = "jiggagrid:event-name-changed";
+const ROLE_SIGNOFF_REQUEST="jiggagrid:role-signoff-request";
+const SUBORDINATE_ROLES=["mechanical","electrical","controls"];
 export const getEventName = () => load().name;
 const TASK_ROLE_BY_SECTION={tasks:"mechanical",parts:"mechanical",checkins:"controls",field:"drive"};
 export function getCurrentMatchTasks(section){
@@ -50,6 +52,7 @@ export function setCurrentMatchTask(expectedId,index,value){
   if(Boolean(current.checks[index])===Boolean(value))return true;
   if(!setCrewCheck(current,role,index,Boolean(value))||!save(desk))return false;
   refreshCommittedPitData({event:true,sections:[]});
+  if(value&&SUBORDINATE_ROLES.includes(role))window.dispatchEvent(new CustomEvent(ROLE_SIGNOFF_REQUEST,{detail:{matchId:current.id,role}}));
   return true;
 }
 // Only Drive/Admin may edit a plan, only for the persisted current match.
@@ -135,6 +138,70 @@ export function createEventDeskCard() {
     let message="";
     const persist=()=>{const ok=save(desk);if(!ok)message="Warning: local storage could not save. Export a backup.";return ok;};
     const usageChanged=()=>window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT));
+    // A checkbox is evidence of a task, not a signature. Prompt on the last
+    // local subordinate check, or when Drive's full prerequisites become true.
+    // Always re-read the recorded match/role before opening and on confirmation.
+    let pendingPrompt=null,promptTimer=null,driveReadiness={key:null,ready:false};
+    const hasBatteries=()=>loadNotes().batteries.some(b=>b.label.trim());
+    const eligible=(match,role,acting=loadRole())=>{
+      if(!match||match.finished||!ROLE_IDS.includes(role)||!(acting==="all"||acting===role)||!ROLES[role].checks.every(i=>match.checks[i]))return false;
+      if(role==="drive")return driveApprovalBlockers(match,acting,{junction:isJunctionTablet(),hasBatteries:hasBatteries()}).length===0;
+      return role!=="electrical"||!hasBatteries()||Boolean(match.battery?.startVoltage);
+    };
+    const clearPending=()=>{pendingPrompt=null;if(promptTimer!==null){clearTimeout(promptTimer);promptTimer=null;}};
+    const openRoleSignoff=(matchId,role,{automatic=false}={})=>{
+      const latest=load(),current=latest.matches.find(m=>!m.finished),acting=loadRole();
+      if(!element.isConnected||!current||current.id!==matchId||!eligible(current,role,acting)||automatic&&crewRoleSigned(current,role)||root.querySelector("dialog[open]"))return false;
+      clearPending();
+      const heading=role==="drive"?"Final sign-off · Drive Team":"Sign off "+ROLES[role].label;
+      const dialog=h("dialog",{class:"desk-end-dialog desk-role-dialog","aria-label":heading,"data-match-id":matchId,"data-role":role});
+      const field=h("input",{placeholder:"Student initials / name","aria-label":"Sign-off initials",maxlength:"60",autocomplete:"off",value:""});
+      const info=h("p",{class:"desk-message",role:"status","aria-live":"polite"});
+      const dismiss=()=>{if(typeof dialog.close==="function"&&dialog.open)dialog.close();dialog.remove();};
+      const cancel=()=>{dismiss();desk=load();message="Sign-off pending. Confirm when ready.";draw();};
+      const submit=()=>{
+        const latest=load(),m=latest.matches.find(x=>!x.finished),actor=loadRole();
+        if(!m||m.id!==matchId||!eligible(m,role,actor)){dismiss();desk=latest;message="Readiness changed. Review the current match before signing.";draw();return;}
+        if(actor!=="all"&&crewRoleSigned(m,role)){dismiss();desk=latest;draw();return;}
+        const result=signCrew(m,actor,role,field.value,{junction:isJunctionTablet(),hasBatteries:hasBatteries()});
+        if(!result.ok){info.textContent=result.message;field.focus();return;}
+        if(!save(latest)){info.textContent="Could not save sign-off. Try again.";return;}
+        dismiss();desk=load();message=result.message;draw();
+      };
+      field.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();submit();}});
+      dialog.append(h("h3",{text:heading+" · "+current.label}),
+        h("p",{text:role==="drive"?"All three crew roles have signed off. Confirm final robot readiness.":"All assigned "+ROLES[role].label+" checks are complete. Confirm your work."}),
+        h("label",{class:"desk-field"},h("span",{text:"Initials / name"}),field),info,
+        h("div",{class:"desk-actions"},button(role==="drive"?"Confirm final approval":"Confirm sign-off",submit,"desk-button primary"),button("Cancel",cancel)));
+      dialog.addEventListener("cancel",e=>{e.preventDefault();cancel();});
+      root.append(dialog);if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+      field.focus();return true;
+    };
+    const tryPendingPrompt=()=>{
+      promptTimer=null;
+      const pending=pendingPrompt;if(!pending)return;
+      const current=load().matches.find(m=>!m.finished);
+      if(!element.isConnected||loadRole()!==pending.role||current?.id!==pending.matchId||!eligible(current,pending.role)||crewRoleSigned(current,pending.role)){clearPending();return;}
+      // Don't interrupt an active field/CAD view, text edit or match dialog.
+      // Re-evaluate as soon as the user returns rather than dropping the prompt.
+      if(document.querySelector(".crew-fullscreen,dialog[open],.battery-roster-form,[aria-label='Match number']")||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]")){
+        promptTimer=setTimeout(tryPendingPrompt,250);return;
+      }
+      openRoleSignoff(pending.matchId,pending.role,{automatic:true});
+    };
+    const queueAutoSignoff=(matchId,role)=>{
+      if(!matchId||loadRole()!==role||role==="all")return;
+      const current=load().matches.find(m=>!m.finished);
+      if(current?.id!==matchId||!eligible(current,role)||crewRoleSigned(current,role))return;
+      pendingPrompt={matchId,role};
+      if(promptTimer===null)promptTimer=setTimeout(tryPendingPrompt,0);
+    };
+    const considerDrivePrompt=(current,role,ready)=>{
+      const key=role==="drive"&&current?"drive:"+current.id:null;
+      const eligibleNow=Boolean(key&&ready&&!crewRoleSigned(current,"drive"));
+      if(key&&driveReadiness.key===key&&!driveReadiness.ready&&eligibleNow)queueAutoSignoff(current.id,"drive");
+      driveReadiness={key,ready:eligibleNow};
+    };
     const completionPermission=()=>canManageMatch(loadRole())&&(loadRole()!=="drive"||isJunctionTablet());
     const junctionRequired="Only Drive Team at the Central Junction advances matches. Check Sync Settings.";
     const endingRequired=match=>"Electrical must save the ending voltage for "+match.label+" ("+match.battery.label+") before Drive Team completes the match. Sync and check Ending reading status.";
@@ -229,11 +296,19 @@ export function createEventDeskCard() {
     };
     let updateFinalApproval=()=>{};
     const draw=()=>{
+      // Do not erase a student's initials during an unrelated local redraw.
+      const prompt=root.querySelector(".desk-role-dialog[open]");
+      if(prompt){
+        const current=load().matches.find(m=>!m.finished);
+        if(current?.id===prompt.dataset.matchId&&(loadRole()==="all"||loadRole()===prompt.dataset.role))return;
+        if(typeof prompt.close==="function")prompt.close();prompt.remove();
+      }
       updateFinalApproval=()=>{};
       const role=loadRole(), manage=canManageMatch(role);
       const current=desk.matches.find(m=>!m.finished);
-      const ready=isReady(current);
-      const status=h("div",{class:"desk-status "+(ready?"good":"not-ready"),role:"status",text:current?(ready?"SIGNED OFF · ROBOT READY":"ROBOT NOT READY"):"NO UPCOMING MATCH"});
+      const ready=isReady(current),localRole=SUBORDINATE_ROLES.includes(role),localSigned=localRole&&crewRoleSigned(current,role);
+      const roleStatusText=()=>localRole?(ROLES[role].label.toUpperCase()+(crewRoleSigned(current,role)?" SIGNED OFF":" SIGN-OFF PENDING")):(isReady(current)?"SIGNED OFF · ROBOT READY":"ROBOT NOT READY");
+      const status=h("div",{class:"desk-status "+((localRole?localSigned:ready)?"good":"not-ready"),role:"status",text:current?roleStatusText():"NO UPCOMING MATCH"});
       const heading=h("div",{class:"desk-heading"},
         h("div",{class:"desk-heading-name"},h("strong",{text:"Event desk"}),...(desk.name?[h("span",{class:"desk-event-name",text:desk.name,title:desk.name})]:[])),
         h("div",{class:"desk-heading-tools"},h("span",{class:"desk-offline",text:"Offline"})));
@@ -254,14 +329,15 @@ export function createEventDeskCard() {
         CHECKS.forEach((label,index)=>{
           if(index>=LEGACY_CHECK_COUNT)return;
           checks.append(h("label",{class:"desk-check"},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!ownsCheck(role,index),onchange:(e)=>{
-          const before=structuredClone(current);
-          if(!setCrewCheck(current,loadRole(),index,e.target.checked))return;
+          const checked=e.target.checked, before=structuredClone(current),actor=loadRole();
+          if(!setCrewCheck(current,actor,index,checked))return;
           if(before.signedBy)sign.value="";
-          if(!persist()){desk=load();Object.assign(current,before);}
-          // Do not rebuild an active check's DOM; keep keyboard/touch focus.
-          status.className="desk-status not-ready";status.textContent="ROBOT NOT READY";signed.textContent="Not signed off";
+          const saved=persist();
+          if(!saved){desk=load();Object.assign(current,before);}
+          status.className="desk-status not-ready";status.textContent=roleStatusText();signed.textContent="Not signed off";
           progress.value=current.checks.filter(Boolean).length;count.textContent=progress.value+" / "+CHECKS.length+" complete";
           if(roleWorkflow)draw();
+          if(saved&&checked&&SUBORDINATE_ROLES.includes(actor))queueAutoSignoff(current.id,actor);
         }}),h("span",{text:label})));});
         const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...((canEditBattery(role)||role==="drive")?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||(canEditBattery(role)?"Assign in Batteries":"Awaiting Electrical"))+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
         if(roleWorkflow){
@@ -273,14 +349,13 @@ export function createEventDeskCard() {
           const finalTitle=h("strong",{text:"FINAL SIGN-OFF · DRIVE TEAM"});
           const finalDetail=h("span",{class:"crew-final-detail"});
           finalStatus.append(finalTitle,finalDetail);
-          const signRoles=role==="all"?ROLE_IDS:[role];
+          // Role-local retry appears only when all tasks are checked and a
+          // signature is still pending (e.g. cancelled prompt). Admin keeps
+          // direct sign-off controls; Drive keeps an explicit retry action.
+          const signRoles=role==="all"?ROLE_IDS:role==="drive"?["drive"]:eligible(current,role)&&!crewRoleSigned(current,role)?[role]:[];
           const signButtons=h("div",{class:"crew-sign-actions"},...signRoles.map(r=>{
-            const b=button(r==="drive"?"Final sign-off · Drive Team":"Sign off "+ROLES[r].label,()=>{
-              const before=structuredClone(current);
-              const result=signCrew(current,loadRole(),r,sign.value,{junction:isJunctionTablet(),hasBatteries:loadNotes().batteries.some(b=>b.label.trim())});
-              if(result.ok&&!persist()){desk=load();Object.assign(current,before);message="Could not save sign-off.";}else message=result.message;
-              draw();
-            },"desk-button primary"+(r==="drive"?" crew-final-button":""));
+            const b=button(r==="drive"?"Final sign-off · Drive Team":"Sign off "+ROLES[r].label,()=>openRoleSignoff(current.id,r),"desk-button primary"+(r==="drive"?" crew-final-button":""));
+            b.disabled=!eligible(current,r);
             if(r==="drive")b.setAttribute("aria-describedby","crew-final-detail");
             return b;
           }));
@@ -295,10 +370,11 @@ export function createEventDeskCard() {
               (previous?"Re-sign required · ":"")+(blockers.length?blockers.join(" · "):own?"All prerequisites met. Enter initials and give final approval.":"All prerequisites met. Waiting for Drive Team at Central Junction.");
             finalDetail.textContent=detail;
             const b=signButtons.querySelector(".crew-final-button");
-            if(b)b.disabled=blockers.length>0;
+            if(b){b.disabled=blockers.length>0;b.hidden=role==="drive"&&complete;}
+            considerDrivePrompt(current,role,blockers.length===0);
           };
           updateFinalApproval();
-          main.append(progressSection,roles,finalStatus,h("div",{class:"desk-signoff"},h("div",{class:"desk-sign"},sign),signButtons));
+          main.append(progressSection,roles,finalStatus,...(signRoles.length?[signButtons]:[]));
         }else{
           main.append(progressSection,h("div",{class:"desk-signoff"},signed,h("div",{class:"desk-sign"},sign,button("Sign off",()=>{
             if(loadRole()!=="all")return;
@@ -310,6 +386,7 @@ export function createEventDeskCard() {
         if(manage)main.append(button("Match complete → next",()=>finishMatch(current),"desk-button next"));
 
       }
+      if(!current)considerDrivePrompt(null,role,false);
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
         const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery&&(canEditBattery(role)||role==="drive")?" · "+m.battery.label:"")}),...(manage?[button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger")]:[]));list.append(row);
@@ -377,7 +454,7 @@ export function createEventDeskCard() {
       desk.name=getEventName();
       if(!root.querySelector('[aria-label="Match number"]'))draw();
     };
-    const refreshRole=()=>{if(!element.isConnected){window.removeEventListener(ROLE_EVENT,refreshRole);return;}desk=load();draw();};
+    const refreshRole=()=>{if(!element.isConnected){window.removeEventListener(ROLE_EVENT,refreshRole);return;}clearPending();driveReadiness={key:null,ready:false};desk=load();draw();};
     registerPitRefresh(element,changes=>{
       if(!changes.event&&!(canEditBattery(loadRole())&&changes.sections.includes("batteries")))return;
       const scroll=root.scrollTop;
@@ -392,6 +469,8 @@ export function createEventDeskCard() {
       root.scrollTop=scroll;
     });
     const refreshJunctionRole=()=>{if(!element.isConnected){window.removeEventListener(JUNCTION_ROLE_EVENT,refreshJunctionRole);return;}updateFinalApproval();};
+    const onSignoffRequest=event=>{if(!element.isConnected){window.removeEventListener(ROLE_SIGNOFF_REQUEST,onSignoffRequest);clearPending();return;}queueAutoSignoff(event.detail?.matchId,event.detail?.role);};
+    window.addEventListener(ROLE_SIGNOFF_REQUEST,onSignoffRequest);
     window.addEventListener(JUNCTION_ROLE_EVENT,refreshJunctionRole);
     window.addEventListener(ROLE_EVENT,refreshRole);
     window.addEventListener(EVENT_NAME_CHANGED,refreshEventName);

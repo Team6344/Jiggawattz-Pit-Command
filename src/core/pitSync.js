@@ -306,7 +306,7 @@ export function installPitSyncApi(){
   });
   // Only the native shell calls these functions. No JavascriptInterface or
   // new privileged web bridge is introduced.
-  const editing=()=>Boolean(document.querySelector('.desk-complete-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form,.field-planning-drawing')||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
+  const editing=()=>Boolean(document.querySelector('.desk-complete-dialog[open],.desk-role-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form,.field-planning-drawing')||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
   window.PitCommandPeerInfo=safe(()=>({revision:pitRevision(),editing:editing()}));
   window.PitCommandPeerApplyLive=safe((expected,proposed,background)=>{
     if(background&&editing())fail("Local entry in progress; retry when finished");

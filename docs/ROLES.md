@@ -1,4 +1,4 @@
-# JiggaGrid v2.0.0 Beta 11: role-based pit operations
+# JiggaGrid v2.0.0 Beta 12: role-based pit operations
 **Experimental Lab build; not production.** Existing JiggaGrid 1.3 and 1.x Lab
 are unaffected. Install this same v2 Lab APK on each test tablet. App package
 `org.team6344.pitcommand.lab.v2` and Bluetooth service are separate. Use
@@ -295,3 +295,31 @@ Update all v2 Lab tablets to Beta 11 together. New Bluetooth service UUID
 isolates earlier builds that cannot interpret the heading. New v4 backups
 retain headings; v1/v2/v3 backups are accepted. Android pairing, package,
 existing data, cadence and stable 1.3 are unchanged.
+
+
+### Beta 12: automatic initials prompt
+On Mechanical, Electrical and Controls, check the last assigned upper or lower
+task locally and the app automatically prompts for initials. Electrical
+must still have an assigned measured battery if a roster exists.
+Enter initials/name and explicitly confirm; a checked box by itself never
+signs. The Event Desk header now describes the selected crew role's status,
+and the existing orange/green border changes only after a valid persisted
+signature. The overall Final Sign-off panel still shows the entire robot's
+readiness and other role sign-offs.
+
+Drive receives the final-approval prompt only after all its own tasks and
+three prerequisite signatures are valid and it is on Central Junction.
+If the last prerequisite arrives over Bluetooth while the Drive Team is
+using a full-screen field planner, typing or another dialog, the prompt
+waits until the student returns. Initials and explicit **Confirm final
+approval** are required. Incoming subordinate checks do not automatically
+prompt another tablet to sign someone else's work.
+
+Cancel leaves tasks checked but approval pending. The retry sign-off action
+is visible when eligible and not signed, but the permanent initials field
+is removed from role workflow. A readiness change or new match resets the
+signature and border; the next local completion can prompt again.
+Admin can still sign each role explicitly, using the same initials dialog;
+the legacy Admin-only match workflow remains intact. No data format,
+Bluetooth service or timing changes from Beta 11; update all Lab tablets
+together for consistent user experience.

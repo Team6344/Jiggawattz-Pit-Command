@@ -1,5 +1,5 @@
 # Electrical — quick reference
-**JiggaGrid v2.0 Lab Beta 11 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 12 · Team 6344 · Practice only**
 
 **Your responsibility:** electrical inspection, battery rotation and real
 voltage readings. Follow team electrical safety and battery handling procedures.
@@ -20,7 +20,7 @@ available-battery list to rotate packs; JiggaGrid never auto-swaps batteries.
    action saves the starting voltage and reserves the pack. No Event Desk
    dropdown or separate save step. The assigned pack stays visible.
 4. Complete the team's electrical checks; check **Electrical / battery**.
-5. Enter initials and tap **Sign off Electrical**. Verify your green outline
+5. The last assigned check opens the initials prompt after the measured pack is assigned. Enter initials and tap **Confirm sign-off**; cancel leaves it pending. Verify your green outline
    and confirm Drive sees the electrical signature and expected pack.
 
 ## After every match

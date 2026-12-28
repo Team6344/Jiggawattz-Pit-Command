@@ -9,18 +9,19 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0 Lab Beta 11 — role-based pit crew (test only)
+## JiggaGrid 2.0 Lab Beta 12 — role-based pit crew (test only)
 
-**Latest development build: 2.0.0-beta.11. Production remains 1.3.0 (two
+**Latest development build: 2.0.0-beta.12. Production remains 1.3.0 (two
 tablets).** The Lab app is separate from production and 1.x Lab, with its own
 package, data and Bluetooth service. Update every v2 Lab tablet together;
-Beta 11 changes the Bluetooth service UUID to protect saved field headings; update all v2 Lab tablets together. Older v2 Lab builds are incompatible.
+Beta 11 and 12 use the same Bluetooth service UUID to protect saved field headings; update all v2 Lab tablets together. Older v2 Lab builds are incompatible.
 
 - Mechanical, Electrical, Controls and Drive Team each have dedicated
   checklists and tools; Admin can manage all roles.
 - Drive Team has the **final sign-off** after the three other roles have
   actually signed and Drive checks are complete. The persistent approval
   panel shows the remaining blockers, rather than hiding them in a message.
+- Last assigned readiness check prompts Mechanical, Electrical and Controls for initials automatically. Drive gets the final-approval prompt only when all prerequisites and its own tasks are complete. Confirm to sign and update the border; cancel leaves the role pending. No persistent initials box in role workflow.
 - Electrical selects a Ready pack, enters starting voltage and taps **Assign to Q…** in Batteries. After the match enter ending voltage and tap **Return to charger**. Event Desk shows a read-only battery summary.
 - Each role gets an orange/green status outline. Eleven per-match checks:
   five in Event Desk, six in the lower role workspace. Drive has the offline full-screen field planner: three alliance 24 × 24-inch scaled and rotatable robot footprints, individual touch-drawn routes, saved per-match history and an empty next-match field. Mechanical can open local 3D robot models.

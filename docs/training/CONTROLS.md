@@ -1,5 +1,5 @@
 # Controls — quick reference
-**JiggaGrid v2.0 Lab Beta 11 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 12 · Team 6344 · Practice only**
 
 **Your responsibility:** software and controls readiness, drive test and review
 of programming changes. Keep the Drive Team informed about the chosen
@@ -15,7 +15,7 @@ autonomous routine and any change affecting operation.
   if there were no changes).
 - Use **＋ Change** to record a programming change or outstanding review, as
   appropriate. The record list is separate from the permanent per-match checks.
-- Enter initials/name and tap **Sign off Controls**. Your outline should turn
+- The last assigned check opens the initials prompt. Enter initials/name and tap **Confirm sign-off**; cancel leaves it pending. Your outline should turn
   green. Confirm Drive sees your actual signature.
 - If software changes or a test fails after approval, clear the applicable
   check, notify Drive, retest/review and sign again. Final Drive approval

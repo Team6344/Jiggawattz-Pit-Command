@@ -1,5 +1,5 @@
 # Drive Team — final approval quick reference
-**JiggaGrid v2.0 Lab Beta 11 · Team 6344 · Practice only**
+**JiggaGrid v2.0 Lab Beta 12 · Team 6344 · Practice only**
 
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
@@ -21,8 +21,10 @@ last approval before the match and advances the match afterward.
    show actual initials; a checked box alone is insufficient.
 5. Read **FINAL SIGN-OFF · DRIVE TEAM**. It identifies waiting roles, your
    pending checks, measured battery requirement and Central Junction gating.
-   When all prerequisites are met, enter initials and tap **Final sign-off ·
-   Drive Team**. The action remains disabled while a prerequisite is pending.
+   When all prerequisites are met, the initials prompt opens automatically.
+   Enter initials and tap **Confirm final approval**. It waits while you are
+   planning on the full-screen field. If cancelled, use **Final sign-off · Drive
+   Team** to retry. The action is unavailable while a prerequisite is pending.
 6. Confirm **SIGNED OFF · ROBOT READY** and green outline. If signature, plan or
    check changes, heed **Re-sign required**; verify and sign again.
    Always follow official queue and inspection instructions.
