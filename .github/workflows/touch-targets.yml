@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [development]
   push:
-    branches: [feature/v2-role-based-pit, feature/v2.1-branding-idle-dimming]
+    branches: [feature/v2-role-based-pit, "feature/v2.1-*"]
 permissions:
   contents: read
 jobs:

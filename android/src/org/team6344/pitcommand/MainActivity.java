@@ -36,7 +36,7 @@ import org.json.*;
 public class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String ROOT="https://"+HOST+"/app/";
-    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104;
+    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104, CONNECTION_EXPORT=105;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
     private LinearLayout bar,base;
@@ -370,6 +370,15 @@ public class MainActivity extends Activity {
             } catch(Exception e){toast("App not ready for export");}
         });
     }
+    void exportConnectionLog(String csv){
+        if(csv==null||csv.isEmpty()||csv.getBytes(StandardCharsets.UTF_8).length>MAX_FILE){toast("Could not prepare connection log");return;}
+        try{
+            pendingExport=csv;
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");
+            String stamp=new java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss",java.util.Locale.US).format(new java.util.Date());
+            i.putExtra(Intent.EXTRA_TITLE,"jiggagrid-connection-test-"+stamp+".csv");startActivityForResult(i,CONNECTION_EXPORT);
+        }catch(Exception e){pendingExport=null;toast("Could not open the log export picker");}
+    }
     private void exportBatteryHistory(){
         // Read-only bundled app API; the user chooses a local document through SAF.
         web.evaluateJavascript("window.PitCommandBatteryCsv ? window.PitCommandBatteryCsv() : null", value->{
@@ -455,8 +464,8 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();
         try{
-            if((request==EXPORT||request==BATTERY_EXPORT) && pendingExport!=null){
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
+            if((request==EXPORT||request==BATTERY_EXPORT||request==CONNECTION_EXPORT) && pendingExport!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==CONNECTION_EXPORT?"Connection test CSV saved":request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
             } else if(request==IMPORT) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_FILE)throw new IOException("Backup too large");bytes.write(buf,0,n);}}
@@ -464,7 +473,7 @@ public class MainActivity extends Activity {
                 new JSONObject(json); // validate before invoking the app, and quote as a JS string
                 web.evaluateJavascript("window.PitCommandRestore ? window.PitCommandRestore(JSON.parse("+JSONObject.quote(json)+")) : false", response->{if("true".equals(response)){toast("Backup restored");web.reload();}else toast("Invalid or incompatible backup");});
             }
-        } catch(Exception e){pendingExport=null;toast(request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
+        } catch(Exception e){pendingExport=null;toast(request==CONNECTION_EXPORT?"Could not save connection log":request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);

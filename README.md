@@ -1,5 +1,7 @@
 # JiggaGrid (formerly Jiggawattz Pit Command)
 
+**Lab Beta 2:** Junction-only connection test / log in Sync Settings; live per-paired-tablet heartbeat freshness, uptime, connections, sync duration and bounded CSV logging. No added radio traffic or discovery scans; Android Classic sockets do not expose live RSSI. Test log lasts for the active app session; stop and export it before closing the app. Fix browser-test lint and remove unused upstream SVG/storage helper.
+
 **Lab Beta 1:** Matching JiggaScout team wordmark; Android More → Idle screen dimming (off by default), 15–600 second idle delay and 10–80% brightness reduction. The first tap restores brightness without activating a control; screen remains awake and Bluetooth cadence is unchanged. Uses reported Android brightness for automatic mode; physical validation pending. This Lab is separate from stable 2.0.0.
 
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
@@ -11,10 +13,9 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.1.0-beta.1
+## JiggaGrid 2.1.0-beta.2
 
-Role-based, offline pit operations. This release brings the tested v2 Lab
-workflow into the production Android package. Use **fresh event data**;
+Role-based, offline pit operations. This prerelease uses the separate Lab Android package; stable 2.0.0 remains untouched. Use **fresh event data**;
 migration of existing v1.3 peer journals is not supported yet. Back up any
 existing data before installing or resetting devices. Do not mix versions
 or production and Lab apps.

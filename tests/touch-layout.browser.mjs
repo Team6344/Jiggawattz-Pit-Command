@@ -44,7 +44,7 @@ try {
     assert.equal(await page.locator("#container").count(),1,"Required app mount");
     assert.equal(await page.locator(".grid-wordmark").innerText(),"JiggaGrid");
     assert.equal(await page.locator(".brand-eyebrow").innerText(),"YALE JIGGAWATTZ • FRC 6344");
-    assert.equal(await page.locator(".grid-wordmark span").evaluate(el=>getComputedStyle(el).color),"rgb(244, 119, 33)");
+    assert.equal(await page.locator(".grid-wordmark span").evaluate(el=>el.ownerDocument.defaultView.getComputedStyle(el).color),"rgb(244, 119, 33)");
     assert.equal(await page.locator("#errorcontainer").count(),1,"Required notification mount");
     await page.waitForSelector(".desk-checkbox");
     await page.waitForSelector(".batt-id");
