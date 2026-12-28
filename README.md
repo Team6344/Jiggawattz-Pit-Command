@@ -3,71 +3,48 @@
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
 Team 7250, by Nathan Rodriguez-Alvarado and contributors. **Modified by
-Team 6344 on 2026-12-22 and 2026-12-23; distributed under GPL-3.0-only, without warranty.**
+Team 6344 December 2026; distributed under GPL-3.0-only, without warranty.**
 The unmodified [GNU GPL v3 license](LICENSE), [copyright and modification
 notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0 Lab Beta 16 — role-based pit crew (test only)
+## JiggaGrid 2.0.0
 
-**Latest development build: 2.0.0-beta.16. Production remains 1.3.0 (two
-tablets).** The Lab app is separate from production and 1.x Lab, with its own
-package, data and Bluetooth service. Update every v2 Lab tablet together;
-Beta 16 retains Beta 15’s Bluetooth UUID and v5 backup format. The persistent transport is unchanged; Beta 15 and 16 can exchange plans, but update every tablet for the same editing experience. Older Lab builds are incompatible.
+Role-based, offline pit operations. This release brings the tested v2 Lab
+workflow into the production Android package. Use **fresh event data**;
+migration of existing v1.3 peer journals is not supported yet. Back up any
+existing data before installing or resetting devices. Do not mix versions
+or production and Lab apps.
 
-- Mechanical, Electrical, Controls and Drive Team each have dedicated
-  checklists and tools; Admin can manage all roles.
-- Drive Team has the **final sign-off** after the three other roles have
-  actually signed and Drive checks are complete. The persistent approval
-  panel shows the remaining blockers, rather than hiding them in a message.
-- Last assigned real readiness task prompts Mechanical, Electrical and Controls for initials automatically. Drive gets the final-approval prompt only when all prerequisites and its own tasks are complete. Confirm to sign and update the border; cancel leaves the role pending. No persistent initials box in role workflow.
-- Electrical selects a Ready pack, enters starting voltage and taps **Assign to Q…** in Batteries. After the match enter ending voltage and tap **Return to charger**. Event Desk shows a read-only battery summary.
-- Each role gets an orange/green status outline. Seven actual per-match checks: six lower tasks plus Electrical. Four upper readiness checkmarks are automatic summaries, not additional taps. Drive has the offline full-screen field planner: three alliance 24 × 24-inch scaled and rotatable robot footprints, six labeled driver stations with actual scheduled team numbers, optional opposing alliance robots, individual touch-drawn routes, 30-step Undo/Redo (including accidental clears), saved per-match history and an empty next-match field. Mechanical can open local 3D robot models.
-- Saved edits wake persistent Bluetooth links immediately; the Junction sends revision notices to connected Conduits. Seven-second heartbeat and one-minute full reconciliation remain. Normal data updates do not reload the app.
-- Two-tablet Lab testing has been performed; four-tablet operation has been
-  simulated but is not physically validated. Do not deploy this beta in
-  production.
+- Drive Team at Central Junction gives final approval after Mechanical,
+  Electrical, and Controls sign off. Admin can access all role tools.
+- Seven actual per-match checks, automatic upper readiness indicators,
+  initials prompts and orange/green role status.
+- Named battery roster, measured start/end voltages, manual rotation,
+  match usage history and CSV export.
+- Field planning with six driver stations, ally/opponent positions and
+  routes, rotatable footprints, Undo/Redo, saved per-match history.
+- Local 3D robot models, adjustable touch controls and compact workspaces.
+- Persistent Bluetooth Classic links, change-driven synchronization,
+  seven-second heartbeat and one-minute reconciliation. One Junction
+  plus up to three Conduits; physical testing to date uses two tablets.
+- Schedule imports reject duplicate match labels or capacity over 250
+  instead of silently truncating.
 
-**Start here:** [Setup and role workflow](docs/ROLES.md) ·
-[Coach-led pit crew training](docs/training/README.md) ·
-[Bluetooth setup and troubleshooting](docs/SYNC.md) ·
-[Developer guide](docs/DEVELOPMENT.md).
+Android 9 or newer. Install the matching signed APK on each device.
+The role-specific workflow and persistent radio operation were exercised
+on two tablets during Lab testing. Simultaneous three-Conduit/four-tablet
+hardware validation and long-shift endurance remain outstanding. Follow
+event rules and keep a manual backup checklist.
 
-## JiggaGrid 1.3.0 — stable two-tablet release
-
-This production release promotes the accepted 1.2.0 Lab Beta 16 to 1.3.0.
-Download the signed production APK and corresponding GPL source from
-[Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
-Android 9 or newer is required. The production package ID and signing
-certificate are unchanged, so existing production 1.0.0/1.1.0 can be updated in place; export a JSON
-backup before upgrading. Lab uses separate local records, package ID and Bluetooth service; do not mix Lab and production tablets. Install 1.3.0 on each production tablet.
-
-**Read the [JiggaGrid sync setup and operations guide](docs/SYNC.md)** for
-setup, roles, data flow, timing, troubleshooting, and physical validation.
-
-- **Central Junction Tablet (CJ):** the stationary pit-table hub.
-- **Energy Conduit Tablet (EC):** an editable mobile tablet that sends
-  saved changes and checks for updates automatically.
-- **Validated:** one CJ plus one EC on two 2019 Fire HD 10 tablets running
-  LineageOS 24.0; clean role reversal, rapid synchronization,
-  independent disconnected edits, reconnection and manual conflict resolution.
-- **Designed, not yet physically tested:** one CJ plus up to three ECs
-  (four tablets total). Use fictional data for multi-EC testing.
-- Manual two-tablet sync remains available; no Wi-Fi or internet is required
-  for Bluetooth sync. Follow the applicable FIRST event rules before using it.
-
-For contributors and test builds, see the separate [developer and testing
-guide](docs/DEVELOPMENT.md).
-
-## What changed in 1.3.0
-
-- Adjustable Standard/Large/Extra Large touch controls; compact header and match panel, with event settings and schedule actions moved out of the main work area.
-- Named battery roster and manual rotation: save actual starting voltage before selecting a battery, record ending voltage on match completion or in Batteries, then explicitly mark Ready after charging. Retain per-match history and export it as CSV for analysis.
-- Removed unused inherited setup/rotation/provider features; optional TBA schedule import, CSV/JSON picker and planned Statbotics placeholder remain.
-- Foreground Bluetooth automatic sync and app-only Junction clock; the one-second idle probe and immediate wake improvements described above apply to the v2 Lab branch.
-- Central Junction is the offline app time authority. Conduit corrects its own displayed app clock and new match/battery timestamps over Bluetooth; Android clock is not modified. See the sync guide for time setup and holdover behavior.
-- Physical two-tablet testing is the supported deployment scope. Multi-Conduit, extended shift power/range, and field-specific time-offset verification should be tested before competition. Role-based pit crew sign-offs and training guides are being tested in the separate 2.0 Lab branch; battery retirement diagnostics remain a future enhancement.
+**Start here:** [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases)
+· [Current role workflow](docs/ROLES.md)
+· [Training](docs/training/README.md)
+· [Bluetooth setup](docs/SYNC.md)
+· [Developer guide](docs/DEVELOPMENT.md).
+The Beta 16 guides describe the same workflow; finalized 2.0 guides follow
+on the development branch. Stable 1.3 release remains in Git history.
 
 ## Android features
 
@@ -106,7 +83,7 @@ third-party catalog and proxy services are disabled.
   Junction and approve Energy Conduits in Sync Settings. Enable auto-sync
   on each EC. Manual Tablet A/B mode exists for legacy two-tablet operation.
   See [SYNC.md](docs/SYNC.md) for setup, diagnostics, conflict recovery and
-  radio requirements. In v2 Lab, independent role edits on the same match
+  radio requirements. Independent role edits on the same match
   merge; conflicting edits to the same role require explicit review.
   Sync transfers event and Pit Notes records only, never credentials, local
   roles/settings, custom cards, field images or CAD.
@@ -127,11 +104,11 @@ export ANDROID_JAR=/path/to/android.jar
 export BUILD_TOOLS=/path/to/build-tools/36.0.0
 export PIT_KEYSTORE=/private/path/to/signing.jks
 export PIT_KEYSTORE_PASS=your-private-password
-PIT_LAB_BUILD=1 ./android/build.sh
+./android/build.sh
 ```
 
 Use the same signing key for updates. Never put the key or password in Git.
-The output is under `android/output/`. On this v2 prerelease branch the Lab flag is required; the script refuses a prerelease production package. For a stable release, build from the approved stable source tag without the Lab flag.
+The output is under `android/output/`. For 2.0.0 stable, build without the Lab flag. For future prerelease source, set PIT_LAB_BUILD=1 and use its explicit prerelease version.
 
 ## Local cards and optional integrations
 

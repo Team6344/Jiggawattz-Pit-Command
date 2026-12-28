@@ -516,12 +516,12 @@ final class BluetoothSync {
                 wire=new PersistentWire(socket.getInputStream(),socket.getOutputStream(),socket,this::control);wire.start();
                 if(hubSide){
                     JSONObject hello=response(12000);
-                    if(!"persistent-hello".equals(hello.optString("type")))throw new IOException("Update all tablets to the persistent-sync Lab version");
+                    if(!"persistent-hello".equals(hello.optString("type")))throw new IOException("Update all tablets to a compatible JiggaGrid sync version");
                     send(packet("persistent-ready"));connected=true;notice(owner.revision);refreshStatus("Connected");
                     hubLoop();
                 }else{
                     send(packet("persistent-hello"));
-                    if(!"persistent-ready".equals(response(12000).optString("type")))throw new IOException("Update the Junction to the same Lab version");
+                    if(!"persistent-ready".equals(response(12000).optString("type")))throw new IOException("Update the Junction to a compatible JiggaGrid sync version");
                     connected=true;refreshStatus("Connected · waiting for changes");conduitLoop();
                 }
             }catch(Exception e){if(!stopped)error=e.getMessage()==null?"Connection interrupted":e.getMessage();}
@@ -843,7 +843,7 @@ final class BluetoothSync {
                     JSONObject reply=recv(in);long received=SystemClock.elapsedRealtime();String answer=reply.optString("type");
                     if("unchanged".equals(answer)||"changed".equals(answer))acceptClock(peer,reply,sent,received);
                     if("unchanged".equals(answer)){probeOnly=true;success=true;return;}
-                    if(!"changed".equals(answer))throw new IOException("Incompatible revision check response; update both Lab tablets");
+                    if(!"changed".equals(answer))throw new IOException("Incompatible revision check response; update both JiggaGrid tablets");
                 }
                 progress("Exchanging pit records…");
                 JSONObject local=resultObject("PitCommandPeerCapture");

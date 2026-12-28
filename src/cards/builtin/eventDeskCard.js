@@ -13,9 +13,25 @@ import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_K
 
 const KEY = EVENT_DESK_KEY;
 const clean = (value, length = 100) => String(value ?? "").trim().slice(0, length);
+const MATCH_LIMIT=250;
+// Apply the same displayed label normalization and case-insensitive comparison
+// as peer materialization before writing, rather than letting import truncate
+// silently or creating a duplicate that then blocks Bluetooth synchronization.
+const matchLabelKey=label=>clean(label,30).trim().toLowerCase();
+function validateSchedule(matches) {
+  if(!Array.isArray(matches))throw Error("Expected a matches array.");
+  if(matches.length>MATCH_LIMIT)throw Error("Match queue limit is "+MATCH_LIMIT+". Export/archive existing records before adding more.");
+  const labels=new Set();
+  for(const m of matches){
+    const label=clean(m?.label,30),key=matchLabelKey(label);
+    if(!key)throw Error("Match number is required on every schedule row.");
+    if(labels.has(key))throw Error("Duplicate match "+label+". Use a unique match number.");
+    labels.add(key);
+  }
+}
 export function normalizeDesk(raw,{legacyChecks=false,legacyRollups=false}={}) {
   const labels=legacyChecks?CHECKS.slice(0,LEGACY_CHECK_COUNT):CHECKS;
-  const matches = Array.isArray(raw?.matches) ? raw.matches.slice(0, 250).map((m, i) => ({
+  const matches = Array.isArray(raw?.matches) ? raw.matches.slice(0, MATCH_LIMIT).map((m, i) => ({
     id: clean(m.id || String(i), 120), label: clean(m.label, 30), time: clean(m.time, 30),
     alliance: ["red", "blue"].includes(m.alliance) ? m.alliance : "",
     partners: clean(m.partners), opponents: clean(m.opponents),
@@ -145,7 +161,7 @@ function parseCsv(text) {
     const own=String(config.teamNumber),alliance=get("alliance").toLowerCase()||(stations?.red.includes(own)?"red":stations?.blue.includes(own)?"blue":"");
     const away=alliance==="red"?"blue":"red";
     return {id:"csv-"+i,label:get("match"),time:get("time"),alliance,partners:get("partners")||(stations?.[alliance]||[]).filter(t=>t&&t!==own).join(", "),opponents:get("opponents")||(stations?.[away]||[]).filter(Boolean).join(", "),...(stations?{stations}:{})};});
-  return normalizeDesk({matches}).matches;
+  return matches; // Validate all source rows before any normalization/limit.
 }
 export function matchesFromTba(matches, team=6344) {
   const teamKey="frc"+team;
@@ -319,9 +335,21 @@ export function createEventDeskCard() {
         if(!a.ok||!b.ok)throw Error("TBA returned "+a.status+"/"+b.status);
         const event=await a.json();const matches=matchesFromTba(await b.json(),config.teamNumber);
         if(!matches.length)throw Error("No Team "+config.teamNumber+" matches published. Try again once the schedule is available.");
-        if(!window.confirm("Import "+matches.length+" matches? Existing match records will be kept.")){message="Import cancelled.";draw();return;}
-        const ids=new Set(desk.matches.map(m=>m.id));
-        const additions=matches.filter(m=>!ids.has(m.id));desk.name=event.name||eventCode;desk.matches.push(...additions);desk=normalizeDesk(desk);persist();message="Imported "+additions.length+" new matches.";draw();
+        if(!canManageMatch(loadRole()))throw Error("Current role cannot import schedules.");
+        const previous=load();
+        const ids=new Set(previous.matches.map(m=>m.id));
+        const additions=matches.filter(m=>!ids.has(clean(m.id,120)));
+        validateSchedule([...previous.matches,...additions]);
+        for(const m of additions){
+          const id=clean(m.id,120);
+          if(!id||ids.has(id))throw Error("Invalid or duplicate TBA match ID.");
+          ids.add(id);
+        }
+        if(!additions.length){message="No new matches to import.";desk=previous;draw();return;}
+        if(!window.confirm("Import "+additions.length+" new matches? Existing match records will be kept.")){message="Import cancelled.";desk=previous;draw();return;}
+        desk=normalizeDesk({...previous,name:event.name||eventCode,matches:[...previous.matches,...additions]});
+        if(!persist()){desk=previous;draw();return;}
+        message="Imported "+additions.length+" new matches.";draw();
       }catch(err){message="Could not import: "+err.message;draw();}
     };
     let updateFinalApproval=()=>{};
@@ -450,11 +478,14 @@ export function createEventDeskCard() {
         if(!name.endsWith(".csv")&&!name.endsWith(".json"))throw Error("Choose a .csv or .json schedule file.");
         if(typeof text!=="string"||text.length>2*1024*1024)throw Error("Schedule file too large or unreadable.");
         const data=text.replace(/^\ufeff/,"");
-        const incoming=name.endsWith(".json")?normalizeDesk(JSON.parse(data)).matches:parseCsv(data);
-        if(!incoming.length)throw Error("No valid matches found");
-        if(!window.confirm("Append "+incoming.length+" matches to the queue?")){message="Import cancelled.";draw();return false;}
-        const previous=desk;
-        desk=normalizeDesk({...desk,matches:[...desk.matches,...incoming.map(m=>{
+        const raw=name.endsWith(".json")?JSON.parse(data)?.matches:parseCsv(data);
+        validateSchedule(raw);
+        if(!raw.length)throw Error("No valid matches found");
+        const incoming=normalizeDesk({matches:raw}).matches;
+        const previous=load();
+        validateSchedule([...previous.matches,...incoming]);
+        if(!window.confirm("Append "+incoming.length+" matches to the queue?")){message="Import cancelled.";desk=previous;draw();return false;}
+        desk=normalizeDesk({...previous,matches:[...previous.matches,...incoming.map(m=>{
           const {battery,crew,fieldPlan,...schedule}=m;void battery;void crew;void fieldPlan;
           return {...schedule,id:crypto.randomUUID(),checks:CHECKS.map(()=>false),signedAt:"",signedBy:"",finished:false};
         })]});
@@ -467,15 +498,25 @@ export function createEventDeskCard() {
       if(!canManageMatch(loadRole()))return;
       const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
-      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{if(!clean(draft.label,30)){message="Match number is required.";draw();return;}if(existing){
-        if(!existing.finished&&(existing.alliance!==draft.alliance||existing.partners!==draft.partners||existing.opponents!==draft.opponents)){
-          if(existing.stations)delete draft.stations;
-          if(!draft.stations&&existing.stations)delete existing.stations;
-          draft.checks[5]=false;draft.checks[6]=false;draft.signedBy="";draft.signedAt="";
-          if(draft.crew){draft.crew={...draft.crew};delete draft.crew.drive;}
-        }
-        Object.assign(existing,draft);
-      }else desk.matches.push(draft);persist();draw();},"desk-button primary"),button("Cancel",draw)));
+      root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{
+        try{
+          const key=matchLabelKey(draft.label);
+          if(!key)throw Error("Match number is required.");
+          // Allow editing at capacity and fixing old conflicting labels one at
+          // a time. Do not mutate the prior match until storage has succeeded.
+          if(!existing&&desk.matches.length>=MATCH_LIMIT)throw Error("Match queue limit is "+MATCH_LIMIT+". Export/archive existing records before adding more.");
+          if(desk.matches.some(m=>m.id!==existing?.id&&matchLabelKey(m.label)===key))throw Error("Duplicate match "+clean(draft.label,30)+". Use a unique match number.");
+          if(existing&&!existing.finished&&(existing.alliance!==draft.alliance||existing.partners!==draft.partners||existing.opponents!==draft.opponents)){
+            delete draft.stations;
+            draft.checks[5]=false;draft.checks[6]=false;draft.signedBy="";draft.signedAt="";
+            if(draft.crew){draft.crew={...draft.crew};delete draft.crew.drive;}
+          }
+          const previous=desk;
+          desk=normalizeDesk({...previous,matches:existing?previous.matches.map(m=>m.id===existing.id?draft:m):[...previous.matches,draft]});
+          if(!persist())desk=previous;
+        }catch(err){message=err.message;}
+        draw();
+      },"desk-button primary"),button("Cancel",draw)));
     };
     const refreshBatteries=()=>{if(!element.isConnected){window.removeEventListener(NOTES_EVENT,refreshBatteries);return;}if(!root.contains(document.activeElement))draw();};
     const refreshMatchReadings=event=>{

@@ -13,7 +13,7 @@ export function describeEmpty(kind, { tbaKey = "", online = true, hasEvent = fal
     return {
       reason: "no-key",
       title: "Add your TBA key to get started",
-      body: "PitBeacon loads matches and rankings from The Blue Alliance. Paste a read key from thebluealliance.com/account in Settings.",
+      body: "JiggaGrid loads matches and rankings from The Blue Alliance. Paste a read key from thebluealliance.com/account in Settings.",
       action: "settings",
     };
   }

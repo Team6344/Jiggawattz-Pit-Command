@@ -55,6 +55,10 @@ The Team 6344 fork modifies PitBeacon as follows (dates in local time):
 
 | 2026-12-27 | Experimental v2.0 Beta 2: role-filtered tool tabs, programming changes, offline field view with separately licensed WPILib field bitmap, direct robot viewer import. |
 
+| 2026-12-27 | v2.0 role workflow: automatic readiness summaries, explicit role signatures and final Drive approval, measured battery assignment/return, compact role workspace, status border and persistent change-driven Bluetooth connections with heartbeat and reconciliation. |
+| 2026-12-27 | Full-screen field planning: numbered driver stations, scaled and rotatable allied/opposing robot markers, per-match routes, saved history and Undo/Redo. |
+| 2026-12-27 | v2.0.0 release: guard duplicate schedule labels and queue capacity, consistent app branding and release channel labels. |
+
 See Git history for file-level changes. The original upstream repository
 and its history are preserved and linked above.
 
