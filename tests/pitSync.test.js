@@ -1,5 +1,5 @@
 import { describe,it,expect,beforeEach } from "vitest";
-import { emptyPeer,capturePeer,planPeer,materializePeer,installPitSyncApi,validatePeer } from "../src/core/pitSync.js";
+import { emptyPeer,capturePeer,planPeer,materializePeer,installPitSyncApi,validatePeer,buildPeerDelta,expandPeerDelta } from "../src/core/pitSync.js";
 import { registerPitRefresh } from "../src/core/pitRefresh.js";
 import { crewBasis,crewRoleSigned,crewReady } from "../src/core/pitRoles.js";
 import { normalizeDesk,installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
@@ -262,4 +262,76 @@ it("migrates canonical pre-rollup eleven-check peers without inventing signature
   expect(upgraded.records["match:old"].clock).toEqual(peer.records["match:old"].clock);
   expect(upgraded.records["match:done"].value).toEqual(peer.records["match:done"].value);
   expect(capturePeer(upgraded,materializePeer(upgraded)).records).toEqual(upgraded.records);
+});
+
+describe("delta-first transport using the actual causal merge",()=>{
+ it("reconstructs exact complete snapshots including tombstones and rejects corrupt deltas",()=>{
+   const a=capturePeer(emptyPeer(A),backup([],{tasks:[task("a","Original"),task("b","Delete")]}));
+   const next=capturePeer(a,backup([],{tasks:[task("a","Updated")]}));
+   const delta=buildPeerDelta(a,next);
+   expect(Object.keys(delta.changed)).toEqual(["tasks:a","tasks:b"]);
+   expect(delta.changed["tasks:b"].value).toBeNull();
+   expect(expandPeerDelta(a,JSON.parse(JSON.stringify(delta)))).toEqual(next);
+   expect(buildPeerDelta(next,next)).toEqual({format:next.format,deviceId:A,changed:{},removed:[]});
+   expect(()=>expandPeerDelta(emptyPeer(B),delta)).toThrow(/baseline/);
+   expect(()=>expandPeerDelta(a,{...delta,removed:["missing"]})).toThrow(/removed key/);
+   expect(()=>expandPeerDelta(a,{...delta,removed:["tasks:b"]})).toThrow(/removed key/);
+   expect(()=>expandPeerDelta(a,{...delta,changed:{"tasks:a":{...delta.changed["tasks:a"],clock:{[A]:-1}}}})).toThrow(/revision/);
+   const trimmed={...next,records:{"tasks:a":next.records["tasks:a"]}};
+   expect(expandPeerDelta(next,buildPeerDelta(next,trimmed))).toEqual(trimmed);
+ });
+ it("simulates four tablets, normal edits, full first/reconnect/manual, one-sided commit and conflict; reports synthetic byte savings",()=>{
+   const ids=[A,B,"cccccccc-cccc-4ccc-accc-cccccccccccc","dddddddd-dddd-4ddd-addd-dddddddddddd"];
+   const original=backup(Array.from({length:40},(_,i)=>match("q"+(i+1),"Q"+(i+1))),{tasks:Array.from({length:40},(_,i)=>task("t"+i,"Inspection "+i)),batteries:[battery("doc","Doc Brown")]});
+   let hub=capturePeer(emptyPeer(A),original);
+   let spokes=ids.slice(1).map(id=>emptyPeer(id));
+   const links=spokes.map(()=>({baseHub:null,baseSpoke:null}));
+   // Count framed UTF-8 snapshot envelopes, not RF air time, and show
+   // fixed control overhead separately. IDs match actual UUID lengths.
+   let oldBytes=0,newBytes=0,extraAck=0,fullCount=0,deltaCount=0;
+   const len=frame=>new TextEncoder().encode(JSON.stringify(frame)).length+4;
+   const token="00000000-0000-4000-a000-000000000000";
+   function transfer(base,next,automatic){
+     const full={type:"snapshot",state:next,automatic};
+     const negotiated={...full,snapshotId:token};
+     oldBytes+=len(full);
+     const patch=base&&automatic?{type:"snapshot-delta",snapshotId:token,baseId:token,automatic,delta:buildPeerDelta(base,next)}:null;
+     if(patch&&len(patch)<len(negotiated)){deltaCount++;newBytes+=len(patch);return expandPeerDelta(base,JSON.parse(JSON.stringify(patch.delta)));}
+     fullCount++;newBytes+=len(negotiated);return JSON.parse(JSON.stringify(next));
+   }
+   function exchange(i,{manual=false,drop=false,choices={}}={}){
+     const localHub=hub,localSpoke=spokes[i],link=links[i];
+     const incomingHub=transfer(link.baseHub,localHub,!manual);
+     const incomingSpoke=transfer(link.baseSpoke,localSpoke,!manual);
+     const plannedHub=planPeer(localHub,incomingSpoke,choices,localSpoke.deviceId);
+     const plannedSpoke=planPeer(localSpoke,incomingHub,choices,localSpoke.deviceId);
+     if(plannedHub.conflicts.length||plannedSpoke.conflicts.length){link.baseHub=link.baseSpoke=null;return false;}
+     spokes[i]=plannedSpoke.state;
+     if(drop){link.baseHub=link.baseSpoke=null;return false;} // applied at spoke, no hub durable done/ACK
+     hub=plannedHub.state;
+     expect(hub.records).toEqual(spokes[i].records);
+     link.baseHub=localHub;link.baseSpoke=localSpoke;
+     const ack=len({type:"baseline-ack",received:token,sent:token});extraAck+=ack;newBytes+=ack;
+     return true;
+   }
+   for(let i=0;i<3;i++)expect(exchange(i)).toBe(true);
+   for(let i=0;i<3;i++)expect(exchange(i)).toBe(true);
+   for(let i=0;i<3;i++){const data=materializePeer(spokes[i]);data.notes.tasks.push(task("extra"+i,"Repair "+i));spokes[i]=capturePeer(spokes[i],data);}
+   expect(exchange(0)).toBe(true);expect(exchange(1,{drop:true})).toBe(false);
+   expect(exchange(1)).toBe(true);expect(exchange(2)).toBe(true);
+   const h=materializePeer(hub);h.notes.tasks=h.notes.tasks.filter(x=>x.id!=="t2");hub=capturePeer(hub,h);
+   for(let i=0;i<3;i++)expect(exchange(i)).toBe(true);
+   for(let i=0;i<3;i++)expect(spokes[i].records["tasks:t2"].value).toBeNull();
+   expect(spokes.every(s=>JSON.stringify(s.records)===JSON.stringify(hub.records))).toBe(true);
+   const hs=materializePeer(hub);hs.notes.batteries[0].status="charging";hub=capturePeer(hub,hs);
+   const ss=materializePeer(spokes[0]);ss.notes.batteries[0].status="dead";spokes[0]=capturePeer(spokes[0],ss);
+   expect(exchange(0)).toBe(false);
+   expect(exchange(0,{manual:true,choices:{"batteries:doc":B}})).toBe(true);
+   for(let i=1;i<3;i++)expect(exchange(i)).toBe(true);
+   for(let i=0;i<3;i++)expect(exchange(i)).toBe(true);
+   expect(spokes.every(s=>JSON.stringify(s.records)===JSON.stringify(hub.records))).toBe(true);
+   expect(materializePeer(hub).notes.batteries[0].status).toBe("dead");
+   expect(newBytes).toBeLessThan(oldBytes*.5);expect(deltaCount).toBeGreaterThan(fullCount);
+   console.log("Synthetic snapshots + incremental ACK framed bytes:",JSON.stringify({oldBytes,newBytes,extraAck,fullCount,deltaCount,reductionPct:(100*(1-newBytes/oldBytes)).toFixed(1)}));
+ });
 });

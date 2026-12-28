@@ -13,6 +13,12 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
+## JiggaGrid 2.1.0-beta.3
+
+- Delta-first persistent Bluetooth: first/reconnect/manual exchange uses full snapshots; negotiated peers then send changed causal records (including deletions) or an empty delta for minute reconciliation. Full fallback when smaller. Per-connection baselines are acknowledged only after durable apply and discarded on disconnect; no changes to merge/conflict semantics. Update all Lab tablets together for bandwidth savings; older peers use full frames.
+- Junction → More → Sync details: cumulative TX/RX complete framed bytes, full/delta/control breakdown and CSV sample columns. Includes length prefixes, excludes partial frames and Bluetooth radio overhead. Test log baseline and final counters permit subtraction.
+- Physical multi-tablet throughput/extended testing remains pending.
+
 ## JiggaGrid 2.1.0-beta.2
 
 Role-based, offline pit operations. This prerelease uses the separate Lab Android package; stable 2.0.0 remains untouched. Use **fresh event data**;

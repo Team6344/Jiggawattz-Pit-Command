@@ -108,6 +108,33 @@ export function validatePeer(state) {
   }
   return {format:FORMAT,deviceId:state.deviceId,records};
 }
+// Transport-only delta. It reconstructs the complete validated causal snapshot;
+ // record values (including tombstones), vector clocks and role clocks remain intact.
+ export function buildPeerDelta(previous,current) {
+   const base=validatePeer(previous), next=validatePeer(current);
+   if(base.deviceId!==next.deviceId)fail("Snapshot baseline tablet changed");
+   const changed={}, removed=[];
+   for(const [key,record] of Object.entries(next.records))
+     if(!Object.hasOwn(base.records,key)||!eq(base.records[key],record))changed[key]=record;
+   for(const key of Object.keys(base.records))if(!Object.hasOwn(next.records,key))removed.push(key);
+   return {format:FORMAT,deviceId:next.deviceId,changed,removed};
+ }
+ export function expandPeerDelta(previous,delta) {
+   const base=validatePeer(previous);
+   if(!object(delta)||delta.format!==FORMAT||delta.deviceId!==base.deviceId||!object(delta.changed)||!Array.isArray(delta.removed))fail("Invalid delta baseline");
+   if(Object.keys(delta.changed).length+delta.removed.length>MAX_RECORDS*2)fail("Too many delta records");
+   const records=clone(base.records);
+   const seen=new Set();
+   for(const key of delta.removed){
+     if(typeof key!=="string"||seen.has(key)||!Object.hasOwn(records,key)||Object.hasOwn(delta.changed,key))fail("Invalid removed key");
+     seen.add(key);delete records[key];
+   }
+   for(const [key,record] of Object.entries(delta.changed)){
+     // validatePeer rejects unknown types and invalid identifiers/causal clocks.
+     Object.defineProperty(records,key,{value:record,writable:true,enumerable:true,configurable:true});
+   }
+   return validatePeer({format:FORMAT,deviceId:base.deviceId,records});
+ }
 function backupEntries(backup) {
   if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
   const out=new Map();
@@ -294,6 +321,8 @@ export function installPitSyncApi(){
     recoverJournal();
     const state=capturePeer(getState(),liveBackup());saveState(state);return state;
   });
+  window.PitCommandPeerDelta=safe(buildPeerDelta);
+  window.PitCommandPeerExpand=safe(expandPeerDelta);
   window.PitCommandPeerPlan=safe((local,remote,choices,resolver)=>planPeer(local,remote,choices,resolver));
   window.PitCommandPeerApply=safe((expected,proposed)=>{
     recoverJournal();

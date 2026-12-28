@@ -485,6 +485,10 @@ final class BluetoothSync {
         volatile String outgoingRevision="",pingId="";
         volatile long pingSent=0;
         String sentNotice="";
+        // Per-socket, per-direction caches: NEVER reused across reconnects.
+        boolean deltaCapable=false;
+        JSONObject sentBaseline,receivedBaseline;
+        String sentBaselineId="",receivedBaselineId="";
         PersistentLink(BluetoothAdapter a,BluetoothDevice p,HubLoop owner,BluetoothSocket accepted){
             adapter=a;peer=p;this.owner=owner;hubSide=owner!=null;socket=accepted;
             diagnosticToken=hubSide?connectionLog.accepted(p.getAddress(),diagnosticLabel(p),SystemClock.elapsedRealtime(),System.currentTimeMillis()):0;
@@ -562,15 +566,24 @@ final class BluetoothSync {
                     try{socket.connect();}finally{main.removeCallbacks(deadline);}
                 }
                 if(!alive())throw new IOException("Connection cancelled");
-                wire=new PersistentWire(socket.getInputStream(),socket.getOutputStream(),socket,this::control);wire.start();
+                wire=new PersistentWire(socket.getInputStream(),socket.getOutputStream(),socket,this::control,
+                    (tx,raw,bytes)->{
+                        if(hubSide){
+                            String type="";try{type=new JSONObject(raw).optString("type");}catch(JSONException ignored){}
+                            connectionLog.frame(peer.getAddress(),diagnosticToken,tx,type,bytes);
+                        }
+                    });wire.start();
                 if(hubSide){
                     JSONObject hello=response(12000);
                     if(!"persistent-hello".equals(hello.optString("type")))throw new IOException("Update all tablets to a compatible JiggaGrid sync version");
-                    send(packet("persistent-ready"));connected=true;connectionLog.connected(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis());notice(owner.revision);refreshStatus("Connected");
+                    deltaCapable=hello.optInt("deltaProtocol",0)==1;
+                    send(packet("persistent-ready").put("deltaProtocol",deltaCapable?1:0));connected=true;connectionLog.connected(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis());notice(owner.revision);refreshStatus("Connected");
                     hubLoop();
                 }else{
-                    send(packet("persistent-hello"));
-                    if(!"persistent-ready".equals(response(12000).optString("type")))throw new IOException("Update the Junction to a compatible JiggaGrid sync version");
+                    send(packet("persistent-hello").put("deltaProtocol",1));
+                    JSONObject ready=response(12000);
+                    deltaCapable=ready.optInt("deltaProtocol",0)==1;
+                    if(!"persistent-ready".equals(ready.optString("type")))throw new IOException("Update the Junction to a compatible JiggaGrid sync version");
                     connected=true;refreshStatus("Connected · waiting for changes");conduitLoop();
                 }
             }catch(Exception e){if(!stopped)error=e.getMessage()==null?"Connection interrupted":e.getMessage();}
@@ -609,7 +622,7 @@ final class BluetoothSync {
                 if(!owner.mergeGate.tryLock(5,TimeUnit.SECONDS)){send(packet("sync-busy"));continue;}
                 try{
                     if(!alive())throw new IOException("Junction stopped");
-                    Session session=new Session(adapter,peer,true,false,true,socket);session.persistentWire=wire;
+                    Session session=new Session(adapter,peer,true,false,true,socket);session.persistentWire=wire;session.link=this;
                     transaction=session;owner.active=session;refreshStatus("Syncing");
                     send(packet("sync-granted"));
                     runExchange(session,automatic);
@@ -643,7 +656,7 @@ final class BluetoothSync {
                         wire.next(1000);continue;
                     }
                     if(!"sync-granted".equals(grant.optString("type")))throw new IOException("Invalid sync grant");
-                    Session session=new Session(adapter,peer,false,!manualNow,false,socket);session.persistentWire=wire;
+                    Session session=new Session(adapter,peer,false,!manualNow,false,socket);session.persistentWire=wire;session.link=this;
                     transaction=session;refreshStatus("Syncing");
                     try{runExchange(session,!manualNow);}
                     finally{transaction=null;}
@@ -671,6 +684,12 @@ final class BluetoothSync {
             try{
                 JSONObject local=session.resultObject("PitCommandPeerCapture");
                 session.exchange(null,null,local,null);
+                if(deltaCapable){
+                    // Both durable commits completed. The final baseline ACK is
+                    // ordered before any next request; failure tears down socket.
+                    sentBaseline=local;receivedBaseline=session.receivedSnapshot;
+                    sentBaselineId=session.sentSnapshotId;receivedBaselineId=session.receivedSnapshotId;
+                }
                 final long duration=SystemClock.elapsedRealtime()-started;
                 if(hubSide)connectionLog.sync(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis(),duration);
                 main.post(()->{
@@ -697,6 +716,44 @@ final class BluetoothSync {
         volatile boolean cancelled=false,applied=false,remoteAuto=false,needsReview=false;
         String committedRevision="",knownJunctionRevision="",remoteCommittedRevision="";
         PersistentWire persistentWire;
+        PersistentLink link;
+        String sentSnapshotId="",receivedSnapshotId="";
+        JSONObject receivedSnapshot;
+        boolean useDelta(){return link!=null&&link.deltaCapable;}
+        JSONObject snapshotFrame(JSONObject local,boolean auto)throws Exception{
+            JSONObject full=packet("snapshot").put("state",local).put("automatic",auto);
+            if(!useDelta())return full;
+            sentSnapshotId=UUID.randomUUID().toString();
+            full.put("snapshotId",sentSnapshotId);
+            if(!auto||link.sentBaseline==null||link.sentBaselineId.isEmpty())return full;
+            // A capture can have a new causal clock even when values appear unchanged.
+            JSONObject delta;
+            try{delta=resultObject("PitCommandPeerDelta",link.sentBaseline,local);}
+            catch(Exception e){check();return full;}
+            JSONObject patch=packet("snapshot-delta").put("snapshotId",sentSnapshotId)
+                .put("baseId",link.sentBaselineId).put("delta",delta).put("automatic",auto);
+            // Tiny or highly changed states can cost less when sent in full.
+            return patch.toString().getBytes(StandardCharsets.UTF_8).length<full.toString().getBytes(StandardCharsets.UTF_8).length?patch:full;
+        }
+        JSONObject decodeSnapshot(JSONObject frame,boolean auto)throws Exception{
+            String type=frame.optString("type");
+            if("snapshot".equals(type))receivedSnapshot=frame.getJSONObject("state");
+            else if("snapshot-delta".equals(type)&&useDelta()&&auto){
+                if(link.receivedBaseline==null||!link.receivedBaselineId.equals(frame.optString("baseId"))||link.receivedBaselineId.isEmpty())
+                    throw new IOException("Snapshot baseline expired; reconnect for full reconciliation");
+                receivedSnapshot=resultObject("PitCommandPeerExpand",link.receivedBaseline,frame.getJSONObject("delta"));
+            }else throw new IOException("Invalid snapshot type; reconnect for full reconciliation");
+            if(useDelta()){
+                receivedSnapshotId=frame.optString("snapshotId","");
+                if(receivedSnapshotId.isEmpty()||receivedSnapshotId.length()>128)throw new IOException("Invalid snapshot token");
+            }
+            return receivedSnapshot;
+        }
+        JSONObject snapshotResponse(DataInputStream in)throws Exception{
+            JSONObject frame=recv(in);
+            if("conflict".equals(frame.optString("type"))){needsReview=true;throw new IOException("Conflict requires manual sync");}
+            return frame;
+        }
         boolean probeOnly=false;
         long firstReceivedMs=0;
         volatile BluetoothServerSocket server; volatile BluetoothSocket socket;
@@ -824,16 +881,15 @@ final class BluetoothSync {
         void exchange(DataInputStream in,DataOutputStream out,JSONObject local,JSONObject firstFrame)throws Exception{
             JSONObject remote;
             if(listen){
-                JSONObject frame=firstFrame==null?expect(in,"snapshot"):firstFrame;
+                JSONObject frame=firstFrame==null?snapshotResponse(in):firstFrame;
                 long receivedMs=firstFrame==null?System.currentTimeMillis():firstReceivedMs;
-                if(!"snapshot".equals(frame.optString("type")))throw new IOException("Invalid sync request");
-                remoteAuto=frame.optBoolean("automatic",false);remote=frame.getJSONObject("state");
-                send(out,withJunctionClock(packet("snapshot").put("state",local),receivedMs));
+                remoteAuto=frame.optBoolean("automatic",false);remote=decodeSnapshot(frame,remoteAuto);
+                send(out,withJunctionClock(snapshotFrame(local,remoteAuto),receivedMs));
             }else{
-                JSONObject request=packet("snapshot").put("state",local).put("automatic",automatic);
+                JSONObject request=snapshotFrame(local,automatic);
                 long sent=SystemClock.elapsedRealtime();
-                send(out,request);JSONObject reply=expect(in,"snapshot");long received=SystemClock.elapsedRealtime();
-                remote=reply.getJSONObject("state");
+                send(out,request);JSONObject reply=snapshotResponse(in);long received=SystemClock.elapsedRealtime();
+                remote=decodeSnapshot(reply,automatic);
                 acceptClock(peer,reply,sent,received);
             }
             String resolver=listen?remote.getString("deviceId"):local.getString("deviceId");
@@ -855,6 +911,7 @@ final class BluetoothSync {
                 expect(in,"ready");
                 apply(local,result);send(out,packet("applied"));
                 remoteCommittedRevision=expect(in,"done").optString("revision","");
+                if(useDelta())send(out,packet("baseline-ack").put("received",receivedSnapshotId).put("sent",sentSnapshotId));
             }else{
                 progress("Checking for changes…");
                 choices=expect(in,"proposal").getJSONObject("choices");
@@ -868,6 +925,11 @@ final class BluetoothSync {
                 send(out,packet("ready"));
                 expect(in,"applied");
                 apply(local,result);send(out,packet("done").put("revision",committedRevision));
+                if(useDelta()){
+                    JSONObject ack=expect(in,"baseline-ack");
+                    if(!sentSnapshotId.equals(ack.optString("received"))||!receivedSnapshotId.equals(ack.optString("sent")))
+                        throw new IOException("Snapshot baseline not confirmed; reconnect for full reconciliation");
+                }
             }
         }
         @Override public void run(){

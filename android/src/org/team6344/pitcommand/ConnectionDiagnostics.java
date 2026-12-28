@@ -14,6 +14,7 @@ final class ConnectionDiagnostics {
     private static final class Peer {
         String label; long token,connectedAt=-1,lastHeartbeat=-1,lastSync=-1,lastActivity=-1,maxGap=0;
         long connects=0,drops=0,heartbeats=0,syncs=0,lastDuration=-1,failed=0;
+        long tx=0,rx=0,txFull=0,rxFull=0,txDelta=0,rxDelta=0,txControl=0,rxControl=0;
         String reason="";boolean online=false;
     }
     private Peer peer(String id,String label){Peer p=peers.get(id);if(p==null){p=new Peer();peers.put(id,p);}p.label=label;return p;}
@@ -28,6 +29,12 @@ final class ConnectionDiagnostics {
     synchronized void connected(String id,long token,long now,long wall){
         Peer p=active(id,token);if(p==null)return;p.online=true;p.connects++;p.connectedAt=p.lastActivity=now;p.lastHeartbeat=-1;
         event(wall,now,id,p,"connected","Handshake confirmed");
+    }
+    synchronized void frame(String id,long token,boolean tx,String type,long bytes){
+        Peer p=active(id,token);if(p==null||bytes<4)return;
+        // "control" includes handshake, proposal, ACK and heartbeat frames.
+        if(tx){p.tx+=bytes;if("snapshot".equals(type))p.txFull+=bytes;else if("snapshot-delta".equals(type))p.txDelta+=bytes;else p.txControl+=bytes;}
+        else{p.rx+=bytes;if("snapshot".equals(type))p.rxFull+=bytes;else if("snapshot-delta".equals(type))p.rxDelta+=bytes;else p.rxControl+=bytes;}
     }
     synchronized void heartbeat(String id,long token,long now,long wall){
         Peer p=active(id,token);if(p==null||!p.online)return;
@@ -54,7 +61,7 @@ final class ConnectionDiagnostics {
         add(wall,now,"Junction","test_start","Existing links recorded below");
         for(String id:approved){Peer p=peers.get(id);if(p!=null)event(wall,now,id,p,"baseline",p.online?"Connected; uptime ms: "+Math.max(0,now-p.connectedAt):"Disconnected");}
     }
-    synchronized void stop(long now,long wall){if(!recording)return;add(wall,now,"Junction","test_stop","");recording=false;end=now;}
+    synchronized void stop(long now,long wall){if(!recording)return;for(Map.Entry<String,Peer> entry:peers.entrySet())event(wall,now,entry.getKey(),entry.getValue(),"final_counters","Cumulative complete framed bytes");add(wall,now,"Junction","test_stop","");recording=false;end=now;}
     synchronized boolean recording(){return recording;}
     synchronized boolean hasLog(){return start>=0;}
     private static String duration(long ms){if(ms<0)return "—";long s=ms/1000;return s/3600+"h "+(s%3600)/60+"m "+s%60+"s";}
@@ -77,18 +84,23 @@ final class ConnectionDiagnostics {
             if(p.lastDuration>=0)b.append(" · ").append(p.lastDuration).append(" ms");
             b.append("\nLast activity: ").append(age(p.lastActivity,now));
             b.append("\nConnections: ").append(p.connects).append(" · closes: ").append(p.drops).append(" · errors: ").append(p.failed);
+            b.append("\nTX/RX framed bytes: ").append(p.tx).append(" / ").append(p.rx);
+            b.append("\nFull: ").append(p.txFull).append(" / ").append(p.rxFull)
+              .append(" · Delta: ").append(p.txDelta).append(" / ").append(p.rxDelta)
+              .append(" · Control: ").append(p.txControl).append(" / ").append(p.rxControl);
             if(!p.reason.isEmpty())b.append("\nLast close: ").append(p.reason);
             b.append("\n");
         }
-        b.append("\nCounts are since JiggaGrid opened; the CSV contains only the timed test's events.");
+        b.append("\nCounts are since JiggaGrid opened; CSV samples cumulative per-peer complete framed UTF-8 bytes (4-byte length prefix included; partial frames and radio overhead excluded). Subtract baseline from final counters for test traffic.");
         return b.toString();
     }
-    private void event(long wall,long now,String id,Peer p,String type,String detail){add(wall,now,p.label,type,detail);}
-    private void add(long wall,long now,String name,String type,String detail){
+    private void event(long wall,long now,String id,Peer p,String type,String detail){add(wall,now,p.label,type,detail,p);}
+    private void add(long wall,long now,String name,String type,String detail){add(wall,now,name,type,detail,null);}
+    private void add(long wall,long now,String name,String type,String detail,Peer p){
         if(!recording)return;
         if(events.size()>=LIMIT){events.removeFirst();dropped++;}
         String iso=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX",Locale.US).format(new Date(wall));
-        events.addLast(csv(iso)+","+Math.max(0,now-start)+","+csv(name)+","+csv(type)+","+csv(detail));
+        events.addLast(csv(iso)+","+Math.max(0,now-start)+","+csv(name)+","+csv(type)+","+csv(detail)+(p==null?",,,,,,,,":","+p.tx+","+p.rx+","+p.txFull+","+p.rxFull+","+p.txDelta+","+p.rxDelta+","+p.txControl+","+p.rxControl));
     }
     private static String csv(String value){
         String v=value==null?"":value.replace("\r"," ").replace("\n"," ");
@@ -97,8 +109,8 @@ final class ConnectionDiagnostics {
         return "\""+v.replace("\"","\"\"")+"\"";
     }
     synchronized String export(){
-        StringBuilder b=new StringBuilder("timestamp,elapsed_ms,tablet,event,detail\n");
-        if(dropped>0)b.append("\"\",0,\"Junction\",\"truncated\",\"").append(dropped).append(" older entries discarded\"\n");
+        StringBuilder b=new StringBuilder("timestamp,elapsed_ms,tablet,event,detail,tx_bytes,rx_bytes,tx_full_bytes,rx_full_bytes,tx_delta_bytes,rx_delta_bytes,tx_control_bytes,rx_control_bytes\n");
+        if(dropped>0)b.append("\"\",0,\"Junction\",\"truncated\",\"").append(dropped).append(" older entries discarded\",,,,,,,,\n");
         for(String line:events)b.append(line).append('\n');
         return b.toString();
     }

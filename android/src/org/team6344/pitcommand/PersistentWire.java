@@ -13,21 +13,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 final class PersistentWire implements Closeable {
     interface Control { boolean handle(String raw) throws Exception; }
+    interface Meter { void frame(boolean tx,String raw,long bytes); }
     private static final int MAX_FRAME=2*1024*1024;
     private static final String WAKE="";
     private final DataInputStream in;
     private final DataOutputStream out;
     private final Closeable transport;
     private final Control control;
+    private final Meter meter;
     private final BlockingQueue<String> queue=new ArrayBlockingQueue<>(16);
     private volatile boolean closed=false;
     private final AtomicBoolean wakeQueued=new AtomicBoolean();
     private volatile String reason="Connection closed";
     private volatile long lastInbound=System.nanoTime();
     PersistentWire(InputStream input,OutputStream output,Closeable transport,Control control){
+        this(input,output,transport,control,(tx,raw,bytes)->{});
+    }
+    PersistentWire(InputStream input,OutputStream output,Closeable transport,Control control,Meter meter){
         this.in=new DataInputStream(new BufferedInputStream(input));
         this.out=new DataOutputStream(new BufferedOutputStream(output));
-        this.transport=transport;this.control=control;
+        this.transport=transport;this.control=control;this.meter=meter;
     }
     void start(){Thread t=new Thread(this::readLoop,"pit-persistent-reader");t.setDaemon(true);t.start();}
     void send(String frame)throws IOException{
@@ -36,6 +41,7 @@ final class PersistentWire implements Closeable {
         synchronized(out){
             if(closed)throw new IOException(reason);
             out.writeInt(bytes.length);out.write(bytes);out.flush();
+            meter.frame(true,frame,bytes.length+4L);
         }
     }
     private void readLoop(){
@@ -46,6 +52,7 @@ final class PersistentWire implements Closeable {
                 byte[] bytes=new byte[n];in.readFully(bytes);
                 lastInbound=System.nanoTime();
                 String frame=new String(bytes,StandardCharsets.UTF_8);
+                meter.frame(false,frame,n+4L);
                 if(!control.handle(frame)&&!queue.offer(frame))throw new IOException("Sync frame queue full");
             }
         }catch(Exception e){
