@@ -1,3 +1,4 @@
+import { invalidateElectrical, ensureCrew, canEditBattery, loadRole, CHECK_LABELS } from "../core/pitRoles.js";
 import { appNow } from "../core/junctionTime.js";
 // Pit Notes data: robot tasks, batteries, parts and check-in items in one store.
 //
@@ -115,9 +116,9 @@ export function loadNotes() {
   return notes;
 }
 
-export function saveNotes(notes) {
+export function saveNotes(notes,{notify=true}={}) {
   const ok = writeJson(NOTES_KEY, notes);
-  window.dispatchEvent(new CustomEvent(NOTES_EVENT));
+  if(notify)window.dispatchEvent(new CustomEvent(NOTES_EVENT));
   return ok;
 }
 
@@ -215,6 +216,51 @@ export function renameBattery(id, text) {
   return saveNotes(notes) ? { ok: true, message: "Battery name saved." } : { ok: false, message: "Could not save battery name." };
 }
 
+// Assignment and measurement are a single persisted match edit. The
+// selected pack is never automatically substituted, and a stale match
+// button cannot assign a pack to a different match.
+const batteryFailure=message=>({ok:false,message});
+export function assignBatteryToMatch(id,matchId,starting){
+  const role=loadRole();
+  if(!canEditBattery(role))return batteryFailure("Electrical manages match batteries.");
+  const desk=readJson(EVENT_DESK_KEY,{matches:[]}), matches=desk.matches||[];
+  const match=matches.find(m=>!m.finished);
+  if(!match||match.id!==matchId||match.battery)return batteryFailure("Match or battery assignment changed. Review the current match.");
+  const pack=availableBatteries(loadNotes(),matches).find(b=>b.id===id);
+  if(!pack)return batteryFailure("Choose an available Ready battery.");
+  const start=measuredVoltage(starting);
+  if(start===null)return batteryFailure("Enter the measured starting voltage (0–20 V).");
+  match.checks=CHECK_LABELS.map((_,i)=>Boolean(match.checks?.[i]));
+  if(role!=="all")ensureCrew(match);
+  match.battery={id:pack.id,label:pack.label,startVoltage:start,endVoltage:"",assignedAt:appNow().toISOString(),returnedAt:""};
+  invalidateElectrical(match);
+  if(!writeJson(EVENT_DESK_KEY,desk))return batteryFailure("Could not save assignment. Try again.");
+  window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));
+  return {ok:true,message:pack.label+" assigned to "+match.label+"."};
+}
+export function releaseUnusedBattery(id,matchId){
+  const role=loadRole();
+  if(!canEditBattery(role))return batteryFailure("Electrical manages match batteries.");
+  const desk=readJson(EVENT_DESK_KEY,{matches:[]}),match=desk.matches?.find(m=>!m.finished);
+  const log=normalizeBatteryLog(match?.battery);
+  if(!match||match.id!==matchId||!log||log.id!==id||log.endVoltage)return batteryFailure("Match or battery assignment changed.");
+  match.checks=CHECK_LABELS.map((_,i)=>Boolean(match.checks?.[i]));
+  if(role!=="all")ensureCrew(match);
+  delete match.battery;
+  invalidateElectrical(match);
+  if(!writeJson(EVENT_DESK_KEY,desk))return batteryFailure("Could not release battery. Try again.");
+  window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));
+  return {ok:true,message:log.label+" released unused. Select a battery and measure again."};
+}
+export function returnMatchBattery(id,matchId,ending){
+  if(!canEditBattery(loadRole()))return batteryFailure("Electrical manages match batteries.");
+  const context=outstandingBatteryAssignments().get(id);
+  if(!context||context.match.id!==matchId)return batteryFailure("Battery assignment changed. Review the match.");
+  if(measuredVoltage(ending)===null)return batteryFailure("Enter the actual ending voltage (0–20 V).");
+  const result=saveBatteryReadings(id,matchId,context.log.startVoltage,ending);
+  return result.ok?{ok:true,message:context.log.label+" returned to charger for "+context.match.label+"."}:result;
+}
+
 // The roster is the sole voltage-entry surface. A genuine pre-match reading
 // is staged until assignment, then the readings belong to that match log.
 // Old single-voltage records are retained for reference, never promoted to start.
@@ -242,7 +288,7 @@ export function saveBatteryReadings(id, matchId, starting, ending, {completeMatc
   if (!context) {
     if (item.status !== "ready" || item.flagged || end !== null) return fail("Only a Ready battery can record a new starting voltage.");
     item.nextStartVoltage = start; item.voltage = start;
-    return saveNotes(notes) ? {ok:true,message:"Starting voltage saved. Assign this battery in Event Desk."} : fail("Could not save starting voltage.");
+    return saveNotes(notes) ? {ok:true,message:"Starting voltage saved. Assign it in Batteries when a match is available."} : fail("Could not save starting voltage.");
   }
   const {match,log} = context;
   if (log.endVoltage && end === null) return fail("Keep the recorded ending voltage, or correct it.");
@@ -251,9 +297,7 @@ export function saveBatteryReadings(id, matchId, starting, ending, {completeMatc
     item.voltage=end; item.status="charging"; delete item.nextStartVoltage;
     if (!saveNotes(notes)) return fail("Could not save battery status. Retry.");
   }
-  if (!log.endVoltage && end === null && start !== log.startVoltage) {
-    match.signedBy=""; match.signedAt=""; if (Array.isArray(match.checks)) match.checks[1]=false;
-  }
+  if (!match.finished && start !== log.startVoltage && Array.isArray(match.checks)) invalidateElectrical(match);
   match.battery={...log,startVoltage:start,endVoltage:end ?? "",returnedAt:log.returnedAt || (end !== null ? appNow().toISOString() : "")};
   if(completeMatch)match.finished=true;
   if (!writeJson(EVENT_DESK_KEY,desk)) return fail("Could not save match readings. Retry.");

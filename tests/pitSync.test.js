@@ -1,9 +1,11 @@
 import { describe,it,expect,beforeEach } from "vitest";
 import { emptyPeer,capturePeer,planPeer,materializePeer,installPitSyncApi,validatePeer } from "../src/core/pitSync.js";
-import { installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
+import { registerPitRefresh } from "../src/core/pitRefresh.js";
+import { crewBasis,crewRoleSigned,crewReady } from "../src/core/pitRoles.js";
+import { normalizeDesk,installBackupApi } from "../src/cards/builtin/eventDeskCard.js";
 const A="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",B="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
-const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v1",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
-const match=(id="q3",label="Q3",overrides={})=>({id,label,time:"11:30",alliance:"red",partners:"254",opponents:"",checks:[false,false,false,false,false],signedBy:"",finished:false,signedAt:"",...overrides});
+const backup=(matches=[],notes={},name="")=>({format:"team6344-pitcommand-v5",event:{name,matches},notes:{version:2,tasks:[],batteries:[],parts:[],checkins:[],...notes}});
+const match=(id="q3",label="Q3",overrides={})=>({id,label,time:"11:30",alliance:"red",partners:"254",opponents:"",checks:Array(11).fill(false),signedBy:"",finished:false,signedAt:"",...overrides});
 const battery=(id,label,status="ready")=>({id,label,voltage:"12.5",cycles:"0",status,flagged:false});
 const task=(id,task)=>({id,task,component:"",partId:null,status:"pending",flagged:false});
 const peers=(data)=>{
@@ -41,12 +43,12 @@ describe("offline two-way pit sync",()=>{
  });
  it("never combines disjoint match checks into a false sign-off",()=>{
    let [a,b]=peers(backup([match()]));
-   a=capturePeer(a,backup([match("q3","Q3",{checks:[true,true,true,true,true],signedBy:"A",signedAt:"2026-12-23"})]));
+   a=capturePeer(a,backup([match("q3","Q3",{checks:Array(11).fill(true),signedBy:"A",signedAt:"2026-12-23"})]));
    b=capturePeer(b,backup([match("q3","Q3",{checks:[false,true,false,false,false]})]));
    expect(planPeer(a,b).conflicts).toHaveLength(1);
    const result=planPeer(a,b,{"match:q3":A},A);
    expect(result.backup.event.matches[0].signedBy).toBe("");
-   expect(result.backup.event.matches[0].checks).toEqual([true,true,true,true,true]);
+   expect(result.backup.event.matches[0].checks).toEqual(Array(11).fill(true));
    expect(planPeer(b,result.state).backup.event.matches[0].signedBy).toBe("");
  });
  it("recovers from one-sided application when the connection drops",()=>{
@@ -100,10 +102,10 @@ describe("durable local sync API",()=>{
    const local=window.PitCommandPeerCapture().value;
    const remote=capturePeer(emptyPeer(B),backup([match()],{batteries:[battery("b1","Marty")]}));
    const proposed=planPeer(local,remote).state;
-   localStorage.setItem("pitCommand.peerPending.v1",JSON.stringify(proposed));
+   localStorage.setItem("pitCommand.peerPending.v2",JSON.stringify(proposed));
    installPitSyncApi();
    expect(window.PitCommandBackup().notes.batteries[0].label).toBe("Marty");
-   expect(localStorage.getItem("pitCommand.peerPending.v1")).toBeNull();
+   expect(localStorage.getItem("pitCommand.peerPending.v2")).toBeNull();
  });
 });
 
@@ -175,8 +177,89 @@ describe("foreground auto sync API",()=>{
    expect(applied.value.dataChanged).toBe(true);
    expect(applied.value.revision).toBe(window.PitCommandPeerInfo().value.revision);
    expect(window.PitCommandBackup().notes.tasks[0].task).toBe("Repair intake");
-   document.body.style.pointerEvents="";
+   expect(document.body.style.pointerEvents).toBe("");
+   expect(applied.value.reloadRequired).toBe(false);
    const next=window.PitCommandPeerCapture().value;
    expect(window.PitCommandPeerApplyLive(next,next,true).value.dataChanged).toBe(false);
  });
+});
+
+describe("committed UI refresh",()=>{
+ beforeEach(()=>{localStorage.clear();document.body.replaceChildren();document.body.style.pointerEvents="";installBackupApi();installPitSyncApi();});
+ it("refreshes once, only after successful merge, and preserves unchanged views",()=>{
+   window.PitCommandRestore(backup([match()]));
+   const local=window.PitCommandPeerCapture().value;
+   const remote=capturePeer(emptyPeer(B),backup([],{tasks:[task("t1","Repair intake")]}));
+   const proposed=planPeer(local,remote).state;
+   const element=document.createElement("div");document.body.append(element);
+   const seen=[];registerPitRefresh(element,changes=>seen.push({changes,pointer:document.body.style.pointerEvents,committed:window.PitCommandBackup().notes.tasks[0]?.task,journal:localStorage.getItem("pitCommand.peerPending.v2")}));
+   expect(window.PitCommandPeerApplyLive(local,proposed,true).value).toMatchObject({dataChanged:true,reloadRequired:false});
+   expect(seen).toEqual([{changes:{event:false,sections:["tasks"]},pointer:"none",committed:"Repair intake",journal:null}]);
+   expect(document.body.style.pointerEvents).toBe("");
+   const acknowledged=window.PitCommandPeerCapture().value;
+   expect(window.PitCommandPeerApplyLive(acknowledged,acknowledged,true).value).toMatchObject({dataChanged:false,reloadRequired:false});
+   expect(seen).toHaveLength(1);element.remove();
+ });
+ it("requests a recovery reload and blocks stale controls if refresh fails",()=>{
+   window.PitCommandRestore(backup([match()]));
+   const local=window.PitCommandPeerCapture().value;
+   const remote=capturePeer(emptyPeer(B),backup([],{tasks:[task("t1","Repair intake")]}));
+   const element=document.createElement("div");document.body.append(element);
+   registerPitRefresh(element,()=>{throw new Error("paint failed");});
+   try{
+     const result=window.PitCommandPeerApplyLive(local,planPeer(local,remote).state,true);
+     expect(result.value).toMatchObject({dataChanged:true,reloadRequired:true});
+     expect(window.PitCommandBackup().notes.tasks[0].task).toBe("Repair intake");
+     expect(document.body.style.pointerEvents).toBe("none");
+   }finally{element.remove();document.body.style.pointerEvents="";}
+ });
+});
+
+describe("upgrade five-check peer state to eleven checks",()=>{
+ it("validates canonical prior records, retains history/tombstones/clocks and makes new tasks pending",()=>{
+   const signature=(role)=>({by:role,at:"2026-12-27T11:00:00Z",token:role+"-old"});
+   const original=match("old","Q1",{checks:Array(5).fill(true),crew:Object.fromEntries(["mechanical","electrical","controls","drive"].map(r=>[r,signature(r)]))});
+   original.crew.drive.basis=crewBasis(original);
+   original.signedBy=original.crew.drive.by;original.signedAt=original.crew.drive.at;
+   const finished={...structuredClone(original),id:"done",label:"Q2",finished:true};
+   const removed=match("removed","Q3");
+   const legacy=normalizeDesk({matches:[original,finished]},{legacyChecks:true}).matches;
+   let peer=capturePeer(emptyPeer(A),backup([...legacy,removed]));
+   peer=capturePeer(peer,backup(legacy));
+   // Recreate exact older persisted wire records with five checks and old signatures.
+   for(const m of legacy)peer.records["match:"+m.id].value=m;
+   const upgraded=validatePeer(peer);
+   for(const key of Object.keys(peer.records)){
+     expect(upgraded.records[key].clock).toEqual(peer.records[key].clock);
+     expect(upgraded.records[key].parts).toEqual(peer.records[key].parts);
+     expect(upgraded.records[key].rank).toEqual(peer.records[key].rank);
+   }
+   expect(upgraded.records["match:removed"].value).toBeNull();
+   const current=upgraded.records["match:old"].value;
+   expect(current.checks).toEqual([false,true,false,false,false,false,false,false,false,false,false]);
+   expect(current.signedBy).toBe("");
+   expect(crewRoleSigned(current,"electrical")).toBe(true);
+   expect(crewRoleSigned(current,"mechanical")).toBe(false);
+   expect(crewReady(current)).toBe(false);
+   expect(upgraded.records["match:done"].value.signedBy).toBe("drive");
+   expect(crewReady(upgraded.records["match:done"].value)).toBe(true);
+   expect(capturePeer(upgraded,materializePeer(upgraded)).records).toEqual(upgraded.records);
+   const malformed=structuredClone(peer);malformed.records["match:old"].value.label=" Q1 ";
+   expect(()=>validatePeer(malformed)).toThrow(/noncanonical/);
+ });
+});
+
+
+it("migrates canonical pre-rollup eleven-check peers without inventing signatures or altering completed history",()=>{
+  const old=match("old","Q1",{checks:[false,true,false,false,false,false,false,true,true,false,false]});
+  const historical=match("done","Q2",{finished:true,checks:[true,true,true,true,true,false,false,false,false,false,false],signedBy:"Coach"});
+  const peer=capturePeer(emptyPeer(A),backup([old,historical]));
+  // Beta 12 allowed bottom tasks and upper checks to differ.
+  peer.records["match:old"].value=normalizeDesk({matches:[old]},{legacyRollups:true}).matches[0];
+  const upgraded=validatePeer(peer);
+  expect(upgraded.records["match:old"].value.checks.slice(0,5)).toEqual([true,true,false,true,false]);
+  expect(upgraded.records["match:old"].value.signedBy).toBe("");
+  expect(upgraded.records["match:old"].clock).toEqual(peer.records["match:old"].clock);
+  expect(upgraded.records["match:done"].value).toEqual(peer.records["match:done"].value);
+  expect(capturePeer(upgraded,materializePeer(upgraded)).records).toEqual(upgraded.records);
 });

@@ -44,20 +44,20 @@
 .desk-progress::-webkit-progress-bar { background:var(--bg-raised); border-radius:5px; }
 .desk-progress::-webkit-progress-value { background:#57d589; border-radius:5px; }
 .desk-progress::-moz-progress-bar { background:#57d589; border-radius:5px; }
-.desk-checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 198px),1fr)); gap:8px; }
-.desk-checks label { padding:10px 12px; background:var(--bg-raised); border:1px solid var(--border); border-radius:9px; display:flex; align-items:center; gap:12px; cursor:pointer; min-height:52px; min-width:0; }
-.desk-checks label span { min-width:0; overflow-wrap:anywhere; font-size:15px; font-weight:550; line-height:1.25; }
-.desk-checks label:has(input:checked) { background:#15352b; border-color:#31744e; color:#e4f9e9; }
+:is(.desk-checks,.pit-match-task-grid) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 198px),1fr)); gap:8px; }
+:is(.desk-checks,.pit-match-task-grid) label { padding:10px 12px; background:var(--bg-raised); border:1px solid var(--border); border-radius:9px; display:flex; align-items:center; gap:12px; cursor:pointer; min-height:52px; min-width:0; }
+:is(.desk-checks,.pit-match-task-grid) label span { min-width:0; overflow-wrap:anywhere; font-size:15px; font-weight:550; line-height:1.25; }
+:is(.desk-checks,.pit-match-task-grid) label:has(input:checked) { background:#15352b; border-color:#31744e; color:#e4f9e9; }
 /* The inherited global checkbox is a sliding switch. Give readiness a
    dedicated fixed-size checkmark, explicitly removing the switch knob. */
-.desk-checks input.desk-checkbox[type="checkbox"] {
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"] {
   appearance:none; -webkit-appearance:none; flex:0 0 24px; width:24px; min-width:24px; max-width:24px;
   height:24px; min-height:24px; max-height:24px; margin:0; padding:0;
   border:2px solid #8791ab; border-radius:6px; background:transparent; transition:none;
 }
-.desk-checks input.desk-checkbox[type="checkbox"]::before,
-.desk-checks input.desk-checkbox[type="checkbox"]::after { content:none; }
-.desk-checks input.desk-checkbox[type="checkbox"]:checked {
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]::before,
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]::after { content:none; }
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]:checked {
   border-color:#63da91; background:#63da91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4 10-10' fill='none' stroke='%230a2b1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px 20px no-repeat;
 }
 .desk-signoff { display:flex; flex-direction:column; gap:7px; }
@@ -68,7 +68,7 @@
 .desk-field { display:flex; flex-direction:column; gap:5px; }
 .desk-button { min-height:44px; background:var(--bg-raised); color:var(--text-primary); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; }
 .desk-button.primary { background:var(--brand-orange); color:#181224; border-color:transparent; font-weight:750; }
-.desk-button.next { background:#211b51; border-color:#6559ad; color:#fff; }
+.desk-button.next { background:#211b51; border-color:#6559ad; color:#fff; align-self:flex-start; width:33.333%; min-width:min(100%,165px); max-width:100%; }
 .desk-button.danger { color:#ffc0bc; background:#36242c; border-color:#68404a; }
 .desk-button:focus-visible,.desk-checks input:focus-visible,.desk-field input:focus-visible,.desk-sign input:focus-visible { outline:2px solid var(--brand-orange); outline-offset:3px; }
 .desk-list { display:flex; flex-direction:column; gap:6px; }
@@ -232,7 +232,7 @@ html[data-touch-size="extra-large"] {
   --touch-gap: 12px;
 }
 html[data-touch-size] :is(button, select, input:not([type="checkbox"]):not([type="hidden"]):not([type="range"]):not([type="file"])),
-html[data-touch-size] :is(.desk-checks label, .legal-detail summary) {
+html[data-touch-size] :is(.desk-checks label, .pit-match-task-grid label, .legal-detail summary) {
   min-height: var(--touch-target);
   box-sizing: border-box;
 }
@@ -240,8 +240,8 @@ html[data-touch-size] button {
   min-width: min(100%, var(--touch-target));
   overflow-wrap: anywhere;
 }
-html[data-touch-size] .desk-checks label { min-height: max(52px, var(--touch-target)); }
-html[data-touch-size] .desk-checks { gap: var(--touch-gap); }
+html[data-touch-size] :is(.desk-checks,.pit-match-task-grid) label { min-height: max(52px, var(--touch-target)); }
+html[data-touch-size] :is(.desk-checks,.pit-match-task-grid) { gap: var(--touch-gap); }
 html[data-touch-size] .desk-row .desk-button { min-height: var(--touch-target); }
 html[data-touch-size] :is(.desk-actions, .desk-sign, .desk-row, .settings-actions, .buttons) {
   gap: var(--touch-gap);
@@ -442,3 +442,98 @@ html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-colum
 .desk-end-dialog h3 { font-size:18px;overflow-wrap:anywhere; }
 .desk-end-dialog .desk-field input { width:100%;appearance:textfield;-moz-appearance:textfield; }
 .desk-end-dialog input::-webkit-inner-spin-button,.desk-end-dialog input::-webkit-outer-spin-button { -webkit-appearance:none;margin:0; }
+
+/* Role-based pit operations, v2 Lab. */
+.pit-role-badge {font-size:12px;font-weight:700;color:#f8a65a;white-space:nowrap;flex:0 0 auto;}
+.desk-check input:disabled + span {opacity:.85;}
+.crew-status {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 0;}
+.crew-status > span {padding:5px 7px;border-radius:6px;background:#262b43;font-size:.85em;overflow-wrap:anywhere;}
+.crew-status > .crew-done {color:#a8e6b7;background:#173d30;}
+.crew-status > .crew-pending {color:#f9c38e;}
+.crew-sign-actions {display:flex;flex-wrap:wrap;gap:6px;}
+.crew-sign-actions button {flex:1;}
+.crew-final-status {display:flex;flex-direction:column;gap:3px;padding:7px 10px;border:1px solid #f8a65a;border-left-width:5px;border-radius:6px;background:#302741;color:#ffe0bd;overflow-wrap:anywhere;}
+.crew-final-status strong {font-size:.88em;letter-spacing:.03em;}
+.crew-final-detail {font-size:.86em;line-height:1.3;}
+.crew-final-status.crew-final-waiting {background:#292336;border-color:#d1894c;}
+.crew-final-status.crew-final-done {background:#173d30;border-color:#36d46a;color:#b8f3c9;}
+.crew-sign-actions .crew-final-button {flex:1 0 100%;box-sizing:border-box;}
+.crew-final-button:disabled {background:#3a3040;color:#d6c3b1;border-color:#785841;cursor:not-allowed;}
+@media(max-width:480px){.crew-status{grid-template-columns:1fr;}}
+@media(max-width:700px){.pit-role-badge{font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis;}}
+
+/* Role-specific field and model tools. Field overlay stays open until Back. */
+.crew-field-preview {width:100%;border:1px solid var(--border);border-radius:8px;background:#171b2c;color:var(--text-primary);padding:8px;display:flex;flex-direction:column;gap:7px;align-items:center;cursor:pointer;}
+.crew-field-thumbnail {width:100%;height:auto;max-height:55vh;object-fit:contain;border-radius:4px;}
+.crew-field-title {font-size:1.05em;}
+.crew-field-hint,.crew-field-credit {font-size:12px;color:var(--text-muted);}
+.crew-field-credit {margin:5px 0;text-align:center;}
+.crew-fullscreen {position:fixed;inset:0;z-index:11900;display:flex;flex-direction:column;background:#111626;color:#fff;overflow:hidden;padding:8px;box-sizing:border-box;}
+.crew-fullscreen-top {display:flex;gap:12px;align-items:center;flex:0 0 auto;min-height:48px;}
+.crew-fullscreen-title {margin:0;font-size:clamp(16px,3vw,24px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.crew-fullscreen-image {flex:1 1 0;min-height:0;width:100%;object-fit:contain;}
+.crew-robot-container {flex:1 1 0;min-height:0;overflow:hidden;border:1px solid var(--border);border-radius:8px;}
+.crew-robot-container iframe {width:100%;height:100%;border:0;display:block;}
+.desk-battery-summary {font-size:.9em;color:var(--text-muted);}
+
+/* Role-local readiness, visible from across the pit. No layout or hit-target
+   changes; Android draws the same outline around the native toolbar too. */
+html[data-role-signoff="pending"]:not([data-native-signoff-border])::after,
+html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
+  content:""; position:fixed; inset:0; z-index:2147483646;
+  pointer-events:none; box-shadow:inset 0 0 0 6px #f47721;
+}
+html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
+  box-shadow:inset 0 0 0 6px #36d46a;
+}
+
+/* Persistent role tasks live with the lower workspace, not Event Desk.
+   Keep the field preview and notes independently mounted during sync. */
+.pit-match-tasks { margin:0 0 10px; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--bg-base); }
+.pit-match-tasks[hidden] { display:none; }
+.pit-match-task-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; margin-bottom:6px; color:var(--text-primary); font-size:14px; }
+.pit-match-task-heading strong { font-size:15px; }
+.pit-match-task-heading span { color:var(--text-muted); font-size:13px; }
+.pit-match-task-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pit-match-task-grid label { padding:6px 8px; gap:8px; }
+.pit-match-task-grid label:has(input:disabled) { opacity:.65; cursor:default; }
+
+/* One-tap battery assignment and return in the Electrical workspace. */
+.battery-match-banner {border-left:4px solid var(--brand-orange);background:var(--bg-raised);border-radius:6px;padding:8px 10px;font-weight:700;overflow-wrap:anywhere;}
+.pit-card.battery-in-use {border-color:var(--brand-orange);}
+.battery-in-use [data-start-voltage]:read-only {color:var(--text-muted);background:var(--bg-raised);}
+
+/* Field strategy planner. The SVG exactly covers the letterboxed field,
+   not the screen; normalized points survive rotation and resizing. */
+.field-plan-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;flex:0 0 auto;min-width:0;}
+.field-plan-match {max-width:100%;min-height:var(--touch-target,48px);padding:5px 10px;border:1px solid #756db2;color:#fff;background:#211b51;border-radius:6px;font:inherit;}
+.field-plan-team-row,.field-plan-tools {display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0;}
+.field-plan-toolbar .desk-button {min-height:var(--touch-target,48px);padding:5px 10px;white-space:normal;}
+.field-plan-team {border-left:5px solid var(--robot-color);color:var(--robot-color);}
+.field-plan-toolbar button[aria-pressed="true"] {background:#3c3263;outline:2px solid #f47721;outline-offset:-2px;}
+.field-plan-toolbar button:disabled {opacity:.48;cursor:not-allowed;}
+.field-plan-status {width:100%;font-size:13px;color:#ffe0bd;margin:0;overflow-wrap:anywhere;}
+.field-plan-stage {flex:1 1 0;min-height:0;position:relative;overflow:hidden;width:100%;display:flex;align-items:center;justify-content:center;}
+.field-plan-stage .crew-fullscreen-image {width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;pointer-events:none;}
+.field-plan-overlay {position:absolute;touch-action:none;user-select:none;pointer-events:none;overflow:hidden;}
+.field-plan-overlay.field-plan-editable {pointer-events:auto;cursor:crosshair;}
+@media(max-width:600px){.field-plan-toolbar .desk-button {padding:4px 7px;font-size:12px;}.field-plan-match{font-size:13px;}.field-plan-status{font-size:12px;}}
+
+.field-plan-angle {min-width:2.5em;text-align:center;font-size:13px;font-weight:700;color:#ffe0bd;}
+
+/* Initials are requested only when a signature is ready. */
+.crew-sign-actions .crew-final-button[hidden] {display:none!important;}
+.desk-role-dialog .desk-field input {width:100%;min-height:var(--touch-target,48px);}
+
+/* Upper readiness rollups are status indicators; only the real checks are
+   actionable. Preserve the familiar five checkmarks for across-pit reading. */
+.desk-rollup {cursor:default;}
+.desk-rollup input:disabled:checked {opacity:1;accent-color:#36d46a;}
+.desk-rollup input:disabled + span {opacity:1;}
+
+.field-plan-team[hidden] {display:none!important;}
+.field-station-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.field-station-side {display:flex;flex-direction:column;gap:6px;min-width:0;}
+.field-station-side.blue strong {color:#8eb7ff;}
+.field-station-side.red strong {color:#ff9b9f;}
+.field-station-side select {min-width:0;width:100%;min-height:var(--touch-target,48px);background:#211b51;color:#fff;border:1px solid #756db2;border-radius:5px;font:inherit;}

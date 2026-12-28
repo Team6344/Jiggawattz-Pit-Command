@@ -1,12 +1,12 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing new versions. For installation and
+This guide is for contributors testing 2.0.0-beta.16. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
 
 Normal production builds use Android package `org.team6344.pitcommand`.
-The optional Lab build uses `org.team6344.pitcommand.lab`, a different
+The v2 Lab build uses `org.team6344.pitcommand.lab.v2` (1.x Lab uses `org.team6344.pitcommand.lab`), a different
 Bluetooth service UUID, separate settings, and separate local app data.
 This is deliberate: developers can test new features without overwriting
 competition data or exchanging test records with production tablets.
@@ -32,7 +32,7 @@ Back up any Lab test records you intend to retain. To clear only Lab data and
 settings on a connected Android device, use:
 
 ```sh
-adb shell pm clear org.team6344.pitcommand.lab
+adb shell pm clear org.team6344.pitcommand.lab.v2
 ```
 
 This is destructive to Lab data only. It does not delete the production
@@ -85,7 +85,9 @@ all three sizes, rotation, keyboard entry, long battery names, sync toolbar,
 readiness sign-off, match removal cancellation, and save/reopen on each
 10-inch tablet before promoting to stable.
 
-## v1.3.0: purpose-built pit UI
+## v1.3.0: purpose-built pit UI (historical stable workflow)
+
+For current v2 role-specific changes, including final approval and lower-panel tasks, use [ROLES.md](ROLES.md).
 
 - Keep manual profile switching; the old automatic rotation, top-bar timer
   and manual hide controls have been removed. Keyboard-only space recovery
@@ -192,3 +194,76 @@ the reading, marks the battery Charging and advances the match together.
 Cancel leaves everything unchanged. Record later requires a separate explicit
 confirmation and leaves the battery reserved until its ending voltage is saved
 in Batteries. A previously recorded ending voltage never prompts twice.
+
+
+## v2.0 Lab Beta 16 regression checklist
+
+- Run `npm test`, `npm run lint`, `bash android/test-sync-cadence.sh`.
+- Build signed isolated Lab APK with `PIT_LAB_BUILD=1 ./android/build.sh`.
+  Match manifest/package versions; inspect APK package, version and certificate.
+- Build frontend and run real Chromium layout tests
+  (`npm run build`, then `node tests/touch-layout.browser.mjs` with Playwright
+  and Chromium installed). Test portrait/landscape, touch sizes, lower tasks,
+  field preview, local GLB and in-place live merge.
+- Test final approval: three prerequisite signatures, own checks, roster
+  battery/start measurement, Junction authority, explicit initials, stale
+  signatures, Admin role and next match reset. Green is not a substitute
+  for verifying all actual inspections. Changing a prerequisite must
+  invalidate final approval even if the Drive checks remain checked.
+- Verify documents match installed version; never promote a beta until the
+  coach accepts physical testing. A four-tablet rehearsal and sustained
+  Bluetooth reliability test remain necessary before production deployment.
+
+
+- Test Beta 9 assignment in Batteries with no staged reading, reject missing
+  or invalid readings and stale match IDs, verify read-only Event Desk, preserve
+  outstanding reservations and historical corrections, reject release of
+  returned packs, then verify return and synced Drive advancement.
+
+
+- Beta 10: test markers/routes for all three alliance slots, normalized
+  position on rotation, edit/undo/clear, save/reopen, next match reset and
+  read-only completed-match review, unavailable custom field identity,
+  Drive signature invalidation, old backups and simultaneous independent
+  role edits, with new Bluetooth UUID isolation.
+
+
+- Beta 11 footprints: verify calibrated 24-inch size under resize/rotation,
+  per-robot saved heading with visual front, older plans default to 0°,
+  v4 backup and newer Bluetooth UUID isolation.
+
+
+- Beta 12: exercise last upper/lower task auto-prompt, cancel/retry, empty
+  initials rejection, persisted sign-off and border, Drive prerequisite
+  arrival while full-screen and subsequent confirmation, stale match/role
+  guard, and remote merge deferral during the initials dialog. Legacy
+  Admin-only sign-off remains available.
+
+
+- Beta 13: lower checks must update their matching read-only upper summary
+  in the same save; composite Controls and Drive summaries require both lower
+  tasks. Verify uncheck invalidates only relevant approvals, count seven
+  actual tasks, keep Electrical independent, and migrate old eleven-check
+  records without altering finished history. Test initials prompt/border.
+
+
+- Beta 14 persistent transport: native PersistentCadence and PersistentWire
+  tests exercise event-based decisions, heartbeat/reconcile/reconnect
+  bounds, control-frame demultiplexing, concurrent frame writes and close.
+  Causal snapshot/commit and browser refresh remain covered by existing
+  tests. Rehearse paired physical links, CJ→EC and EC→CJ saved edits,
+  idle then burst, disconnect/reconnect, foreground pause/resume,
+  manual conflict, manual mode, and three approved Conduits before
+  production promotion. No proof of physical radio concurrency from host tests.
+
+
+- Beta 15: verify ordered TBA station labels (including our team in station 2/3),
+  manual duplicate/foreign/unknown validation, opponent placement, rotation,
+  path, backup v5 and sync, completed-match history and empty next match.
+  Exercise all tablet layouts and retain Beta 14 transport regression tests.
+
+
+- Beta 16: Undo/Redo placement, heading, opposing path, Clear robot, and
+  confirmed Clear plan through the actual field UI. Verify branch truncation
+  after new edits, reopening/reloading, remote plan change, match advance,
+  and disabled controls for completed history. Keep the Beta 15 sync UUID.

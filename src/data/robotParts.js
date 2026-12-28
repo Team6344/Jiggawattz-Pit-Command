@@ -4,6 +4,7 @@
 import { readJson, writeJson } from "../core/storage.js";
 
 const KEY = "robotParts";
+export const FOCUS_PART_EVENT = "pitbeacon:focus-part";
 export const ROBOT_PARTS_EVENT = "pitbeacon:robot-parts-changed";
 
 /** @returns {{id: string, name: string}[]} */

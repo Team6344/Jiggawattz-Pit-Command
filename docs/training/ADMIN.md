@@ -1,0 +1,55 @@
+# Admin / mentor — setup and supervision
+**JiggaGrid v2.0 Lab Beta 16 · Team 6344 · Practice only**
+
+Admin sees all role tools and can complete/sign every role. It is a local
+workflow selector, not a password or permission system. Restrict role changes
+through team practice and mentor supervision. Do not use it to fabricate
+someone else's approval or bypass real checks.
+
+## First setup
+
+- Use the same isolated Lab version on every test tablet. Do not uninstall or
+  clear data to update. Production remains 1.3.0.
+- Pair devices in Android, then set up one Central Junction, approve up to
+  three Energy Conduits, start Junction and enable Auto on the approved ECs.
+  [Detailed setup](../SYNC.md).
+- Configure team/event Settings, local roles and touch sizes.
+- Import schedule only on one tablet, preferably Junction. CSV/JSON offline;
+  optional TBA uses an event code/API read key with internet.
+- Register and verify battery roster with Electrical; confirm no outstanding
+  test assignments before a new rehearsal.
+- Load appropriately licensed field image in Admin → Field → Import field
+  image (PNG/JPG/WebP up to 6 MB). Bundled 2026 REBUILT image is for practice.
+  Import a matching field locally on the Drive tablet as Admin before switching
+  back to Drive. Local CAD GLB loads from Robot → 3D model; do not expect
+  field image pixels or CAD to sync. Saved field plans do sync in the Drive match record; import matching image files on other tablets.
+
+## During the event rehearsal
+
+All five lower tool tabs are available: Robot, Batteries, Parts,
+Programming Changes and Field. Use Batteries for **Assign to Q…** and **Return to charger**; the Event Desk battery line is read-only. The four upper role indicators follow the six lower tasks automatically.
+Electrical stays a separate actual check. All are shared match data. In role workflow, sign each role only
+after its actual checks; final Drive approval depends on valid Mechanical,
+Electrical and Controls signatures. Admin can give final approval if
+necessary, but Drive at Junction is the intended operator. Admin-only
+matches with no role workflow started retain an all-in-one sign-off.
+Admin can complete a match with the existing ending-voltage prompt; explicit
+Record later leaves the battery reserved until the reading is saved. In the
+normal split workflow, Electrical records the value and Drive advances.
+
+## Backups, diagnostics and training
+
+- More → Export backup at start/end of day and before upgrades; protect
+  the file. Import replaces local records. Never restore over live event
+  data without a verified backup and a reviewed recovery plan.
+- More → Export battery history (CSV) after the event, before changing event
+  name or clearing the queue. Review match readings and battery use counts.
+- Confirm recent Check and Sync on all devices; review conflicts explicitly.
+  Note that settings, credentials, local role, field images and CAD files
+  are local. Keep individual copies as appropriate.
+- Run the [coach-led rehearsal](README.md). Validate four physical tablets,
+  repeat multiple matches, test disconnection/recovery and endurance before
+  proposing production v2. Issue #19 is still under physical validation.
+- Ensure radio use is permitted by current event rules and event staff.
+  Maintain a manual backup procedure. The app is not official safety,
+  inspection, scoring or timing equipment.

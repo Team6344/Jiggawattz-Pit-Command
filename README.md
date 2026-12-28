@@ -3,46 +3,48 @@
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
 Team 7250, by Nathan Rodriguez-Alvarado and contributors. **Modified by
-Team 6344 on 2026-12-22 and 2026-12-23; distributed under GPL-3.0-only, without warranty.**
+Team 6344 December 2026; distributed under GPL-3.0-only, without warranty.**
 The unmodified [GNU GPL v3 license](LICENSE), [copyright and modification
 notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 1.3.0 — stable two-tablet release
+## JiggaGrid 2.0.0
 
-This production release promotes the accepted 1.2.0 Lab Beta 16 to 1.3.0.
-Download the signed production APK and corresponding GPL source from
-[Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
-Android 9 or newer is required. The production package ID and signing
-certificate are unchanged, so existing production 1.0.0/1.1.0 can be updated in place; export a JSON
-backup before upgrading. Lab uses separate local records, package ID and Bluetooth service; do not mix Lab and production tablets. Install 1.3.0 on each production tablet.
+Role-based, offline pit operations. This release brings the tested v2 Lab
+workflow into the production Android package. Use **fresh event data**;
+migration of existing v1.3 peer journals is not supported yet. Back up any
+existing data before installing or resetting devices. Do not mix versions
+or production and Lab apps.
 
-**Read the [JiggaGrid sync setup and operations guide](docs/SYNC.md)** for
-setup, roles, data flow, timing, troubleshooting, and physical validation.
+- Drive Team at Central Junction gives final approval after Mechanical,
+  Electrical, and Controls sign off. Admin can access all role tools.
+- Seven actual per-match checks, automatic upper readiness indicators,
+  initials prompts and orange/green role status.
+- Named battery roster, measured start/end voltages, manual rotation,
+  match usage history and CSV export.
+- Field planning with six driver stations, ally/opponent positions and
+  routes, rotatable footprints, Undo/Redo, saved per-match history.
+- Local 3D robot models, adjustable touch controls and compact workspaces.
+- Persistent Bluetooth Classic links, change-driven synchronization,
+  seven-second heartbeat and one-minute reconciliation. One Junction
+  plus up to three Conduits; physical testing to date uses two tablets.
+- Schedule imports reject duplicate match labels or capacity over 250
+  instead of silently truncating.
 
-- **Central Junction Tablet (CJ):** the stationary pit-table hub.
-- **Energy Conduit Tablet (EC):** an editable mobile tablet that sends
-  saved changes and checks for updates automatically.
-- **Validated:** one CJ plus one EC on two 2019 Fire HD 10 tablets running
-  LineageOS 24.0; clean role reversal, rapid synchronization,
-  independent disconnected edits, reconnection and manual conflict resolution.
-- **Designed, not yet physically tested:** one CJ plus up to three ECs
-  (four tablets total). Use fictional data for multi-EC testing.
-- Manual two-tablet sync remains available; no Wi-Fi or internet is required
-  for Bluetooth sync. Follow the applicable FIRST event rules before using it.
+Android 9 or newer. Install the matching signed APK on each device.
+The role-specific workflow and persistent radio operation were exercised
+on two tablets during Lab testing. Simultaneous three-Conduit/four-tablet
+hardware validation and long-shift endurance remain outstanding. Follow
+event rules and keep a manual backup checklist.
 
-For contributors and test builds, see the separate [developer and testing
-guide](docs/DEVELOPMENT.md).
-
-## What changed in 1.3.0
-
-- Adjustable Standard/Large/Extra Large touch controls; compact header and match panel, with event settings and schedule actions moved out of the main work area.
-- Named battery roster and manual rotation: save actual starting voltage before selecting a battery, record ending voltage on match completion or in Batteries, then explicitly mark Ready after charging. Retain per-match history and export it as CSV for analysis.
-- Removed unused inherited setup/rotation/provider features; optional TBA schedule import, CSV/JSON picker and planned Statbotics placeholder remain.
-- Foreground Bluetooth check cadence: 0.8-second poll/quiet period and 1.6-second idle revision checks; full reconciliation and failure backoff remain unchanged. Actual two-tablet faster sync was confirmed.
-- Central Junction is the offline app time authority. Conduit corrects its own displayed app clock and new match/battery timestamps over Bluetooth; Android clock is not modified. See the sync guide for time setup and holdover behavior.
-- Physical two-tablet testing is the supported deployment scope. Multi-Conduit, extended shift power/range, and field-specific time-offset verification should be tested before competition. Role-based pit crew sign-offs are a separate planned 2.0 beta; retirement diagnostics and training documentation are future enhancements.
+**Start here:** [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases)
+· [Current role workflow](docs/ROLES.md)
+· [Training](docs/training/README.md)
+· [Bluetooth setup](docs/SYNC.md)
+· [Developer guide](docs/DEVELOPMENT.md).
+The Beta 16 guides describe the same workflow; finalized 2.0 guides follow
+on the development branch. Stable 1.3 release remains in Git history.
 
 ## Android features
 
@@ -77,25 +79,14 @@ third-party catalog and proxy services are disabled.
 - Use the Android toolbar’s More → Export backup / Import backup to transfer event
   records and Pit Notes as JSON. Import replaces those records; export first.
   Backups intentionally omit credentials, custom cards, settings and CAD files.
-- Manual two-way Bluetooth sync: pair two tablets in Android Bluetooth
-  settings; on the first JiggaGrid Sync, confirm the partner and choose
-  Tablet A on one device and Tablet B on the other. After that, students tap
-  Sync on both in either order; the partner and role are remembered and
-  ordinary changes merge without extra dialogs. Tap Sync Settings to change setup. Each tablet can edit while disconnected;
-  sync is an explicit exchange, not a continuous link. Conflicting changes
-  still require explicit review and approval. Do not use dedicated
-  Wi-Fi networks at FRC events; only use Bluetooth if the event rules allow it.
-  Prefer starting with one populated tablet and one empty tablet. Edits to
-  separate records merge; competing edits to the same record require a choice.
-  Conflicting upcoming match records lose sign-off and must be checked again.
-  Independent duplicate match numbers must be resolved before merging.
-  Deleted records retain revision history so stale peers cannot resurrect them.
-  Sync transfers event and Pit Notes records only, never credentials, settings,
-  custom cards or CAD. Last-sync time is not a live connection indicator.
-  If transfer is interrupted, repeat sync; the surviving merge history makes
-  retry safe. A manual backup restore is a local edit and may affect the next
-  peer exchange; review it before applying. Use fictional data for testing.
-  Physical two-tablet interchange was confirmed on the Fire HD 10 test pair; verify new devices before competition.
+- Bluetooth setup: pair devices in Android, then configure one Central
+  Junction and approve Energy Conduits in Sync Settings. Enable auto-sync
+  on each EC. Manual Tablet A/B mode exists for legacy two-tablet operation.
+  See [SYNC.md](docs/SYNC.md) for setup, diagnostics, conflict recovery and
+  radio requirements. Independent role edits on the same match
+  merge; conflicting edits to the same role require explicit review.
+  Sync transfers event and Pit Notes records only, never credentials, local
+  roles/settings, custom cards, field images or CAD.
 - Basic app launch, real touch behavior and Storage Access Framework on the
   target Fire HD 10 must be validated on physical hardware before competition.
 
@@ -117,7 +108,7 @@ export PIT_KEYSTORE_PASS=your-private-password
 ```
 
 Use the same signing key for updates. Never put the key or password in Git.
-The output is under `android/output/`.
+The output is under `android/output/`. For 2.0.0 stable, build without the Lab flag. For future prerelease source, set PIT_LAB_BUILD=1 and use its explicit prerelease version.
 
 ## Local cards and optional integrations
 

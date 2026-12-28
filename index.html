@@ -57,7 +57,7 @@
         <p class="net-status" id="netStatus" role="status" hidden></p>
       </div>
       <div class="time-display" id="time-display">--:--:--</div>
-      <div class="profile-switcher" id="profileSwitcher"></div>
+      <span class="pit-role-badge" id="pitCrewRoleBadge"></span>
       <div class="buttons">
         <!-- Layout Editor Button -->
         <button
@@ -269,24 +269,19 @@
           </div>
         </div>
         <div class="settingsdiv">
-          <div class="settings-section-title">Layout profiles</div>
+          <div class="settings-section-title">Pit crew role</div>
           <div class="settings-field">
-            <label for="profileSelect">Active profile</label>
-            <select id="profileSelect" name="profileSelect"></select>
+            <label for="pitCrewRole">This tablet's role</label>
+            <select id="pitCrewRole" name="pitCrewRole">
+              <option value="all">Admin (all roles)</option>
+              <option value="mechanical">Mechanical</option>
+              <option value="electrical">Electrical</option>
+              <option value="controls">Controls</option>
+              <option value="drive">Drive team (Junction)</option>
+            </select>
           </div>
-          <div class="settings-field">
-            <label for="newProfileName">New profile</label>
-            <input
-              type="text"
-              id="newProfileName"
-              name="newProfileName"
-              placeholder="e.g. Quals View"
-            />
-          </div>
-          <div class="settings-actions">
-            <button class="settings-action-button" id="saveProfileBtn">Save profile</button>
-            <button class="settings-action-button settings-action-danger" id="deleteProfileBtn">Delete</button>
-          </div>
+          <p class="settings-description" id="pitCrewRoleDescription"></p>
+          <small class="settings-description">Role stays on this tablet; it is not synced to other tablets. Save to apply.</small>
           <div class="settings-section-title settings-subtitle">Display</div>
           <div class="settings-field">
             <label for="portraitMode">Orientation</label>

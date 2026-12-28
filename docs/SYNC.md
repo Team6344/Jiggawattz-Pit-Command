@@ -1,5 +1,10 @@
-# JiggaGrid 1.3.0 — Bluetooth setup and operations
+# JiggaGrid — Bluetooth setup and operations (2.0 Lab Beta 16)
 **Yale Jiggawattz · FRC Team 6344 · Offline pit operations**
+
+**Production:** 1.3.0 remains the stable two-tablet release. Its exact guide
+is available at [the v1.3.0 tag](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/v1.3.0/docs/SYNC.md).
+This development guide describes 2.0.0-beta.16 Lab. Never mix production,
+1.x Lab, or Beta 14 and older devices with Beta 16. Beta 15 can exchange plans with Beta 16; update all tablets for consistent controls.
 
 ## 1. What it does
 
@@ -23,8 +28,9 @@ server, team Wi-Fi hotspot, Google Play requirement, or cloud account.
                 (tested)   (planned) (planned)
 ```
 
-The CJ accepts one authenticated Bluetooth connection at a time; ECs take
-turns, not a continuous mesh. **Stable and physically validated: one CJ
+Beta 14 keeps one authenticated Bluetooth connection per approved EC,
+up to three; the CJ serializes merge transactions rather than closing the
+connection between them. This is a hub-and-spoke topology, not a mesh. **Stable and physically validated: one CJ
 plus one EC (two tablets).** The software permits up to three approved ECs
 (1 CJ + 3 ECs, four tablets total). The multi-EC configuration is expected to
 work, but simultaneous multi-EC use, capacity, range and long-shift power
@@ -33,24 +39,22 @@ on that configuration at an event.
 
 ## 2. Install or update
 
-1. On a computer, download **JiggaGrid-1.3.0.apk** from the
-   [v1.3.0 release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v1.3.0).
-2. If upgrading from production 1.0.0 or 1.1.0, first use **Export backup**
-   and keep the JSON somewhere safe. The package ID is unchanged, so an
-   in-place update with the official signing certificate should retain data.
-3. Enable USB debugging only as required for installation, connect each
-   Android device, accept its ADB authorization, and install the APK:
+Export a backup from the current Lab first if test records matter. Obtain the
+signed **JiggaGrid-Lab-2.0.0-beta.16.apk** from the maintainer. The Lab launcher
+is **JiggaGrid 2 Lab BETA** and displays LAB · BETA inside the app.
+Connect each tablet to the computer, enable USB debugging as needed, and
+accept its ADB authorization.
 
-   ```sh
-   adb devices
-   adb install -r ~/Downloads/JiggaGrid-1.3.0.apk
-   ```
+```sh
+adb devices
+adb install -r ~/Downloads/JiggaGrid-Lab-2.0.0-beta.16.apk
+```
 
-   With two devices connected at once, use `adb -s <serial> install -r ...`
-   to select each. Android Settings → Install unknown apps is another
-   option if sideloading directly. No rooting or Google account is needed.
-4. Open **JiggaGrid** on every tablet. Install the same released version
-   on each tablet before setting up Bluetooth sync. Lab is a separate app; use the same production release on both.
+With two devices connected use `adb -s <serial> install -r ...`. Do not
+uninstall or clear data to update. All v2 Lab tablets must run the same build;
+Beta 16 retains the Beta 15 service UUID, persistent transport and v5 backup. Pairings and data are retained. The local field undo/redo journal is not synced; committed sketches sync normally.
+The v2 package is `org.team6344.pitcommand.lab.v2`. Existing paired devices
+remain paired. Install production 1.3.0 only from the stable release above.
 
 ## 3. Set up Bluetooth once
 
@@ -93,8 +97,7 @@ need to know Bluetooth connection details in routine operation.
 
 ## 4. Everyday operation
 
-- Use either tablet to create and edit matches, tasks, maintenance notes,
-  batteries and other synced pit records. Save changes before leaving a form.
+- Set each tablet’s local pit crew role in Settings (separate from its Bluetooth topology). Drive Team uses Junction; Mechanical, Electrical and Controls use Conduits. Admin can access all tools. Save changes before leaving a form. See [role setup](ROLES.md) and [training](training/README.md).
 - In auto mode, leave the EC open; it will check the CJ and synchronize
   without anyone touching the Sync button.
 - **Check** is the last successful contact/revision check. **Sync** is the
@@ -109,30 +112,32 @@ need to know Bluetooth connection details in routine operation.
 - To disable auto-sync, choose **Sync Settings → Turn auto-sync off** on the
   EC. To stop the CJ, tap **Stop Junction**.
 
-### When does synchronization happen?
+### When does synchronization happen? (Beta 14 experimental)
 
 | Trigger | What happens |
 | --- | --- |
-| EC saves a changed record | A small local revision token changes. The scheduler checks about every 0.8 seconds and waits for a 0.8-second quiet period; normally the EC starts a full merge in roughly 0.8–1.6 seconds, plus Bluetooth transfer time. |
-| CJ saves a changed record | An EC checks the CJ revision approximately every 1.6 seconds when idle and connected. If different, a full merge starts on that connection. |
-| No records changed | A lightweight revision check exchanges no pit record payload; only **Check** updates. |
-| One minute since last full exchange | A full reconciliation is attempted as a safety net, even when unchanged. |
-| User enters text | Auto-sync defers while the input is active to avoid overwriting an in-progress edit. Save and leave the field. |
-| Bluetooth temporarily unavailable | Saved edits stay local. Retry waits increase from 5 seconds up to 60 seconds. Reconnection can therefore take longer than 1.6 seconds. |
-| Conflicting edits | Auto-sync pauses; explicit manual review is required. |
+| EC saves a changed record | The persistent connection worker wakes immediately and requests a full causal merge. |
+| CJ saves a changed record | It sends a revision notice to each approved connected Conduit; each requests a merge on its existing socket. |
+| No records changed | Lightweight heartbeat every seven seconds. No record payload, no repeated Bluetooth reconnect. |
+| One minute since last full exchange | A full reconciliation is attempted even if unchanged. |
+| User enters text or edits a plan | Auto-sync defers while an input/draft is active; saved data remains local. |
+| Connection fails | Socket is closed; reconnect after 2, 4, 8, 16, 32 or 60 seconds, then full reconciliation. |
+| Conflicting edits | Auto-sync pauses; tap Sync for manual conflict review. |
 
-These are target intervals, not guarantees; radio connection time, retries,
-input focus, and competing ECs affect latency. The 1.6-second target is 60% shorter than the original four-second check.
-Verify it on the paired tablets before competition; it may increase radio
-connection frequency and battery use. Error backoff and full reconciliation
-intervals remain unchanged. No tablets receive live updates while JiggaGrid is closed or while
-outside working Bluetooth range.
+The Junction serializes the existing causal exchange across its approved
+Conduits. A busy Junction replies to wait and retry. Heartbeat loss closes
+a stalled idle link; failed exchanges close the link and re-reconcile,
+rather than reusing uncertain buffered messages. These are target times,
+not actual radio latency guarantees. Radio range, active entry, manual
+conflict review and multiple peers affect delivery. No sync occurs while
+the app is closed. Beta 14 requires physical validation; 1.3 production
+remains the accepted stable two-tablet version.
 
 ## 5. What is synchronized?
 
 **Included:** Local event and match records (schedule, match labels,
 alliance details, completion/readiness and sign-off), pit notes, robot tasks,
-battery inventory and status, parts records, and check-ins.
+battery inventory and status, parts records, check-ins and per-match field plans. The field image itself stays local.
 
 **Not synchronized:** Android or JiggaGrid settings, API keys/credentials,
 custom cards, CAD files/models, browser data, or arbitrary tablet files.
@@ -140,12 +145,11 @@ Optional The Blue Alliance data is not fetched through another tablet;
 offline match times/results remain manual. Export/import backup is a
 separate local operation and can change what is synchronized next.
 
-Records have stable IDs and revision history. Edits on different records
-merge without overwriting one another, including when both tablets were
+Records have stable IDs and revision history. Edits on different records or different roles of the same match
+merge without overwriting one another, including when tablets were
 disconnected. Deleted records retain history so stale peers do not silently
-bring them back. Conflicting edits to the same record require a decision:
-there is no silent newest-timestamp-wins behavior. A conflicting upcoming
-match loses sign-off and must be reviewed again. Treat official match queues
+bring them back. Conflicting edits to the same record or same role partition require a decision:
+there is no silent newest-timestamp-wins behavior. The affected upcoming role loses sign-off and final Drive approval must be reviewed again. Normal committed merges refresh the affected cards in-place rather than reloading the full app. Treat official match queues
 and field announcements as authoritative.
 
 ## 6. Recover from a disconnect or conflict
@@ -156,7 +160,7 @@ ON. After its retry, it will merge independent edits from both devices. If
 needed, tap Sync on the EC for a manual exchange. Check both tablets before
 assuming every record is current.
 
-**Conflict:** When the same record was edited independently, the EC shows a
+**Conflict:** When the same record or same role partition was edited independently, the EC shows a
 conflict status and stops automatic exchanges. Tap **Sync** there. Compare
 the two records, choose the correct complete record (**Keep this**, **Keep
 other**), review/apply the choices, and allow the CJ to confirm if prompted.
@@ -184,10 +188,9 @@ records before making significant changes.
 | Device picker shows duplicate names | Use distinct Android Bluetooth names or compare the address suffix shown in JiggaGrid. |
 | Other tablet has incompatible software | Make sure every tablet has the same released JiggaGrid version. |
 
-Tap the sync status text for diagnostics: tablet name/ID, role, Bluetooth
+Tap the sync status text for diagnostics: persistent connection, last full session duration, most recent failure retained after recovery,  tablet name/ID, role, Bluetooth
 availability, remembered partner/approved devices, listener/scheduler state,
-last check, last attempt and error. For stubborn issues, record both
-status rows/error messages and app versions. Do not clear production data
+last check, last attempt and error. If sync stops updating, capture both status rows, recent Check/Sync times, error messages and app versions if practical, then close and reopen both apps and restart Junction/Auto. Do not assume the last successful transfer confirms a new change arrived. Do not clear production data
 without a verified backup.
 
 ## 8. Manual two-tablet mode (1.0 behavior)
@@ -210,7 +213,7 @@ mode; both remain editable.
 - [ ] Keep a manual checklist/backup plan so the pit can operate if sync is
   unavailable.
 
-**Physical validation:** On 2026-12-23 Team 6344 tested two Fire HD 10
+**Historical stable validation:** On 2026-12-23 Team 6344 tested two Fire HD 10
 (2019) tablets running LineageOS 24.0 with independent edits, rapid CJ→EC
 updates, clean configuration with reversed roles, two minutes of
 Bluetooth disconnection, automatic reconnect merging separate edits and
@@ -218,6 +221,8 @@ manual resolution of same-record conflicts. 159 JavaScript tests and 26
 native scheduler assertions pass. Other Android models and full-shift
 endurance are not yet validated. The 1 CJ + 3 EC configuration is supported
 by design, not a tested hardware claim.
+
+During v2 Lab testing on Dec 27, two-tablet role sign-off, CAD loading and sync were exercised. A sync stall required reopening both apps; later refresh improvements were reported better, but sustained reliability and the four-tablet configuration still need physical validation (issue #19).
 
 This is an offline pit aid, not official competition timing, safety or
 inspection equipment. Always follow official field instructions.

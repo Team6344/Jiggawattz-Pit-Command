@@ -4,6 +4,22 @@ import { readString, writeString } from "../core/storage.js";
 
 const KEY = "pitCommand.touchSize.v1";
 let nativePort = null;
+let fullscreen=false;
+let roleStatus="idle";
+export function setNativeRoleStatus(value){
+  const next=["pending","signed","idle"].includes(value)?value:"idle";
+  if(roleStatus===next&&document.documentElement.dataset.roleSignoff===next)return;
+  roleStatus=next;
+  document.documentElement.dataset.roleSignoff=roleStatus;
+  try{nativePort?.postMessage("signoff:"+roleStatus);}catch{/* native display optional */}
+}
+export function wakeNativeSync(){
+  try{nativePort?.postMessage("records:changed");}catch{/* periodic fallback remains */}
+}
+export function setNativeFullscreen(value){
+  fullscreen=Boolean(value);
+  try{nativePort?.postMessage(fullscreen?"fullscreen:on":"fullscreen:off");}catch{/* native layout is optional */}
+}
 const OPTIONS = new Set(["standard", "large", "extra-large"]);
 
 export function normalizeTouchSize(value) {
@@ -28,13 +44,17 @@ export function saveTouchSize(value) {
 }
 
 // Android transfers a message port only to its bundled page. This channel
-// accepts no commands or pit data; it sends just the selected UI preset.
+// accepts UI presentation hints and a local-record-change wake hint only.
 if (window.location.hostname === "appassets.androidplatform.net") {
   window.addEventListener("message", (event) => {
     if (event.data !== "jiggagrid:touch-size" || event.ports.length !== 1) return;
     if (event.source && event.source !== window) return;
     nativePort?.close();
     nativePort = event.ports[0];
+    document.documentElement.dataset.nativeSignoffBorder="true";
     nativePort.postMessage(normalizeTouchSize(document.documentElement.dataset.touchSize));
+    nativePort.postMessage(fullscreen?"fullscreen:on":"fullscreen:off");
+    nativePort.postMessage("signoff:"+roleStatus);
+    wakeNativeSync();
   });
 }

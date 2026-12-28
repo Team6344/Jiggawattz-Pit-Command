@@ -30,7 +30,12 @@ manifest=android/AndroidManifest.xml
 output="android/output/JiggaGrid-$version.apk"
 if [[ "${PIT_LAB_BUILD:-0}" == 1 ]]; then
   # Separate package, launcher and local data for experimental device tests.
-  sed 's/package="org.team6344.pitcommand"/package="org.team6344.pitcommand.lab"/; s/android:label="JiggaGrid"/android:label="JiggaGrid Lab BETA"/; s/android:name=".MainActivity"/android:name="org.team6344.pitcommand.MainActivity"/' "$manifest" > "$work/lab-manifest.xml"
+  case "$version" in
+    *-rc.*) label="JiggaGrid 2 Lab RC";;
+    *-dev.*) label="JiggaGrid 2 Lab DEV";;
+    *) label="JiggaGrid 2 Lab BETA";;
+  esac
+  sed "s/package=\"org.team6344.pitcommand\"/package=\"org.team6344.pitcommand.lab.v2\"/; s/android:label=\"JiggaGrid\"/android:label=\"$label\"/; s/android:name=\".MainActivity\"/android:name=\"org.team6344.pitcommand.MainActivity\"/" "$manifest" > "$work/lab-manifest.xml"
   manifest="$work/lab-manifest.xml"
   output="android/output/JiggaGrid-Lab-$version.apk"
 fi

@@ -16,11 +16,8 @@ import { migrateHiddenList, migrateLayout } from "../core/layoutMigration.js";
 import { detectConfigurableSettings } from "../data/cardCatalog.js";
 import { getCardSettingValues } from "./cardSettings.js";
 import { getData } from "./polling.js";
-import {
-  refreshProfileUI,
-  saveCurrentAsProfile,
-  switchToProfile,
-} from "./profiles.js";
+import { refreshProfileUI } from "./profiles.js";
+import { loadRole, saveRole, ROLES, normalizeRole, canManageMatch } from "../core/pitRoles.js";
 import {
   loadCustomColors,
   setupCustomColorsEditor,
@@ -58,14 +55,22 @@ function registerDeveloperCards() {
   }
 }
 
+function loadRoleField(){
+  const role=loadRole();
+  $("pitCrewRole").value=role;
+  $("pitCrewRoleDescription").textContent=ROLES[role].description;
+  $("pitCrewRoleBadge").textContent=ROLES[role].label;
+}
 function loadEventNameField() {
   const field=$("eventName");
   field.value=getEventName();
+  field.disabled=!canManageMatch(loadRole());
   field.dataset.savedName=field.value;
 }
 
 export function loadSettings() {
   loadEventNameField();
+  loadRoleField();
   $("touchSize").value = loadTouchSize();
   const teamNumber = readString("teamNumber", String(config.teamNumber));
   if (teamNumber) {
@@ -161,10 +166,13 @@ function saveSettings() {
     return false;
   }
   const eventName=$("eventName");
-  if(eventName.value.trim()!==eventName.dataset.savedName&&!setEventName(eventName.value)){
+  if(canManageMatch(loadRole())&&eventName.value.trim()!==eventName.dataset.savedName&&!setEventName(eventName.value)){
     displayMessage("Could not save competition event name.","error");
     return false;
   }
+  loadEventNameField();
+  if(!saveRole($("pitCrewRole").value)){displayMessage("Could not save tablet role.","error");return false;}
+  loadRoleField();
   loadEventNameField();
   config.testMode = testMode;
   config.testDate = testMode ? testDate : "";
@@ -215,6 +223,7 @@ export function setupSettingsListeners() {
     if (panel.style.display !== "flex") {
       $("touchSize").value = loadTouchSize();
       loadEventNameField();
+      loadRoleField();
     }
     panel.style.display = panel.style.display === "flex" ? "none" : "flex";
   });
@@ -234,6 +243,7 @@ export function setupSettingsListeners() {
   window.addEventListener(OPEN_SETTINGS_EVENT, () => {
     $("touchSize").value = loadTouchSize();
     loadEventNameField();
+    loadRoleField();
     panel.style.display = "flex";
   });
   $("resetApplicationBtn")?.addEventListener("click", async (event) => {
@@ -267,30 +277,9 @@ export function setupSettingsListeners() {
     modal.querySelector("#customColorVariable")?.focus();
   });
 
-  $("saveProfileBtn")?.addEventListener("click", () => {
-    const input = $("newProfileName");
-    saveCurrentAsProfile(input.value.trim() || config.activeProfileName || "Default");
-    input.value = "";
+  $("pitCrewRole").addEventListener("change",e=>{
+    $("pitCrewRoleDescription").textContent=ROLES[normalizeRole(e.target.value)].description;
   });
-
-  $("deleteProfileBtn")?.addEventListener("click", () => {
-    const name = $("profileSelect").value;
-    if (name === "Default") {
-      displayMessage("The Default profile can't be deleted.", "error");
-      return;
-    }
-    if (!confirm(`Delete profile "${name}"?`)) return;
-    delete config.layoutProfiles[name];
-    writeString("layoutProfiles", JSON.stringify(config.layoutProfiles));
-    if (config.activeProfileName === name) {
-      config.activeProfileName = "Default";
-      writeString("activeProfileName", "Default");
-    }
-    refreshProfileUI();
-    displayMessage(`Profile "${name}" deleted.`, "message");
-  });
-
-  $("profileSelect")?.addEventListener("change", (event) => switchToProfile(event.target.value));
   $("errorcontainer").addEventListener("click", (event) => {
     if (event.target.classList.contains("error-exit")) event.target.parentElement.remove();
   });

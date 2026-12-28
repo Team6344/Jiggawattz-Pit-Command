@@ -34,13 +34,14 @@ public class MainActivity extends Activity {
     private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
-    private LinearLayout bar;
+    private LinearLayout bar,base;
     private GridLayout toolbar;
     private Button[] toolbarButtons;
     private TextView toolbarStatus;
     private int touchTarget=48;
     private WebMessagePort touchSizePort;
-    private boolean keyboardVisible=false;
+    private String roleBorderState="idle";
+    private boolean keyboardVisible=false, crewFullscreen=false;
     private BluetoothSync bluetoothSync;
     private String pendingExport;
     private ValueCallback<Uri[]> chooser;
@@ -48,7 +49,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
+        base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
         base.setBackgroundColor(Color.rgb(16,19,36));
         // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
         // to the native shell, so the toolbar is not behind the status bar.
@@ -86,6 +87,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){if(touchSizePort!=null){touchSizePort.close();touchSizePort=null;}setRoleBorder("idle");}
             @Override public void onPageFinished(WebView view,String url) {
                 sendNativeLayout();
                 connectTouchSize(url);
@@ -120,7 +122,16 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 chooser=callback;
-                try {startActivityForResult(params.createIntent(),PICK); return true;}
+                try {
+                    if(isModelChooser(params.getAcceptTypes())){
+                        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
+                        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+                        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(pick,PICK);
+                    }else startActivityForResult(params.createIntent(),PICK);
+                    return true;
+                }
                 catch(Exception ex){chooser.onReceiveValue(null); chooser=null; return false;}
             }
         });
@@ -147,8 +158,14 @@ public class MainActivity extends Activity {
     private void setKeyboardVisible(boolean shown) {
         if(keyboardVisible==shown) return;
         keyboardVisible=shown;
-        if(bar!=null) bar.setVisibility(shown?View.GONE:View.VISIBLE);
+        updateBarVisibility();
         sendNativeLayout();
+    }
+
+    private void updateBarVisibility(){if(bar!=null)bar.setVisibility(keyboardVisible||crewFullscreen?View.GONE:View.VISIBLE);}
+    @Override public void onBackPressed(){
+        if(crewFullscreen&&web!=null){crewFullscreen=false;updateBarVisibility();web.evaluateJavascript("if(window.PitCommandCloseFullscreen)window.PitCommandCloseFullscreen()",null);return;}
+        super.onBackPressed();
     }
 
     private void sendNativeLayout() {
@@ -158,8 +175,17 @@ public class MainActivity extends Activity {
         web.post(() -> { if(web!=null) web.evaluateJavascript(script,null); });
     }
 
-    // UI-only message channel, delivered to the bundled, exact origin.
-    // No JavaScript interface, Bluetooth or storage access is exposed.
+    private void setRoleBorder(String state){
+        if(base==null||roleBorderState.equals(state))return;
+        roleBorderState=state;
+        int color="signed".equals(state)?Color.rgb(54,212,106):"pending".equals(state)?Color.rgb(244,119,33):Color.TRANSPARENT;
+        if(color==Color.TRANSPARENT){base.setForeground(null);return;}
+        GradientDrawable border=new GradientDrawable();border.setColor(Color.TRANSPARENT);border.setStroke(dp(6),color);
+        base.setForeground(border);
+    }
+    // Message channel delivered to the bundled, exact origin. The wake hint
+    // only asks the existing scheduler to inspect saved revisions; it cannot
+    // enable sync, change peers, bypass backoff or supply records.
     private void connectTouchSize(String url) {
         if(!url.startsWith(ROOT))return;
         if(touchSizePort!=null)touchSizePort.close();
@@ -169,6 +195,9 @@ public class MainActivity extends Activity {
             @Override public void onMessage(WebMessagePort port,WebMessage message){
                 if(port!=touchSizePort)return;
                 String size=message.getData();
+                if("records:changed".equals(size)){if(bluetoothSync!=null)bluetoothSync.wakeForLocalChange();return;}
+                if("signoff:pending".equals(size)||"signoff:signed".equals(size)||"signoff:idle".equals(size)){setRoleBorder(size.substring(8));return;}
+                if("fullscreen:on".equals(size)||"fullscreen:off".equals(size)){crewFullscreen="fullscreen:on".equals(size);updateBarVisibility();return;}
                 int target="extra-large".equals(size)?64:"large".equals(size)?56:"standard".equals(size)?48:0;
                 if(target!=0&&target!=touchTarget){touchTarget=target;layoutToolbar();}
             }
@@ -241,6 +270,7 @@ public class MainActivity extends Activity {
         if(p.endsWith(".html"))return "text/html";
         if(p.endsWith(".json")||p.endsWith(".gltf")||p.endsWith(".webmanifest"))return "application/json";
         if(p.endsWith(".svg"))return "image/svg+xml";
+        if(p.endsWith(".webp"))return "image/webp";
         if(p.endsWith(".wasm"))return "application/wasm";
         if(p.endsWith(".woff2"))return "font/woff2";
         if(p.endsWith(".glb"))return "model/gltf-binary";
@@ -270,6 +300,13 @@ public class MainActivity extends Activity {
                 startActivityForResult(i,BATTERY_EXPORT);
             } catch(Exception e){pendingExport=null;toast("Could not prepare battery history CSV");}
         });
+    }
+    private static boolean isModelChooser(String[] acceptTypes){
+        if(acceptTypes!=null)for(String type:acceptTypes){
+            String t=type==null?"":type.toLowerCase(java.util.Locale.ROOT);
+            if(t.contains("gltf")||t.contains("glb")||t.contains("urdf"))return true;
+        }
+        return false;
     }
     private static boolean isScheduleChooser(String[] acceptTypes){
         if(acceptTypes!=null)for(String type:acceptTypes){
@@ -322,7 +359,14 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==SCHEDULE_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)readSchedule(data.getData());return;}
-        if(request==PICK && chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data)); chooser=null; return;}
+        if(request==PICK && chooser!=null){
+            Uri[] selected=null;
+            if(result==RESULT_OK&&data!=null&&data.getClipData()!=null){
+                android.content.ClipData clips=data.getClipData();selected=new Uri[clips.getItemCount()];
+                for(int i=0;i<selected.length;i++)selected[i]=clips.getItemAt(i).getUri();
+            }else selected=WebChromeClient.FileChooserParams.parseResult(result,data);
+            chooser.onReceiveValue(selected);chooser=null;return;
+        }
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();
         try{
