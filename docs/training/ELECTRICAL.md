@@ -1,6 +1,8 @@
 # Electrical — quick reference
 **JiggaGrid 2.0.0 · Team 6344 · Pit crew reference**
 
+[See this role in the actual stable UI](../SCREENSHOTS.md#electrical) (fictional practice data).
+
 **Your responsibility:** electrical inspection, battery rotation and real
 voltage readings. Follow team electrical safety and battery handling procedures.
 

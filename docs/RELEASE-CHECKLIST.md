@@ -17,7 +17,7 @@ Exact matching source, APK and checksums accompany the release. Prior 1.3.0 and 
 - [ ] Keep an authorized backup of old records. Start a fresh 2.0 event; do not copy/restore 1.3 peer journals. Migration is not a requirement for this release.
 - [ ] Ensure only one Junction; pair and approve intended Conduits. Confirm same app version and matching time zones; use correct local role on each.
 - [ ] Import fictional schedule only on Junction. Verify all peers see the same queue. Confirm that duplicate and excessive imports are rejected.
-- [ ] Run three practice matches with actual role sign-offs, starting/ending voltage workflow, field plan and match advancement. Review the [training guide](training/README.md).
+- [ ] Run three practice matches with actual role sign-offs, starting/ending voltage workflow, field plan and match advancement. Review the [training guide](training/README.md) and [illustrated stable workflow](SCREENSHOTS.md).
 - [ ] Disconnect one Conduit; make independent edits; reconnect and verify exact records arrive. Test competing edits and mentor conflict review.
 - [ ] Test three simultaneous Conduits for one Junction: overlapping role edits, all peers receive final approval, battery return arrives and old plans stay read-only. Test screen awake, range, power, app restart, and recovery throughout an extended shift.
 - [ ] Export backup and CSV and restore the practice backup into an isolated empty test instance, not over live records. Confirm readings, signatures, match plan and station assignments. Copy field images/CAD separately.

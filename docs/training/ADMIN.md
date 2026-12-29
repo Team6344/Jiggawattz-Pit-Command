@@ -1,6 +1,8 @@
 # Admin / mentor — setup and supervision
 **JiggaGrid 2.0.0 · Team 6344 · Pit crew reference**
 
+[See this role in the actual stable UI](../SCREENSHOTS.md#role-selection-and-administration) (fictional practice data).
+
 Admin sees all role tools and can complete/sign every role. It is a local
 workflow selector, not a password or permission system. Restrict role changes
 through team practice and mentor supervision. Do not use it to fabricate

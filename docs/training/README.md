@@ -3,6 +3,8 @@
 
 Use this guide to train the crew before competition. The current release is 2.0.0. A coach should approve procedures and test the four-tablet configuration before relying on it at competition.
 
+Read the [v2.0.0 visual walkthrough](../SCREENSHOTS.md) before the rehearsal. Its actual stable UI screenshots use fictional practice records and a simulated Junction authority signal, not live Bluetooth.
+
 ## The operating model
 
 Mechanical, Electrical and Controls each inspect their own work, check their
@@ -75,7 +77,7 @@ See the [printable workflow chart](../WORKFLOW.md) for the entire role sequence.
 Do not mark a task complete just to turn the border green. Read the pending
 roles in Event Desk; confirm each tablet shows the same match. If sync stalls,
 save and exit any editable field, verify Junction ready and Conduit Auto ON,
-capture diagnostics if practical, then close/reopen both apps. Use the manual
+capture diagnostics via **More → Sync details** if practical, then close/reopen both apps. If stable Junction reports unavailable, manually Start Junction again. Use the manual
 pit checklist if the app or radio is unavailable. Follow mentor/FTA and
 official event instructions; JiggaGrid does not replace inspections, safety
 procedures or official match timing.

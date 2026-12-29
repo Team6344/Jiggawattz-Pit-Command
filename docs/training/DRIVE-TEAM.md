@@ -1,6 +1,8 @@
 # Drive Team — final approval quick reference
 **JiggaGrid 2.0.0 · Team 6344 · Pit crew reference**
 
+[See this role in the actual stable UI](../SCREENSHOTS.md#drive-team-and-match-completion) (fictional practice data).
+
 **Your responsibility:** Central Junction is the hub; Drive Team gives the
 last approval before the match and advances the match afterward.
 

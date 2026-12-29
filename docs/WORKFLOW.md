@@ -4,6 +4,8 @@
 
 ![Pit crew workflow flowchart](assets/pit-workflow.svg)
 
+Use the [illustrated stable 2.0.0 walkthrough](SCREENSHOTS.md) alongside this chart for actual role screenshots and initials prompts.
+
 1. **Setup once:** configure a single Junction, import the queue and register batteries, approve/sync Conduits and verify match labels.
 2. **Parallel role checks:** Mechanical, Electrical and Controls complete their actual tasks and sign with initials. Drive reviews the field, starting position and auton.
 3. **Final approval:** Drive at Junction verifies all three required signatures, its two completed checks and the battery prerequisite. If a check changes or is missing, correct and re-sign before final approval.

@@ -77,7 +77,7 @@ Native Android dialogs and system controls follow Android display settings.
 
 Preferences are local to the device and not part of a profile, Bluetooth
 exchange or pit backup. Existing data, Bluetooth roles and pairing are
-unchanged. Test future Lab APKs first, separately from stable 1.3.0. Check
+unchanged. Test future Lab APKs first, separately from stable 2.0.0. Check
 all three sizes, rotation, keyboard entry, long battery names, sync toolbar,
 readiness sign-off, match removal cancellation, and save/reopen on each
 10-inch tablet before promoting to stable.
@@ -181,7 +181,9 @@ and refuses a stable version with that Lab flag. The manifest and package.json
 versions must agree. Lab and production remain separate package IDs and Bluetooth
 service UUIDs; install the same accepted build on both test tablets.
 
-### Match completion reminder
+### Match completion reminder (legacy Admin-only workflow)
+
+The following describes the historical single-crew Admin flow. In normal split-crew 2.0.0 operation, Electrical records the ending voltage in Batteries before Drive Team can advance. See the [current role workflow](ROLES.md) and [visual walkthrough](SCREENSHOTS.md).
 
 A Ready battery without a saved measured starting voltage cannot be selected.
 Measure it in Batteries before assigning. After the match, either save the

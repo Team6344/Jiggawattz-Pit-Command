@@ -79,7 +79,7 @@ other empty avoids independently creating duplicate match labels.
    **Junction ready · 1/3 approved** for one approved EC.
 
 Keep the CJ powered and JiggaGrid open. Leaving the foreground stops the
-listener. Return to JiggaGrid and tap **Start Junction** again if paused.
+listener. In stable 2.0.0, an Android listener open/accept failure can also stop Junction; dismiss the error and tap **Start Junction** again. The listener does not restart automatically in this version. Never assume the Conduit is current until records are verified.
 
 ### Energy Conduit
 
@@ -111,7 +111,7 @@ need to know Bluetooth connection details in routine operation.
   button may temporarily show **Cancel sync**.
 - Use **Sync Settings → View Junction sync history** for per-device last
   successful exchange. When the Junction is running, use **Sync Settings →
-  Sync history**. Tap the status row for Bluetooth sync details.
+  Sync history**. Open **More → Sync details** for Bluetooth diagnostics.
 - To disable auto-sync, choose **Sync Settings → Turn auto-sync off** on the
   EC. To stop the CJ, tap **Stop Junction**.
 
@@ -126,6 +126,8 @@ need to know Bluetooth connection details in routine operation.
 | User enters text or edits a plan | Auto-sync defers while an input/draft is active; saved data remains local. |
 | Connection fails | Socket is closed; reconnect after 2, 4, 8, 16, 32 or 60 seconds, then full reconciliation. |
 | Conflicting edits | Auto-sync pauses; tap Sync for manual conflict review. |
+
+The [illustrated role workflow](SCREENSHOTS.md) uses real stable web-view captures with fictional records; Android pairing dialogs and live radio status are not depicted.
 
 The Junction serializes the existing causal exchange across its approved
 Conduits. A busy Junction replies to wait and retry. Heartbeat loss closes
@@ -179,7 +181,7 @@ records before making significant changes.
 | Symptom | Check or fix |
 | --- | --- |
 | Role says TABLET A/B | The original manual pair mode was selected. Open Sync Settings and choose the CJ/EC role instead. |
-| CJ says Junction paused | Tap Start Junction. Keep the app in the foreground. |
+| CJ says Junction paused or Junction unavailable | Dismiss any failure dialog; tap Start Junction again. Keep the app in the foreground. |
 | EC says Auto OFF | Sync Settings → Turn auto-sync on → Enable. |
 | No approved tablet | Pair in Android first, then approve it in the CJ app. |
 | Waiting for editing to finish | Save/complete the edit and leave the input field. |
@@ -189,7 +191,7 @@ records before making significant changes.
 | Device picker shows duplicate names | Use distinct Android Bluetooth names or compare the address suffix shown in JiggaGrid. |
 | Other tablet has incompatible software | Make sure every tablet has the same released JiggaGrid version. |
 
-Tap the sync status text for diagnostics: persistent connection, last full session duration, most recent failure retained after recovery,  tablet name/ID, role, Bluetooth
+Open **More → Sync details** for diagnostics: persistent connection, last full session duration, most recent failure retained after recovery,  tablet name/ID, role, Bluetooth
 availability, remembered partner/approved devices, listener/scheduler state,
 last check, last attempt and error. If sync stops updating, capture both status rows, recent Check/Sync times, error messages and app versions if practical, then close and reopen both apps and restart Junction/Auto. Do not assume the last successful transfer confirms a new change arrived. Do not clear production data
 without a verified backup.

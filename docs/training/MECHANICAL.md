@@ -1,6 +1,8 @@
 # Mechanical — quick reference
 **JiggaGrid 2.0.0 · Team 6344 · Pit crew reference**
 
+[See this role in the actual stable UI](../SCREENSHOTS.md#mechanical) (fictional practice data).
+
 **Your responsibility:** robot mechanical condition, bumpers, correct bumper
 color and guarding. Your signature tells Drive Team your work has been checked.
 
