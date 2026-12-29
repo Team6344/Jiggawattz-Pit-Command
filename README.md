@@ -47,7 +47,15 @@ event rules and keep a manual backup checklist.
 · [Deployment checklist](docs/RELEASE-CHECKLIST.md)
 · [Developer guide](docs/DEVELOPMENT.md)
 · [Wiki](https://github.com/Team6344/Jiggawattz-Pit-Command/wiki).
-Stable 1.3 release remains in Git history.
+Stable 1.3 release remains in Git history. This README describes the 2.0.0 stable runtime; 2.1 Lab candidates are separate test packages.
+
+## Visual walkthrough
+
+The [illustrated v2.0.0 workflow](docs/SCREENSHOTS.md) shows the five role workspaces, automatic initials prompts, battery assignment, field strategy, final approval and match completion. These are real captures of the released web-view UI with fictional practice data, not physical Bluetooth tests.
+
+| Drive Team ready | Full-screen field strategy |
+| :---: | :---: |
+| [![Drive Team readiness](docs/media/v2.0.0/09-drive-ready.webp)](docs/media/v2.0.0/09-drive-ready.webp) | [![Field planner](docs/media/v2.0.0/08-field-planner.webp)](docs/media/v2.0.0/08-field-planner.webp) |
 
 ## Android features
 

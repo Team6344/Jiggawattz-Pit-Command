@@ -16,6 +16,8 @@ Choose **Settings → Pit crew role → Save**. This role is specific to the tab
 
 Role selection is a workflow aid, **not authentication or access control**. Anyone with Settings access can choose Admin. Initials record a confirmation, not an authenticated identity. Mentors supervise tablet roles.
 
+The [visual walkthrough](SCREENSHOTS.md) illustrates each role, the automatic initials prompt, pending/green borders and final Drive approval using the actual stable web-view UI.
+
 ## Seven actual tasks
 
 Four upper Event Desk indicators are automatic and are not extra taps:

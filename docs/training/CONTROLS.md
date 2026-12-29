@@ -1,6 +1,8 @@
 # Controls — quick reference
 **JiggaGrid 2.0.0 · Team 6344 · Pit crew reference**
 
+[See this role in the actual stable UI](../SCREENSHOTS.md#controls) (fictional practice data).
+
 **Your responsibility:** software and controls readiness, drive test and review
 of programming changes. Keep the Drive Team informed about the chosen
 autonomous routine and any change affecting operation.
