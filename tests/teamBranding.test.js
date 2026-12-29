@@ -18,6 +18,28 @@ describe("Team 6344 branding", () => {
     }
   });
 
+  it("overlays the suite LAB ribbon only on the separate Lab Android build", () => {
+    const script = source("android/build.sh");
+    const base = source("android/res/drawable/ic_launcher.xml");
+    expect(base).not.toContain("lab_ribbon");
+    expect(script).toContain("org.team6344.pitcommand.lab.v2");
+    expect(script).toContain('label="JiggaGrid Lab"');
+    expect(script.indexOf('resources="$work/lab-res"')).toBeGreaterThan(script.indexOf('if [[ "${PIT_LAB_BUILD:-0}" == 1 ]]'));
+    expect(script).toContain('cp -a android/res/. "$resources/"');
+    expect(script).toContain('cp -a android/res-lab/. "$resources/"');
+    expect(script).toContain('compile --dir "$resources"');
+    expect(source("android/res-lab/drawable/ic_launcher.xml")).toContain("@drawable/lab_ribbon_legacy");
+    expect(source("android/res-lab/drawable-v26/ic_launcher.xml")).toContain("@drawable/lab_launcher_foreground");
+    expect(source("android/res-lab/drawable/lab_launcher_foreground.xml")).toContain("@drawable/lab_ribbon_adaptive");
+    for (const kind of ["adaptive", "legacy"]) {
+      const ribbon = source(`android/res-lab/drawable/lab_ribbon_${kind}.xml`);
+      expect(ribbon).toContain("#F47721");
+      expect(ribbon).toContain("#181554");
+    }
+    const mark = readFileSync("android/res-lab/drawable-nodpi/team_logo_adaptive.png");
+    expect(mark.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  });
+
   it("shares the navy/orange palette between the app and color reset", () => {
     const css = source("src/styles/main.css");
     const reset = source("src/app/customColors.js");

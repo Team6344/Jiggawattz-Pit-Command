@@ -1,6 +1,6 @@
 # JiggaGrid — developer and testing guide
 
-This guide is for contributors testing 2.0.0-beta.16. Stable 1.3.0 remains unchanged. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
+This guide is for contributors testing the 2.1 Lab channel, including Beta 6. Stable 2.0.0 remains unchanged; earlier sections retain historical beta details. Current student workflow is in [ROLES.md](ROLES.md) and [training](training/README.md). For installation and
 competition use, see [Bluetooth setup and operations](SYNC.md).
 
 ## Isolated test build: JiggaGrid Lab
@@ -20,7 +20,7 @@ signing key as described in the [build instructions](../README.md):
 PIT_LAB_BUILD=1 ./android/build.sh
 ```
 
-Use the same Lab signing certificate for updates. Install the resulting APK
+Starting with 2.1 Beta 6 the resource overlay at `android/res-lab` adds the orange LAB ribbon only to Lab builds; production uses the untouched `android/res` icon. The launcher name is **JiggaGrid Lab**. Use the same Lab signing certificate for updates. Install the resulting APK
 on each test device, one at a time. Fictional records are recommended for
 all development tests. If moving test records to production is intentional,
 export a JSON backup and import it only after protecting existing production

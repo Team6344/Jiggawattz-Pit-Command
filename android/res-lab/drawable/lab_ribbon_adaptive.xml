@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Full-width LAB band; lettering lies within the adaptive icon safe zone. -->
+    <path android:fillColor="#F47721" android:pathData="M0,69 H108 V108 H0 Z"/>
+    <path android:fillColor="#181554"
+        android:pathData="M38,71 H40.5 V80 H46 V82 H38 Z
+            M47,82 L50.5,71 H54 L57.5,82 H54.7 L54,79.7 H50.3 L49.5,82 Z
+            M51,77.5 H53.3 L52.2,73.6 Z
+            M59,71 H65 Q69,71 69,74 Q69,76 67,76.4 Q70,77 70,79 Q70,82 65.5,82 H59 Z
+            M61.5,73 H65 Q66.5,73 66.5,74.2 Q66.5,75.4 65,75.4 H61.5 Z
+            M61.5,77.4 H65.3 Q67.4,77.4 67.4,78.8 Q67.4,80 65.3,80 H61.5 Z"
+        android:fillType="evenOdd"/>
+</vector>

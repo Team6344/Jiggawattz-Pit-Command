@@ -27,21 +27,28 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/dex" "$work/assets/www" android/output
 manifest=android/AndroidManifest.xml
+resources=android/res
 output="android/output/JiggaGrid-$version.apk"
 if [[ "${PIT_LAB_BUILD:-0}" == 1 ]]; then
   # Separate package, launcher and local data for experimental device tests.
   case "$version" in
-    *-rc.*) label="JiggaGrid 2 Lab RC";;
-    *-dev.*) label="JiggaGrid 2 Lab DEV";;
-    *) label="JiggaGrid 2 Lab BETA";;
+    *-rc.*) label="JiggaGrid RC Lab";;
+    *-dev.*) label="JiggaGrid DEV Lab";;
+    *) label="JiggaGrid Lab";;
   esac
-  sed "s/package=\"org.team6344.pitcommand\"/package=\"org.team6344.pitcommand.lab.v2\"/; s/android:label=\"JiggaGrid\"/android:label=\"$label\"/; s/android:name=\".MainActivity\"/android:name=\"org.team6344.pitcommand.MainActivity\"/" "$manifest" > "$work/lab-manifest.xml"
+  sed "s/package=\"org.team6344.pitcommand\"/package=\"org.team6344.pitcommand.lab.v2\"/; s/android:label=\"JiggaGrid\"/android:label=\"$label\" android:roundIcon=\"@drawable\/ic_launcher\"/; s/android:name=\".MainActivity\"/android:name=\"org.team6344.pitcommand.MainActivity\"/" "$manifest" > "$work/lab-manifest.xml"
   manifest="$work/lab-manifest.xml"
   output="android/output/JiggaGrid-Lab-$version.apk"
+  # Only Lab builds overlay the conspicuous suite LAB launcher. Keep the
+  # unmarked production resources intact for stable builds.
+  resources="$work/lab-res"
+  mkdir -p "$resources"
+  cp -a android/res/. "$resources/"
+  cp -a android/res-lab/. "$resources/"
 fi
 cp -a dist/. "$work/assets/www/"
 cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.txt AUDIO_PROVENANCE.md "$work/assets/www/"
-"$BUILD_TOOLS/aapt2" compile --dir android/res -o "$work/res.zip"
+"$BUILD_TOOLS/aapt2" compile --dir "$resources" -o "$work/res.zip"
 "$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest "$manifest" -A "$work/assets" -o "$work/unsigned.apk" "$work/res.zip"
 find android/src -name '*.java' > "$work/sources.txt"
 if command -v javac >/dev/null; then

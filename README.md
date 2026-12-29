@@ -13,6 +13,10 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
+## JiggaGrid 2.1.0-beta.6
+
+The separate Android Lab launcher now uses the same orange LAB ribbon and navy lettering as JiggaPlan, with the existing Team 6344 logo and launcher name **JiggaGrid Lab**. This replaces the ambiguous launcher image without changing the Lab package, signing key, data, or Bluetooth transport. The production icon and package remain untouched. Existing 2.1 Lab installations signed with the Beta 4/5 key can update in place. Update all Lab tablets together and test physical launcher appearance, listener recovery, and multi-tablet endurance.
+
 ## JiggaGrid 2.1.0-beta.5
 
 Junction listener recovery only. The existing manually started foreground Junction reopens failed RFCOMM listening sockets after 2, 4, 8, then 15 seconds (capped). Healthy connected Conduits and causal records remain intact when Android allows their sockets to survive. Manual Stop and app background cancel pending retries; rejected peer setup is isolated. Junction status and connection CSV show listener attempts/readiness/retries and last listener error. No new wire protocol or record format; signed with the same Beta 4 Lab key. Physical out-of-range/listener failure and multi-tablet endurance remain release gates.
@@ -60,8 +64,7 @@ event rules and keep a manual backup checklist.
 · [Training](docs/training/README.md)
 · [Bluetooth setup](docs/SYNC.md)
 · [Developer guide](docs/DEVELOPMENT.md).
-The Beta 16 guides describe the same workflow; finalized 2.0 guides follow
-on the development branch. Stable 1.3 release remains in Git history.
+The workflow guides include the earlier 2.0 beta history. The stable 2.0.0 user guides remain on the stable branch; Lab 2.1 source and prereleases are separate.
 
 ## Android features
 
