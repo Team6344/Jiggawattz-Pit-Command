@@ -11,6 +11,7 @@ An offline-first pit operations app for FIRST Robotics Competition, built by
 
 [Download JiggaGrid 2.0.0](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v2.0.0) ·
 [User guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/USER-GUIDE.md) ·
+[Visual workflow](docs/SCREENSHOTS.md) ·
 [Wiki](https://github.com/Team6344/Jiggawattz-Pit-Command/wiki) ·
 [Report a problem](https://github.com/Team6344/Jiggawattz-Pit-Command/issues)
 
@@ -52,7 +53,8 @@ The **Central Junction Tablet (CJ)** is Drive Team's hub. Up to three
 
 Saved changes trigger sync; idle links use a seven-second heartbeat and
 one-minute full reconciliation. Conflicts require explicit review rather
-than silently overwriting another role's work.
+than silently overwriting another role's work. If the listener stops or the
+app leaves the foreground, v2.0.0 requires the team to tap **Start Junction** again.
 
 **Physical testing during v2 Lab: two tablets.** One Junction plus three
 simultaneous Conduits remains to be validated on real hardware. Check current
@@ -63,11 +65,12 @@ FIRST event rules before enabling Bluetooth at competition.
 1. [Download the signed 2.0.0 APK, matching source and checksums](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v2.0.0)
    (Android 9 or newer). Use fresh event data; older 1.3 peer journals are not automatically migrated.
 2. Install the same production version on each tablet and pair them in Android.
-3. Open Sync Settings, configure one Junction, approve known Conduits and enable Auto.
-4. Set the local pit-crew role on each tablet; import a schedule only on Junction and sync.
-5. Train the crew and rehearse with practice data before competition.
+3. Open **Sync Settings**, configure one Central Junction, approve its known Conduits, and tap **Start Junction**. On each Conduit, select the paired Junction and enable Auto if permitted. Keep the apps in the foreground.
+4. In **Settings → Pit crew role → Save**, select Drive Team on the Junction and the appropriate role on each Conduit; import a schedule only on Junction and verify it reaches the others.
+5. Use the [visual walkthrough](docs/SCREENSHOTS.md) and [role training guides](https://github.com/Team6344/Jiggawattz-Pit-Command/tree/development/docs/training) to rehearse before competition. Keep the manual checklist as fallback.
 
 ### Documentation
+- [Visual walkthrough: all five roles, initials, battery, field plan and final approval](docs/SCREENSHOTS.md)
 - [User guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/USER-GUIDE.md) and [Bluetooth setup](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/SYNC.md)
 - [Role workflow](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/ROLES.md) and [match flowchart](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/WORKFLOW.md)
 - [Coach-led training and printable role references](https://github.com/Team6344/Jiggawattz-Pit-Command/tree/development/docs/training)
@@ -88,12 +91,16 @@ for reference.
 Made by FRC Team 6344, Yale Jiggawattz, for teams that want to spend less
 time managing their pit and more time building robots.
 
-## Historical tablet screenshots
+## Version 2.0.0 role workspaces
 
-Historical screenshots of JiggaGrid 1.1.0 running on a Fire HD 10 tablet with
-example pit records. The Energy Conduit status bar shows automatic Bluetooth
-sync while the app operates offline. Click any screenshot for a larger view.
+The screenshots below are **actual v2.0.0 stable web-view UI captures** rendered at a 1280×800 tablet viewport using fictional practice records. They are not screenshots of live Bluetooth, Android permission prompts or a real competition. Orange means pending; green means the selected role has signed valid checks (Drive green means final readiness). The native Android toolbar is not part of this web-view capture.
 
-| Next match & readiness | Student sign-off & match queue | Battery tracking |
+| Admin / mentor | Mechanical | Electrical |
 | :---: | :---: | :---: |
-| <a href="docs/media/jiggagrid-match-readiness.png"><img src="docs/media/jiggagrid-match-readiness.png" alt="Next match Q12, alliance details, and robot readiness progress" width="290"></a> | <a href="docs/media/jiggagrid-signoff-queue.png"><img src="docs/media/jiggagrid-signoff-queue.png" alt="Robot readiness checklist, sign-off and match queue" width="290"></a> | <a href="docs/media/jiggagrid-batteries.png"><img src="docs/media/jiggagrid-batteries.png" alt="Battery manager with voltage, cycle count and battery status" width="290"></a> |
+| <a href="docs/media/v2.0.0/01-admin.webp"><img src="docs/media/v2.0.0/01-admin.webp" alt="Admin Event Desk and all workspaces" width="300"></a> | <a href="docs/media/v2.0.0/04-mechanical-signed.webp"><img src="docs/media/v2.0.0/04-mechanical-signed.webp" alt="Mechanical green sign-off" width="300"></a> | <a href="docs/media/v2.0.0/05-electrical.webp"><img src="docs/media/v2.0.0/05-electrical.webp" alt="Electrical battery assignment and sign-off" width="300"></a> |
+
+| Controls | Drive Team | Field planner |
+| :---: | :---: | :---: |
+| <a href="docs/media/v2.0.0/07-controls.webp"><img src="docs/media/v2.0.0/07-controls.webp" alt="Controls programming-change workspace" width="300"></a> | <a href="docs/media/v2.0.0/09-drive-ready.webp"><img src="docs/media/v2.0.0/09-drive-ready.webp" alt="Drive Team final green robot readiness" width="300"></a> | <a href="docs/media/v2.0.0/08-field-planner.webp"><img src="docs/media/v2.0.0/08-field-planner.webp" alt="Full-screen field strategy with alliance and opponent robot plans" width="300"></a> |
+
+[See the full illustrated workflow](docs/SCREENSHOTS.md), including role selection, initials prompts, 3D model, Drive waiting for prerequisites, final approval and advancing to the next match.
