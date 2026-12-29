@@ -27,8 +27,9 @@ public final class PersistentCadenceTest {
     // concurrent writers and close. Not a physical Bluetooth test.
     PipedInputStream ai=new PipedInputStream(65536),bi=new PipedInputStream(65536);
     PipedOutputStream ao=new PipedOutputStream(bi),bo=new PipedOutputStream(ai);
+    List<Long> metered=Collections.synchronizedList(new ArrayList<>());
     List<String> controls=Collections.synchronizedList(new ArrayList<>());
-    PersistentWire a=new PersistentWire(ai,ao,()->{ai.close();ao.close();},raw->{if(raw.startsWith("C:")){controls.add(raw);return true;}return false;});
+    PersistentWire a=new PersistentWire(ai,ao,()->{ai.close();ao.close();},raw->{if(raw.startsWith("C:")){controls.add(raw);return true;}return false;},(tx,raw,bytes)->{if(!tx)metered.add(bytes);});
     PersistentWire b=new PersistentWire(bi,bo,()->{bi.close();bo.close();},raw->false);
     a.start();b.start();
     try{
@@ -36,6 +37,7 @@ public final class PersistentCadenceTest {
       expect(a.receive(2000).equals("snapshot"),"ignore interleaved notice and local wake");
       expect(a.receive(2000).equals("applied"),"ordered transaction frames");
       expect(controls.contains("C:notice"),"control delivered unchanged");
+      expect(metered.equals(Arrays.asList(12L,12L,11L)),"complete wire bytes include four-byte prefix");
       // PipedInputStream treats a dead last writer as a broken pipe.
       // Keep both test writers alive until all frames have been read.
       CountDownLatch finish=new CountDownLatch(1);

@@ -42,6 +42,7 @@ final class BluetoothSync {
     private final Button syncButton;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final SyncCadence cadence=new SyncCadence();
+    private final ConnectionDiagnostics connectionLog=new ConnectionDiagnostics();
     private final JunctionClock junctionClock=new JunctionClock();
     private volatile Session running;
     private volatile HubLoop hub;
@@ -68,7 +69,7 @@ final class BluetoothSync {
     }
     private SharedPreferences prefs(){return activity.getPreferences(Context.MODE_PRIVATE);}
     private UUID service(){return activity.getPackageName().endsWith(".lab.v2")?LAB_SERVICE:SERVICE;}
-    private boolean hubMode(){return prefs().getBoolean("peerHubMode",false);}
+    boolean hubMode(){return prefs().getBoolean("peerHubMode",false);}
     private boolean autoMode(){return !hubMode()&&prefs().getBoolean("peerSpoke",false)&&prefs().getBoolean("peerAuto",false);}
     private Set<String> approved(){return new HashSet<>(prefs().getStringSet("peerHubApproved",Collections.emptySet()));}
     private boolean spokeMode(){return !hubMode()&&prefs().getBoolean("peerSpoke",false);}
@@ -128,7 +129,7 @@ final class BluetoothSync {
         String text;
         if(hubMode()){
             syncButton.setText(hub==null?"Start Junction":hub.stopped?"Stopping Junction…":"Stop Junction");
-            text=hub==null?"Junction paused":hub.stopped?"Junction stopping":hub.active!=null?"Junction syncing":hub.listener==null?"Junction starting":"Junction ready";
+            text=hub==null?"Junction paused":hub.stopped?"Junction stopping":hub.listener.retrying()?hub.listenerHint():hub.active!=null?"Junction syncing":!hub.listener.listening()?"Junction starting":"Junction ready";
             text+=" · "+approved().size()+"/3 approved"+(hub!=null?" · "+hub.connectedCount()+" connected":"");
             if(!stateHint.isEmpty())text+=" · "+stateHint;
         }else{
@@ -147,7 +148,8 @@ final class BluetoothSync {
         try{BluetoothAdapter a=adapter();if(a!=null)bluetooth=!permitted()?"Permission needed":a.isEnabled()?"On":"Off";}catch(SecurityException ignored){}
         String details="This tablet: "+localName()+" #"+localId+"\nRole: "+role()+"\nBluetooth: "+bluetooth+"\n";
         if(hubMode()){
-            details+="Listener: "+(hub==null?"Stopped":hub.stopped?"Stopping":hub.listener==null?"Starting":"Ready")+"\nApproved: "+approved().size()+"\n";
+            details+="Listener: "+(hub==null?"Stopped":hub.stopped?"Stopping":hub.listener.retrying()?hub.listenerHint():hub.listener.listening()?"Ready":"Starting")+"\nApproved: "+approved().size()+"\n";
+            details+=connectionLog.listenerSummary(SystemClock.elapsedRealtime())+"\n";
             try{BluetoothAdapter a=adapter();if(a!=null&&permitted())for(BluetoothDevice d:bonded(a))if(approved().contains(d.getAddress()))details+=label(d)+" · "+syncTime(prefs().getLong("peerLast:"+d.getAddress(),0))+"\n";}catch(SecurityException ignored){}
         }else details+="Partner: "+peerName()+"\nAutomatic sync: "+(autoMode()?"Enabled":"Disabled")+"\nScheduler: "+pollHint+"\n";
         details+=clockDetails()+"\n";
@@ -192,8 +194,8 @@ final class BluetoothSync {
             if(configure){
                 if(hub!=null){
                     new AlertDialog.Builder(activity).setTitle("Central Junction running")
-                        .setMessage("The Central Junction remains available while viewing sync history. Stop it to change approved Energy Conduit Tablets.\n\n"+clockDetails())
-                        .setPositiveButton("Sync history",(d,w)->showHistory(a))
+                        .setMessage("The Central Junction remains available while viewing connection activity. Stop it to change approved Energy Conduit Tablets.\n\n"+clockDetails())
+                        .setPositiveButton("Connection test / log",(d,w)->showConnectionTest())
                         .setNeutralButton("Stop Junction",(d,w)->stopHub()).setNegativeButton("Close",null).show();
                     return;
                 }
@@ -212,7 +214,7 @@ final class BluetoothSync {
     }
     private void setup(BluetoothAdapter a){
         String auto=autoMode()?"Turn auto-sync off":"Turn auto-sync on";
-        CharSequence[] choices={"Manual two-tablet sync","Set up Central Junction Tablet","Set up Energy Conduit Tablet",auto,"View Junction sync history","Clock status"};
+        CharSequence[] choices=hubMode()?new CharSequence[]{"Manual two-tablet sync","Set up Central Junction Tablet","Set up Energy Conduit Tablet",auto,"View Junction sync history","Clock status","Connection test / log"}:new CharSequence[]{"Manual two-tablet sync","Set up Central Junction Tablet","Set up Energy Conduit Tablet",auto,"View Junction sync history","Clock status"};
         new AlertDialog.Builder(activity).setTitle("Sync settings").setItems(choices,(d,i)->{
             if(i==0)choosePeer(a,false);
             else if(i==1)configureHub(a);
@@ -221,7 +223,7 @@ final class BluetoothSync {
                 if(autoMode()){prefs().edit().putBoolean("peerAuto",false).apply();stopSpoke();stateHint="Automatic sync paused";updateStatus();}
                 else if(!hubMode()&&selected(a)!=null&&prefs().getBoolean("peerSpoke",false))confirmAuto();
                 else message("Set up Energy Conduit first","Choose Set up Energy Conduit Tablet in Sync Settings, then enable auto-sync.");
-            }else if(i==4)showHistory(a);else message("Clock status",clockDetails());
+            }else if(i==4)showHistory(a);else if(i==6&&hubMode())showConnectionTest();else message("Clock status",clockDetails());
         }).setNegativeButton("Close",null).show();
     }
     private void choosePeer(BluetoothAdapter a,boolean spoke){
@@ -272,6 +274,48 @@ final class BluetoothSync {
                 junctionClock.clear();publishClock();stateHint="";updateStatus();message("Central Junction configured","Tap Start Junction. Tap Stop Junction to pause syncing. The Junction stops when JiggaGrid leaves the foreground.");
             }).setNegativeButton("Cancel",null).show();
     }
+    private static String diagnosticLabel(BluetoothDevice device){
+        String address=device.getAddress();String suffix=address.length()>=5?address.substring(address.length()-5):address;
+        try{String name=device.getName();return (name==null||name.trim().isEmpty()?"Paired tablet":name)+" ["+suffix+"]";}catch(SecurityException e){return "Paired tablet ["+suffix+"]";}
+    }
+    private Map<String,String> diagnosticPeers(){
+        Map<String,String> result=new TreeMap<>();
+        for(String address:approved())result.put(address,"Paired tablet ["+address.substring(Math.max(0,address.length()-5))+"]");
+        try{BluetoothAdapter a=adapter();if(a!=null&&permitted())for(BluetoothDevice d:bonded(a))if(result.containsKey(d.getAddress()))result.put(d.getAddress(),diagnosticLabel(d));}catch(SecurityException ignored){}
+        return result;
+    }
+    void showConnectionTest(){
+        if(!hubMode()||!foreground)return;
+        android.widget.LinearLayout panel=new android.widget.LinearLayout(activity);panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad=(int)(16*activity.getResources().getDisplayMetrics().density);panel.setPadding(pad,pad,pad,pad);
+        TextView details=new TextView(activity);details.setTextIsSelectable(true);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(details);
+        panel.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        Button record=new Button(activity);record.setAllCaps(false);panel.addView(record);
+        Button export=new Button(activity);export.setAllCaps(false);export.setText("Export test log (CSV)");panel.addView(export);
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Junction connection test").setView(panel).setNegativeButton("Close",null).create();
+        Runnable refresh=new Runnable(){public void run(){
+            if(!dialog.isShowing())return;
+            details.setText((hub==null?"Junction stopped — return to dashboard to Start Junction.\n":"Junction "+hub.connectedCount()+"/"+approved().size()+" linked. "+(hub.stopped?"Stopping":hub.listener.retrying()?hub.listenerHint():hub.listener.listening()?"Listener ready":"Listener starting")+"\n")+connectionLog.summary(SystemClock.elapsedRealtime(),diagnosticPeers()));
+            record.setText(connectionLog.recording()?"Stop test":connectionLog.hasLog()?"Start new test (replaces previous log)":"Start test");
+            record.setEnabled(hub!=null||connectionLog.recording());
+            export.setEnabled(connectionLog.hasLog()&&!connectionLog.recording());
+            main.postDelayed(this,1000);
+        }};
+        record.setOnClickListener(v->{
+            long now=SystemClock.elapsedRealtime(),wall=System.currentTimeMillis();
+            if(connectionLog.recording())connectionLog.stop(now,wall);else if(hub!=null){
+                if(connectionLog.hasLog())new AlertDialog.Builder(activity).setTitle("Replace previous test?").setMessage("Export your previous CSV first if needed.").setNegativeButton("Cancel",null).setPositiveButton("Start new test",(d,w)->connectionLog.start(SystemClock.elapsedRealtime(),System.currentTimeMillis(),approved())).show();
+                else connectionLog.start(now,wall,approved());
+            }
+        });
+        export.setOnClickListener(v->{if(!connectionLog.recording()&&connectionLog.hasLog())
+            new AlertDialog.Builder(activity).setTitle("Save connection log").setMessage("The file picker may pause the Junction. Start it again after saving. The log is local and contains tablet labels and connection events, not pit records.").setNegativeButton("Cancel",null).setPositiveButton("Export",(d,w)->{if(activity instanceof MainActivity)((MainActivity)activity).exportConnectionLog(connectionLog.export());}).show();
+        });
+        dialog.setOnDismissListener(d->main.removeCallbacks(refresh));dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        refresh.run();
+    }
     private void showHistory(BluetoothAdapter a){
         StringBuilder history=new StringBuilder();
         for(BluetoothDevice d:bonded(a))if(approved().contains(d.getAddress())){
@@ -298,6 +342,7 @@ final class BluetoothSync {
     void resume(){foreground=true;generation++;reconnectAt=0;publishClock();schedulePoll(0);updateStatus();}
     void pause(){
         foreground=false;generation++;pollInFlight=false;wakePending=false;main.removeCallbacks(pollTask);
+        if(connectionLog.recording())connectionLog.stop(SystemClock.elapsedRealtime(),System.currentTimeMillis());
         stopSpoke();stopHub();Session s=running;if(s!=null)s.cancel();
     }
     void cancel(){pause();}
@@ -319,6 +364,7 @@ final class BluetoothSync {
         if(hubMode()){
             if(SystemClock.elapsedRealtime()-lastAuthorityPublish>=2400)publishClock();
             HubLoop owner=hub;
+            if(owner!=null&&owner.listener.retrying()){updateStatus();schedulePoll(Math.max(100,Math.min(1000,owner.listener.retryRemaining())));}
             if(owner!=null)for(PersistentLink link:owner.links.values())link.checkIdle();
             if(owner!=null&&!pollInFlight){
                 final int g=generation;pollInFlight=true;
@@ -381,42 +427,77 @@ final class BluetoothSync {
         final BluetoothAdapter adapter;final Set<String> allowed;
         final ConcurrentHashMap<String,PersistentLink> links=new ConcurrentHashMap<>();
         final ReentrantLock mergeGate=new ReentrantLock(true);
-        volatile boolean stopped;volatile BluetoothServerSocket listener;volatile Session active;
+        volatile boolean stopped;volatile Session active;
+        final JunctionListener<BluetoothSocket> listener;
         volatile String revision="";
-        HubLoop(BluetoothAdapter adapter,Set<String> allowed){this.adapter=adapter;this.allowed=allowed;}
+        HubLoop(BluetoothAdapter adapter,Set<String> allowed){
+            this.adapter=adapter;this.allowed=allowed;
+            listener=new JunctionListener<>(new JunctionListener.Driver<BluetoothSocket>(){
+                public JunctionListener.Acceptor<BluetoothSocket> open()throws Exception{
+                    if(!permitted())throw new IOException("Nearby devices permission missing");
+                    if(!adapter.isEnabled())throw new IOException("Bluetooth is off");
+                    BluetoothServerSocket server=adapter.listenUsingRfcommWithServiceRecord("JiggaGrid persistent sync",service());
+                    return new JunctionListener.Acceptor<BluetoothSocket>(){
+                        public BluetoothSocket accept()throws IOException{return server.accept();}
+                        public void close()throws IOException{server.close();}
+                    };
+                }
+                public void attempting(){main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                    connectionLog.listenerAttempt(SystemClock.elapsedRealtime(),System.currentTimeMillis());updateStatus();
+                }});}
+                public void listening(){main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                    connectionLog.listenerReady(SystemClock.elapsedRealtime(),System.currentTimeMillis());updateStatus();schedulePoll(0);
+                }});}
+                public void accepted(BluetoothSocket incoming)throws Exception{acceptPeer(incoming);}
+                public void peerFailure(BluetoothSocket incoming,Exception error){
+                    final String reason="Incoming Conduit rejected: "+(error.getMessage()==null?"Peer setup failed":error.getMessage());
+                    main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                        connectionLog.listenerPeerFailure(SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason);
+                        recordFailure(reason);updateStatus();
+                    }});
+                }
+                public void recovering(String stage,Exception error,long delay){
+                    final String reason=stage+": "+(error.getMessage()==null?"Bluetooth listener stopped":error.getMessage());
+                    main.post(()->{if(hub==HubLoop.this&&!stopped&&foreground){
+                        connectionLog.listenerRetry(SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason,delay);
+                        recordFailure(reason);updateStatus();schedulePoll(0);
+                    }});
+                }
+            });
+        }
+        String listenerHint(){return "Junction listener retry in "+((listener.retryRemaining()+999)/1000)+" s";}
         int connectedCount(){int count=0;for(PersistentLink link:links.values())if(link.connected)count++;return count;}
         void announce(String next){
             if(next==null||next.isEmpty()||next.equals(revision))return;
             revision=next;for(PersistentLink link:links.values())link.notice(next);
         }
+        void acceptPeer(BluetoothSocket incoming)throws Exception{
+            if(stopped||!foreground){incoming.close();return;}
+            BluetoothDevice peer=incoming.getRemoteDevice();
+            if(!allowed.contains(peer.getAddress())||peer.getBondState()!=BluetoothDevice.BOND_BONDED){
+                incoming.close();main.post(()->{if(hub==this&&!stopped&&foreground){
+                    String reason="Unapproved or unpaired tablet rejected";
+                    connectionLog.listenerPeerFailure(SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason);
+                    recordFailure(reason);stateHint="Unapproved tablet rejected";updateStatus();
+                }});return;
+            }
+            String address=peer.getAddress();PersistentLink link=new PersistentLink(adapter,peer,this,incoming);
+            PersistentLink old=links.put(address,link);
+            try{
+                if(old!=null)old.stop();
+                if(stopped||!foreground){links.remove(address,link);link.stop();return;}
+                new Thread(link,"pit-persistent-junction-peer").start();
+            }catch(Exception error){links.remove(address,link);link.stop();throw error;}
+        }
         void stop(){
-            stopped=true;
+            stopped=true;listener.stop();
             for(PersistentLink link:links.values())link.stop();
-            BluetoothServerSocket l=listener;if(l!=null)try{l.close();}catch(IOException ignored){}
         }
         public void run(){
-            String problem="";
-            try{
-                listener=adapter.listenUsingRfcommWithServiceRecord("JiggaGrid persistent sync",service());
-                if(stopped){listener.close();return;}
-                main.post(()->{if(hub==this){updateStatus();schedulePoll(0);}});
-                while(!stopped){
-                    BluetoothSocket incoming=listener.accept();
-                    if(stopped){incoming.close();break;}
-                    BluetoothDevice peer=incoming.getRemoteDevice();
-                    if(!allowed.contains(peer.getAddress())||peer.getBondState()!=BluetoothDevice.BOND_BONDED){
-                        incoming.close();main.post(()->{if(hub==this){recordFailure("Unapproved or unpaired tablet rejected");stateHint="Unapproved tablet rejected";updateStatus();}});continue;
-                    }
-                    PersistentLink link=new PersistentLink(adapter,peer,this,incoming);
-                    PersistentLink old=links.put(peer.getAddress(),link);
-                    if(old!=null)old.stop();
-                    if(stopped){link.stop();break;}
-                    new Thread(link,"pit-persistent-junction-peer").start();
-                }
-            }catch(Exception e){if(!stopped)problem=e.getMessage()==null?"Bluetooth listener stopped":e.getMessage();}
+            try{listener.run();}
             finally{
-                stop();final String reason=problem;
-                main.post(()->{if(hub==this){hub=null;stateHint=reason.isEmpty()?"":"Junction unavailable";if(!reason.isEmpty())recordFailure(reason);updateStatus();if(!reason.isEmpty()&&foreground)message("Junction unavailable",reason);}});
+                stop();
+                main.post(()->{if(hub==this){hub=null;stateHint="";updateStatus();}});
             }
         }
     }
@@ -429,18 +510,25 @@ final class BluetoothSync {
     private final class PersistentLink implements Runnable {
         final BluetoothAdapter adapter;final BluetoothDevice peer;final HubLoop owner;
         final boolean hubSide;
+        final long diagnosticToken;
         final AtomicBoolean manual=new AtomicBoolean();
         final PersistentCadence policy=new PersistentCadence();
         volatile BluetoothSocket socket;
         volatile PersistentWire wire;
         volatile Session transaction;
         volatile boolean stopped=false,connected=false,conflict=false;
+        volatile String stopReason="";
         final AtomicReference<String> incomingRevision=new AtomicReference<>("");
         volatile String outgoingRevision="",pingId="";
         volatile long pingSent=0;
         String sentNotice="";
+        // Per-socket, per-direction caches: NEVER reused across reconnects.
+        boolean deltaCapable=false;
+        JSONObject sentBaseline,receivedBaseline;
+        String sentBaselineId="",receivedBaselineId="";
         PersistentLink(BluetoothAdapter a,BluetoothDevice p,HubLoop owner,BluetoothSocket accepted){
             adapter=a;peer=p;this.owner=owner;hubSide=owner!=null;socket=accepted;
+            diagnosticToken=hubSide?connectionLog.accepted(p.getAddress(),diagnosticLabel(p),SystemClock.elapsedRealtime(),System.currentTimeMillis()):0;
         }
         void wake(){PersistentWire w=wire;if(w!=null)w.wake();}
         // Independent supervisor also detects an idle Bluetooth write stuck
@@ -448,7 +536,8 @@ final class BluetoothSync {
         void checkIdle(){
             PersistentWire w=wire;
             if(!stopped&&w!=null&&transaction==null&&w.idleMs()>=PersistentCadence.DEAD_MS+PersistentCadence.HEARTBEAT_MS){
-                recordFailure((hubSide?"Conduit":"Junction")+" heartbeat timed out");
+                stopReason=(hubSide?"Conduit":"Junction")+" heartbeat timed out";
+                recordFailure(stopReason);
                 stop();
             }
         }
@@ -482,6 +571,7 @@ final class BluetoothSync {
             if("ping".equals(type)&&hubSide){
                 long received=System.currentTimeMillis();
                 send(packet("pong").put("id",frame.optString("id","")).put("revision",owner.revision).put("junctionReceivedMs",received).put("junctionSentMs",System.currentTimeMillis()));
+                connectionLog.heartbeat(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis());
                 main.post(()->{if(hub==owner){prefs().edit().putLong("lastPeerCheck",appTime()).apply();updateStatus();}});return true;
             }
             if("pong".equals(type)&&!hubSide){
@@ -513,21 +603,31 @@ final class BluetoothSync {
                     try{socket.connect();}finally{main.removeCallbacks(deadline);}
                 }
                 if(!alive())throw new IOException("Connection cancelled");
-                wire=new PersistentWire(socket.getInputStream(),socket.getOutputStream(),socket,this::control);wire.start();
+                wire=new PersistentWire(socket.getInputStream(),socket.getOutputStream(),socket,this::control,
+                    (tx,raw,bytes)->{
+                        if(hubSide){
+                            String type="";try{type=new JSONObject(raw).optString("type");}catch(JSONException ignored){}
+                            connectionLog.frame(peer.getAddress(),diagnosticToken,tx,type,bytes);
+                        }
+                    });wire.start();
                 if(hubSide){
                     JSONObject hello=response(12000);
                     if(!"persistent-hello".equals(hello.optString("type")))throw new IOException("Update all tablets to a compatible JiggaGrid sync version");
-                    send(packet("persistent-ready"));connected=true;notice(owner.revision);refreshStatus("Connected");
+                    deltaCapable=hello.optInt("deltaProtocol",0)==1;
+                    send(packet("persistent-ready").put("deltaProtocol",deltaCapable?1:0));connected=true;connectionLog.connected(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis());notice(owner.revision);refreshStatus("Connected");
                     hubLoop();
                 }else{
-                    send(packet("persistent-hello"));
-                    if(!"persistent-ready".equals(response(12000).optString("type")))throw new IOException("Update the Junction to a compatible JiggaGrid sync version");
+                    send(packet("persistent-hello").put("deltaProtocol",1));
+                    JSONObject ready=response(12000);
+                    deltaCapable=ready.optInt("deltaProtocol",0)==1;
+                    if(!"persistent-ready".equals(ready.optString("type")))throw new IOException("Update the Junction to a compatible JiggaGrid sync version");
                     connected=true;refreshStatus("Connected · waiting for changes");conduitLoop();
                 }
             }catch(Exception e){if(!stopped)error=e.getMessage()==null?"Connection interrupted":e.getMessage();}
             finally{
-                connected=false;stop();final String reason=error;
+                connected=false;stop();final String reason=error.isEmpty()?stopReason:error;
                 if(hubSide){
+                    connectionLog.disconnected(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis(),reason);
                     owner.links.remove(peer.getAddress(),this);
                     main.post(()->{if(hub==owner){if(!reason.isEmpty()){recordFailure(reason);prefs().edit().putString("peerError:"+peer.getAddress(),reason).apply();}updateStatus();}});
                 }else main.post(()->{
@@ -559,7 +659,7 @@ final class BluetoothSync {
                 if(!owner.mergeGate.tryLock(5,TimeUnit.SECONDS)){send(packet("sync-busy"));continue;}
                 try{
                     if(!alive())throw new IOException("Junction stopped");
-                    Session session=new Session(adapter,peer,true,false,true,socket);session.persistentWire=wire;
+                    Session session=new Session(adapter,peer,true,false,true,socket);session.persistentWire=wire;session.link=this;
                     transaction=session;owner.active=session;refreshStatus("Syncing");
                     send(packet("sync-granted"));
                     runExchange(session,automatic);
@@ -593,7 +693,7 @@ final class BluetoothSync {
                         wire.next(1000);continue;
                     }
                     if(!"sync-granted".equals(grant.optString("type")))throw new IOException("Invalid sync grant");
-                    Session session=new Session(adapter,peer,false,!manualNow,false,socket);session.persistentWire=wire;
+                    Session session=new Session(adapter,peer,false,!manualNow,false,socket);session.persistentWire=wire;session.link=this;
                     transaction=session;refreshStatus("Syncing");
                     try{runExchange(session,!manualNow);}
                     finally{transaction=null;}
@@ -621,7 +721,14 @@ final class BluetoothSync {
             try{
                 JSONObject local=session.resultObject("PitCommandPeerCapture");
                 session.exchange(null,null,local,null);
+                if(deltaCapable){
+                    // Both durable commits completed. The final baseline ACK is
+                    // ordered before any next request; failure tears down socket.
+                    sentBaseline=local;receivedBaseline=session.receivedSnapshot;
+                    sentBaselineId=session.sentSnapshotId;receivedBaselineId=session.receivedSnapshotId;
+                }
                 final long duration=SystemClock.elapsedRealtime()-started;
+                if(hubSide)connectionLog.sync(peer.getAddress(),diagnosticToken,SystemClock.elapsedRealtime(),System.currentTimeMillis(),duration);
                 main.post(()->{
                     if(hubSide?hub!=owner:spokeLink!=this)return;
                     SharedPreferences.Editor edit=prefs().edit().putLong("lastPeerCheck",appTime()).putLong("lastPeerSync",appTime()).putLong("peerLast:"+peer.getAddress(),appTime()).remove("peerError:"+peer.getAddress());
@@ -646,6 +753,44 @@ final class BluetoothSync {
         volatile boolean cancelled=false,applied=false,remoteAuto=false,needsReview=false;
         String committedRevision="",knownJunctionRevision="",remoteCommittedRevision="";
         PersistentWire persistentWire;
+        PersistentLink link;
+        String sentSnapshotId="",receivedSnapshotId="";
+        JSONObject receivedSnapshot;
+        boolean useDelta(){return link!=null&&link.deltaCapable;}
+        JSONObject snapshotFrame(JSONObject local,boolean auto)throws Exception{
+            JSONObject full=packet("snapshot").put("state",local).put("automatic",auto);
+            if(!useDelta())return full;
+            sentSnapshotId=UUID.randomUUID().toString();
+            full.put("snapshotId",sentSnapshotId);
+            if(!auto||link.sentBaseline==null||link.sentBaselineId.isEmpty())return full;
+            // A capture can have a new causal clock even when values appear unchanged.
+            JSONObject delta;
+            try{delta=resultObject("PitCommandPeerDelta",link.sentBaseline,local);}
+            catch(Exception e){check();return full;}
+            JSONObject patch=packet("snapshot-delta").put("snapshotId",sentSnapshotId)
+                .put("baseId",link.sentBaselineId).put("delta",delta).put("automatic",auto);
+            // Tiny or highly changed states can cost less when sent in full.
+            return patch.toString().getBytes(StandardCharsets.UTF_8).length<full.toString().getBytes(StandardCharsets.UTF_8).length?patch:full;
+        }
+        JSONObject decodeSnapshot(JSONObject frame,boolean auto)throws Exception{
+            String type=frame.optString("type");
+            if("snapshot".equals(type))receivedSnapshot=frame.getJSONObject("state");
+            else if("snapshot-delta".equals(type)&&useDelta()&&auto){
+                if(link.receivedBaseline==null||!link.receivedBaselineId.equals(frame.optString("baseId"))||link.receivedBaselineId.isEmpty())
+                    throw new IOException("Snapshot baseline expired; reconnect for full reconciliation");
+                receivedSnapshot=resultObject("PitCommandPeerExpand",link.receivedBaseline,frame.getJSONObject("delta"));
+            }else throw new IOException("Invalid snapshot type; reconnect for full reconciliation");
+            if(useDelta()){
+                receivedSnapshotId=frame.optString("snapshotId","");
+                if(receivedSnapshotId.isEmpty()||receivedSnapshotId.length()>128)throw new IOException("Invalid snapshot token");
+            }
+            return receivedSnapshot;
+        }
+        JSONObject snapshotResponse(DataInputStream in)throws Exception{
+            JSONObject frame=recv(in);
+            if("conflict".equals(frame.optString("type"))){needsReview=true;throw new IOException("Conflict requires manual sync");}
+            return frame;
+        }
         boolean probeOnly=false;
         long firstReceivedMs=0;
         volatile BluetoothServerSocket server; volatile BluetoothSocket socket;
@@ -773,16 +918,15 @@ final class BluetoothSync {
         void exchange(DataInputStream in,DataOutputStream out,JSONObject local,JSONObject firstFrame)throws Exception{
             JSONObject remote;
             if(listen){
-                JSONObject frame=firstFrame==null?expect(in,"snapshot"):firstFrame;
+                JSONObject frame=firstFrame==null?snapshotResponse(in):firstFrame;
                 long receivedMs=firstFrame==null?System.currentTimeMillis():firstReceivedMs;
-                if(!"snapshot".equals(frame.optString("type")))throw new IOException("Invalid sync request");
-                remoteAuto=frame.optBoolean("automatic",false);remote=frame.getJSONObject("state");
-                send(out,withJunctionClock(packet("snapshot").put("state",local),receivedMs));
+                remoteAuto=frame.optBoolean("automatic",false);remote=decodeSnapshot(frame,remoteAuto);
+                send(out,withJunctionClock(snapshotFrame(local,remoteAuto),receivedMs));
             }else{
-                JSONObject request=packet("snapshot").put("state",local).put("automatic",automatic);
+                JSONObject request=snapshotFrame(local,automatic);
                 long sent=SystemClock.elapsedRealtime();
-                send(out,request);JSONObject reply=expect(in,"snapshot");long received=SystemClock.elapsedRealtime();
-                remote=reply.getJSONObject("state");
+                send(out,request);JSONObject reply=snapshotResponse(in);long received=SystemClock.elapsedRealtime();
+                remote=decodeSnapshot(reply,automatic);
                 acceptClock(peer,reply,sent,received);
             }
             String resolver=listen?remote.getString("deviceId"):local.getString("deviceId");
@@ -804,6 +948,7 @@ final class BluetoothSync {
                 expect(in,"ready");
                 apply(local,result);send(out,packet("applied"));
                 remoteCommittedRevision=expect(in,"done").optString("revision","");
+                if(useDelta())send(out,packet("baseline-ack").put("received",receivedSnapshotId).put("sent",sentSnapshotId));
             }else{
                 progress("Checking for changes…");
                 choices=expect(in,"proposal").getJSONObject("choices");
@@ -817,6 +962,11 @@ final class BluetoothSync {
                 send(out,packet("ready"));
                 expect(in,"applied");
                 apply(local,result);send(out,packet("done").put("revision",committedRevision));
+                if(useDelta()){
+                    JSONObject ack=expect(in,"baseline-ack");
+                    if(!sentSnapshotId.equals(ack.optString("received"))||!receivedSnapshotId.equals(ack.optString("sent")))
+                        throw new IOException("Snapshot baseline not confirmed; reconnect for full reconciliation");
+                }
             }
         }
         @Override public void run(){

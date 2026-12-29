@@ -7,6 +7,9 @@ describe("Team 6344 branding", () => {
   it("packages the team artwork locally for the dashboard and launcher", () => {
     const html = source("index.html");
     expect(html).toContain('src="./yale-jiggawattz.png"');
+    expect(html).toContain("YALE JIGGAWATTZ • FRC 6344");
+    expect(html).toContain("Jigga<span>Grid</span>");
+    expect(source("src/styles/pitCommand.css")).toContain("linear-gradient(110deg, var(--brand-navy), var(--bg-surface))");
     expect(html).toContain('alt="Yale Jiggawattz, FRC Team 6344"');
     expect(source("android/res/drawable/ic_launcher.xml")).toContain("@drawable/team_logo_icon");
     for (const path of ["public/yale-jiggawattz.png", "android/res/drawable-nodpi/team_logo_icon.png"]) {

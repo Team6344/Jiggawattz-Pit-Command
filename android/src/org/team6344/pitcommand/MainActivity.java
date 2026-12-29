@@ -15,6 +15,11 @@ import android.view.ViewGroup;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.content.SharedPreferences;
+import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.graphics.Insets;
 import android.graphics.Rect;
@@ -31,7 +36,7 @@ import org.json.*;
 public class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String ROOT="https://"+HOST+"/app/";
-    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104;
+    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104, CONNECTION_EXPORT=105;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
     private LinearLayout bar,base;
@@ -45,10 +50,87 @@ public class MainActivity extends Activity {
     private BluetoothSync bluetoothSync;
     private String pendingExport;
     private ValueCallback<Uri[]> chooser;
+    private final Handler idleHandler=new Handler(Looper.getMainLooper());
+    private final Runnable idleAction=this::dimWindow;
+    private SharedPreferences dimPrefs;
+    private boolean foreground,dimmed,wakeGesture,touchActive;
+    private float restoreBrightness=WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+
+    private boolean dimEnabled(){return dimPrefs!=null&&dimPrefs.getBoolean("enabled",false);}
+    private void resetIdle(){
+        idleHandler.removeCallbacks(idleAction);
+        if(foreground&&hasWindowFocus()&&!touchActive&&!keyboardVisible&&!dimmed&&dimEnabled())
+            idleHandler.postDelayed(idleAction,IdleDimming.delayMillis(dimPrefs.getInt("seconds",60)));
+    }
+    private void dimWindow(){
+        if(!foreground||!hasWindowFocus()||touchActive||keyboardVisible||!dimEnabled()||dimmed)return;
+        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+        restoreBrightness=attrs.screenBrightness;
+        int system=Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS,128);
+        attrs.screenBrightness=IdleDimming.reducedBrightness(restoreBrightness,system,dimPrefs.getInt("drop",50));
+        getWindow().setAttributes(attrs);
+        dimmed=true;
+    }
+    private void restoreWindow(){
+        if(!dimmed)return;
+        WindowManager.LayoutParams attrs=getWindow().getAttributes();
+        attrs.screenBrightness=restoreBrightness;
+        getWindow().setAttributes(attrs);
+        dimmed=false;
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            touchActive=true;
+            idleHandler.removeCallbacks(idleAction);
+            if(dimmed){restoreWindow();wakeGesture=true;}
+        }
+        // Consume the entire wake gesture; never activate a hidden pit action.
+        boolean consume=wakeGesture;
+        boolean handled=consume||super.dispatchTouchEvent(e);
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+            wakeGesture=false;touchActive=false;resetIdle();
+        }
+        return handled;
+    }
+    @Override public void onUserInteraction(){
+        super.onUserInteraction();
+        // Hardware keyboard interaction may restore brightness without a touch.
+        if(dimmed)restoreWindow();
+        resetIdle();
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(!focused){idleHandler.removeCallbacks(idleAction);restoreWindow();touchActive=false;wakeGesture=false;}
+        else resetIdle();
+    }
+    private void configureIdleDimming(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(22),dp(8),dp(22),dp(8));
+        CheckBox enabled=new CheckBox(this);enabled.setText("Dim while idle");enabled.setChecked(dimEnabled());form.addView(enabled);
+        TextView delayLabel=new TextView(this);form.addView(delayLabel);
+        SeekBar delay=new SeekBar(this);delay.setMax(39);delay.setProgress((IdleDimming.delaySeconds(dimPrefs.getInt("seconds",60))-15)/15);form.addView(delay);
+        TextView dropLabel=new TextView(this);form.addView(dropLabel);
+        SeekBar drop=new SeekBar(this);drop.setMax(7);drop.setProgress((IdleDimming.dropPercent(dimPrefs.getInt("drop",50))-10)/10);form.addView(drop);
+        Runnable labels=()->{delayLabel.setText("Idle delay: "+(15+delay.getProgress()*15)+" seconds");dropLabel.setText("Brightness reduction: "+(10+drop.getProgress()*10)+"%");};
+        SeekBar.OnSeekBarChangeListener listener=new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){labels.run();}
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+        };
+        delay.setOnSeekBarChangeListener(listener);drop.setOnSeekBarChangeListener(listener);labels.run();
+        TextView note=new TextView(this);note.setText("Only this app dims. The screen stays awake and Bluetooth sync continues. First tap restores brightness without activating any task. Automatic brightness uses Android's reported brightness setting.");form.addView(note);
+        new AlertDialog.Builder(this).setTitle("Idle screen dimming").setView(form)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                dimPrefs.edit().putBoolean("enabled",enabled.isChecked()).putInt("seconds",15+delay.getProgress()*15).putInt("drop",10+drop.getProgress()*10).apply();
+                restoreWindow();resetIdle();
+            }).show();
+    }
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        dimPrefs=getSharedPreferences("idle_dimming",MODE_PRIVATE);
         base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
         base.setBackgroundColor(Color.rgb(16,19,36));
         // Android 15+ draws edge-to-edge by default. Apply safe system-bar insets
@@ -158,6 +240,8 @@ public class MainActivity extends Activity {
     private void setKeyboardVisible(boolean shown) {
         if(keyboardVisible==shown) return;
         keyboardVisible=shown;
+        if(shown)restoreWindow();
+        resetIdle();
         updateBarVisibility();
         sendNativeLayout();
     }
@@ -240,12 +324,13 @@ public class MainActivity extends Activity {
 
     private void showMore(){
         new AlertDialog.Builder(this).setTitle("More")
-            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Import match schedule","Sync details"},(dialog,which)->{
+            .setItems(new String[]{"Export backup","Import backup","Export battery history (CSV)","Import match schedule","Sync details","Idle screen dimming"},(dialog,which)->{
                 if(which==0)exportBackup();
                 else if(which==1)importBackup();
                 else if(which==2)exportBatteryHistory();
                 else if(which==3)chooseSchedule();
-                else if(bluetoothSync!=null)bluetoothSync.diagnostics();
+                else if(which==4&&bluetoothSync!=null)bluetoothSync.diagnostics();
+                else if(which==5)configureIdleDimming();
             }).setNegativeButton("Close",null).show();
     }
 
@@ -284,6 +369,15 @@ public class MainActivity extends Activity {
                 Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/json"); i.putExtra(Intent.EXTRA_TITLE,"pit-command-backup.json"); startActivityForResult(i,EXPORT);
             } catch(Exception e){toast("App not ready for export");}
         });
+    }
+    void exportConnectionLog(String csv){
+        if(csv==null||csv.isEmpty()||csv.getBytes(StandardCharsets.UTF_8).length>MAX_FILE){toast("Could not prepare connection log");return;}
+        try{
+            pendingExport=csv;
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");
+            String stamp=new java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss",java.util.Locale.US).format(new java.util.Date());
+            i.putExtra(Intent.EXTRA_TITLE,"jiggagrid-connection-test-"+stamp+".csv");startActivityForResult(i,CONNECTION_EXPORT);
+        }catch(Exception e){pendingExport=null;toast("Could not open the log export picker");}
     }
     private void exportBatteryHistory(){
         // Read-only bundled app API; the user chooses a local document through SAF.
@@ -370,8 +464,8 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();
         try{
-            if((request==EXPORT||request==BATTERY_EXPORT) && pendingExport!=null){
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
+            if((request==EXPORT||request==BATTERY_EXPORT||request==CONNECTION_EXPORT) && pendingExport!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==CONNECTION_EXPORT?"Connection test CSV saved":request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
             } else if(request==IMPORT) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_FILE)throw new IOException("Backup too large");bytes.write(buf,0,n);}}
@@ -379,13 +473,14 @@ public class MainActivity extends Activity {
                 new JSONObject(json); // validate before invoking the app, and quote as a JS string
                 web.evaluateJavascript("window.PitCommandRestore ? window.PitCommandRestore(JSON.parse("+JSONObject.quote(json)+")) : false", response->{if("true".equals(response)){toast("Backup restored");web.reload();}else toast("Invalid or incompatible backup");});
             }
-        } catch(Exception e){pendingExport=null;toast(request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
+        } catch(Exception e){pendingExport=null;toast(request==CONNECTION_EXPORT?"Could not save connection log":request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==BluetoothSync.REQUEST&&bluetoothSync!=null)bluetoothSync.permissionResult();
     }
-    @Override protected void onResume(){super.onResume();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onResume(){super.onResume();foreground=true;resetIdle();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onPause(){foreground=false;idleHandler.removeCallbacks(idleAction);restoreWindow();touchActive=false;wakeGesture=false;super.onPause();}
     @Override protected void onStop(){if(bluetoothSync!=null)bluetoothSync.pause();super.onStop();}
-    @Override protected void onDestroy(){if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){idleHandler.removeCallbacks(idleAction);if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
 }

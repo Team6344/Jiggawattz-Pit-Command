@@ -1,5 +1,9 @@
 # JiggaGrid (formerly Jiggawattz Pit Command)
 
+**Lab Beta 2:** Junction-only connection test / log in Sync Settings; live per-paired-tablet heartbeat freshness, uptime, connections, sync duration and bounded CSV logging. No added radio traffic or discovery scans; Android Classic sockets do not expose live RSSI. Test log lasts for the active app session; stop and export it before closing the app. Fix browser-test lint and remove unused upstream SVG/storage helper.
+
+**Lab Beta 1:** Matching JiggaScout team wordmark; Android More → Idle screen dimming (off by default), 15–600 second idle delay and 10–80% brightness reduction. The first tap restores brightness without activating a control; screen remains awake and Bluetooth cadence is unchanged. Uses reported Android brightness for automatic mode; physical validation pending. This Lab is separate from stable 2.0.0.
+
 Offline-first pit operations for FIRST Robotics Competition Team 6344, Yale
 Jiggawattz. Forked from [PitBeacon](https://github.com/NateRodAlv/PitBeacon) by
 Team 7250, by Nathan Rodriguez-Alvarado and contributors. **Modified by
@@ -9,10 +13,23 @@ notice](NOTICE.md), and [third-party notices](THIRD_PARTY_NOTICES.txt) are
 included. The exact source and build instructions are available alongside
 each APK in [Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
 
-## JiggaGrid 2.0.0
+## JiggaGrid 2.1.0-beta.5
 
-Role-based, offline pit operations. This release brings the tested v2 Lab
-workflow into the production Android package. Use **fresh event data**;
+Junction listener recovery only. The existing manually started foreground Junction reopens failed RFCOMM listening sockets after 2, 4, 8, then 15 seconds (capped). Healthy connected Conduits and causal records remain intact when Android allows their sockets to survive. Manual Stop and app background cancel pending retries; rejected peer setup is isolated. Junction status and connection CSV show listener attempts/readiness/retries and last listener error. No new wire protocol or record format; signed with the same Beta 4 Lab key. Physical out-of-range/listener failure and multi-tablet endurance remain release gates.
+
+## JiggaGrid 2.1.0-beta.4
+
+Signing-only Lab update. New dedicated signing certificate; export and verify any useful test records before uninstalling the old Lab app once, then install this APK, import the backup if needed, and reconfigure role and pairing. Stable JiggaGrid 2.0.0 uses a separate package and is unaffected. No functional, Bluetooth transport or branding changes from Beta 3.
+
+## JiggaGrid 2.1.0-beta.3
+
+- Delta-first persistent Bluetooth: first/reconnect/manual exchange uses full snapshots; negotiated peers then send changed causal records (including deletions) or an empty delta for minute reconciliation. Full fallback when smaller. Per-connection baselines are acknowledged only after durable apply and discarded on disconnect; no changes to merge/conflict semantics. Update all Lab tablets together for bandwidth savings; older peers use full frames.
+- Junction → More → Sync details: cumulative TX/RX complete framed bytes, full/delta/control breakdown and CSV sample columns. Includes length prefixes, excludes partial frames and Bluetooth radio overhead. Test log baseline and final counters permit subtraction.
+- Physical multi-tablet throughput/extended testing remains pending.
+
+## JiggaGrid 2.1.0-beta.2
+
+Role-based, offline pit operations. This prerelease uses the separate Lab Android package; stable 2.0.0 remains untouched. Use **fresh event data**;
 migration of existing v1.3 peer journals is not supported yet. Back up any
 existing data before installing or resetting devices. Do not mix versions
 or production and Lab apps.
