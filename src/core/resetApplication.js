@@ -1,7 +1,8 @@
 import { VIEWER_DB_NAME } from "../data/robotModel.js";
+import { FIELD_DB_NAME } from "../data/fieldImage.js";
 import { DB_NAME } from "./idb.js";
 
-const DATABASE_NAMES = [DB_NAME, VIEWER_DB_NAME];
+const DATABASE_NAMES = [DB_NAME, VIEWER_DB_NAME, FIELD_DB_NAME];
 
 function errorText(error) {
   return error instanceof Error ? error.message : String(error);

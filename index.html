@@ -1,224 +1,65 @@
 <!doctype html>
+<!-- Modified for Yale Jiggawattz / Team 6344, 2026-12-22.
+     Based on PitBeacon by NateRodAlv and contributors. GPL-3.0-only;
+     see LICENSE and NOTICE.md. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="PitBeacon - FRC team pits tool. Real-time match alerts, team rankings, and event data for FIRST Robotics Competition teams."
+      content="JiggaGrid — offline-first pit operations for FRC Team 6344."
     />
     <meta
       name="keywords"
-      content="FRC, FIRST Robotics, pit display, team 7250, event management, match alerts, robotics competition, pitradar, pitbeacon"
+      content="FRC, FIRST Robotics, pit display, team 6344, event management, match alerts, robotics competition, pitradar, pitbeacon"
     />
-    <meta name="author" content="FRC Team 7250" />
-    <meta name="theme-color" content="#1a1a1a" />
+    <meta name="author" content="Yale Jiggawattz Team 6344; based on PitBeacon by Team 7250" />
+    <meta name="theme-color" content="#1b1464" />
     <meta name="robots" content="index, follow" />
     <meta name="language" content="English" />
-    <title>PitBeacon</title>
+    <title>JiggaGrid</title>
 
     <!-- Open Graph Tags for Social Media -->
-    <meta property="og:title" content="PitBeacon" />
+    <meta property="og:title" content="JiggaGrid" />
     <meta
       property="og:description"
-      content="PitBeacon - FRC team pits tool. Real-time match alerts, team rankings, and event data for FIRST Robotics Competition teams."
+      content="JiggaGrid — offline-first pit operations for FRC Team 6344."
     />
     <meta property="og:type" content="website" />
     <meta
       property="og:url"
-      content="https://www.naterodalv.github.io/PitBeacon"
+      content="https://github.com/Team6344/Jiggawattz-Pit-Command"
     />
 
     <!-- Twitter Card Tags -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="PitBeacon" />
+    <meta name="twitter:title" content="JiggaGrid" />
     <meta
       name="twitter:description"
       content="Real-time match alerts, team rankings, and comprehensive event data for FIRST Robotics teams."
     />
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="https://www.naterodalv.github.io/PitBeacon" />
+    <link rel="canonical" href="https://github.com/Team6344/Jiggawattz-Pit-Command" />
 
     <!-- Stylesheets and Resources -->
     <link rel="icon" href="favicon.png" type="image/png" />
-    <meta name="theme-color" content="#1a1a1a" />
+    <meta name="theme-color" content="#1b1464" />
   </head>
   <body>
     <div class="header" id="header">
-      <svg
-        class="logo-img"
-        xmlns="http://www.w3.org/2000/svg"
-        id="eeozJEtgrYl1"
-        role="button"
-        tabindex="0"
-        aria-label="Toggle Easter eggs"
-        aria-pressed="false"
-        title="Enable Easter eggs"
-        shape-rendering="geometricPrecision"
-        text-rendering="geometricPrecision"
-        viewBox="75 35 150 175"
-      >
-        <g mask="url(#eeozJEtgrYl16)" transform="translate(32.805 18.275)">
-          <g transform="matrix(4.23888 0 0 4.23889 -485.833 -497.807)">
-            <g mask="url(#eeozJEtgrYl12)">
-              <path
-                fill="#edc10d"
-                stroke-width=".6"
-                d="m149.232 147.94-2.386-26.837h6.36l-2.384 26.838z"
-              />
-              <path
-                fill="#edc10d"
-                stroke-width=".6"
-                d="m150.473 147.477 46.112-104.019 5.24 2.444-50.042 102.186zm-2.213.591L98.219 45.88l5.24-2.443 46.113 104.019z"
-              />
-              <path
-                fill="none"
-                stroke="#89847d"
-                d="m121.804 169.81 22.408-11.498-15.676-5.564 11.81-5.123-8.995-4.106 6.383-3.337-4.076-1.654 2.889-2.285-2.111-1.595"
-                transform="matrix(.94249 0 0 1 22.38 18.401)"
-              />
-              <path
-                fill="#3c68eb"
-                stroke="#89847d"
-                d="M150 150c-4.188 12.563-8.532 25.879-13.465 38.211M150 150c4.188 12.563 8.532 25.879 13.465 38.211"
-              />
-              <mask
-                id="eeozJEtgrYl12"
-                width="400%"
-                height="400%"
-                x="-150%"
-                y="-150%"
-                mask-type="luminance"
-              >
-                <path
-                  fill="#d2dbed"
-                  stroke-width="0"
-                  d="M127.078 327.83v-195h46.003v195zm22.917-177.343a2.471 2.471 0 1 0 0-4.942 2.471 2.471 0 0 0 0 4.942"
-                />
-              </mask>
-            </g>
-            <circle
-              id="logo-easter-egg-indicator"
-              r="4.497"
-              fill="#1d3780"
-              stroke="#fff"
-              stroke-width="0"
-              transform="translate(150 148)scale(-.41262)"
-            />
-          </g>
-          <rect
-            width="34.071"
-            height="2.621"
-            fill="#a9a6a0"
-            stroke="#a9a6a0"
-            stroke-width="0"
-            rx="0"
-            ry="0"
-            transform="matrix(1 0 0 1.2424 132.964 178.964)"
-          />
-          <mask
-            id="eeozJEtgrYl16"
-            width="400%"
-            height="400%"
-            x="-150%"
-            y="-150%"
-            mask-type="alpha"
-          >
-            <rect
-              width="6.216"
-              height="6.856"
-              fill="#d2dbed"
-              stroke-width="0"
-              rx="0"
-              ry="0"
-              transform="matrix(5.63076 0 0 11.66822 132.31 101.978)"
-            />
-          </mask>
-        </g>
-        <text
-          fill="#3c68eb"
-          stroke-width=".25"
-          dx="0"
-          dy="0"
-          font-family='"eeozJEtgrYl1:::Montserrat"'
-          font-size="15"
-          font-weight="700"
-          transform="matrix(.90878 0 0 2.93384 98.865 199.789)"
-        >
-          <tspan x="0" y="0"><![CDATA[BEACON]]></tspan>
-        </text>
-        <text
-          fill="#edc10d"
-          stroke-width="0"
-          dx="0"
-          dy="0"
-          font-family='"eeozJEtgrYl1:::Montserrat"'
-          font-size="30"
-          font-weight="700"
-          letter-spacing="1.7"
-          transform="matrix(1.18126 0 0 1.99745 97.042 162.182)"
-        >
-          <tspan x="0" y="0"><![CDATA[PIT]]></tspan>
-        </text>
-        <style>
-          @font-face{font-family:&quot;eeozJEtgrYl1:::Montserrat&quot;;font-style:normal;font-weight:700;src:url(data:font/ttf;charset=utf-8;base64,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)format(&quot;truetype&quot;)}
-        </style>
-      </svg>
+      <img class="logo-img" src="./yale-jiggawattz.png" alt="Yale Jiggawattz, FRC Team 6344" />
       <div class="logo">
-        <p class="frc7250">By FRC 7250</p>
+        <p class="brand-eyebrow">YALE JIGGAWATTZ • FRC 6344</p>
+        <p class="frc7250 grid-wordmark">Jigga<span>Grid</span></p>
+        <p class="lab-release-badge" id="labReleaseBadge" hidden></p>
         <p class="version" id="version">Version</p>
         <p class="net-status" id="netStatus" role="status" hidden></p>
       </div>
       <div class="time-display" id="time-display">--:--:--</div>
-      <div class="profile-switcher" id="profileSwitcher"></div>
+      <span class="pit-role-badge" id="pitCrewRoleBadge"></span>
       <div class="buttons">
-        <!-- Layout Editor Button -->
-        <button
-          class="mheader-btn"
-          id="layoutEditorBtn"
-          title="Layout Editor"
-          aria-label="Layout Editor"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-          </svg>
-        </button>
-        <!-- Cards (manage, catalog, create) -->
-        <button
-          class="mheader-btn"
-          id="cardsBtn"
-          title="Cards"
-          aria-label="Cards"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect x="4" y="4" width="16" height="4" rx="1"></rect>
-            <rect x="4" y="10" width="16" height="4" rx="1"></rect>
-            <rect x="4" y="16" width="16" height="4" rx="1"></rect>
-          </svg>
-        </button>
-
         <!-- Portrait Mode Toggle -->
         <button
           class="mheader-btn"
@@ -267,77 +108,55 @@
             <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
-        <div class="spacer"></div>
+      </div>
+      <div class="syncbar" id="gridSyncBar" hidden>
+        <div class="sync-actions"><button class="sync-status-button" id="gridSyncNow" type="button" data-sync-state="idle" aria-label="Sync">Sync</button><button id="gridSyncSettings" type="button">Settings</button></div>
       </div>
     </div>
-    <button
-      class="mheader-btn"
-      id="hideTopBtn"
-      title="Hide Top Bar"
-      aria-label="Hide Top Bar"
-    >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-        <path
-          d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"
-        />
-        <path
-          d="M6.61 6.61A13.52 13.52 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"
-        />
-        <line x1="2" y1="2" x2="22" y2="22" />
-      </svg>
-    </button>
     <div class="settingscontainer" id="settingscontainer">
-      <h2 class="settings-title">Settings</h2>
+      <h2 class="settings-title">Settings <button id="closeSettingsBtn" class="settings-action-button" type="button">Close</button></h2>
+      <p id="settingsFeedback" class="settings-feedback" role="status"></p><p class="settings-description settings-autosave-hint">Changes save automatically. Connection changes and resets require confirmation.</p>
       <div class="settings-content">
-        <div class="settingsdiv">
-          <div class="settings-section-title">Team &amp; data</div>
-          <div class="settings-field">
-            <label for="teamNumber">Team Number</label>
-            <input
-              class="teaminput"
-              type="text"
-              id="teamNumber"
-              name="teamNumber"
-              value="7250"
-            />
+        <div class="settings-column" id="gridSettingsPrimary">
+        <div class="settingsdiv" data-settings-group="identity">
+          <div class="settings-section-title">Tablet identity &amp; role</div>
+          <div class="native-settings" hidden>
+            <div class="settings-field"><label for="tabletName">Tablet name</label><input id="tabletName" maxlength="40" type="text"></div>
+            <small class="settings-description" id="tabletIdentity"></small>
+            
           </div>
           <div class="settings-field">
-            <label for="tbaapikey">TBA API Key</label>
-            <input
-              type="password"
-              id="tbaapikey"
-              name="tbaapikey"
-              autocomplete="off"
-            />
+            <label for="pitCrewRole">This tablet's role</label>
+            <select id="pitCrewRole" name="pitCrewRole">
+              <option value="all">Admin (all roles)</option>
+              <option value="mechanical">Mechanical</option>
+              <option value="electrical">Electrical</option>
+              <option value="controls">Controls</option>
+              <option value="drive">Drive team (Junction)</option>
+            </select>
           </div>
-          <div class="settings-field match13-key-field">
-            <label for="match13apikey">Match13 API Key</label>
-            <input
-              type="password"
-              id="match13apikey"
-              name="match13apikey"
-              autocomplete="off"
-              placeholder="match13.com/account"
-            />
-            <small class="match13-proxy-notice">
-              GitHub Pages sends this key through PitBeacon's Cloudflare proxy
-              when the team stats card loads. It is forwarded to Match13 and
-              not stored by the proxy.
-            </small>
-          </div>
+          <p class="settings-description" id="pitCrewRoleDescription"></p>
+          <small class="settings-description" id="setupRoleHint">Configure the Junction and approve each Conduit.</small>
+          <button id="openSetupWizard" class="settings-action-button native-settings" type="button" hidden>Setup wizard</button>
         </div>
-        <div class="settingsdiv">
-          <div class="settings-section-title">Appearance</div>
+        <div class="settingsdiv" data-settings-group="display">
+          <div class="settings-section-title">Display</div>
+          <div class="settings-field touch-size-field">
+            <label for="touchSize">Touch control size</label>
+            <select id="touchSize" name="touchSize" aria-describedby="touchSizeHint">
+              <option value="standard">Standard (48)</option>
+              <option value="large">Large (56)</option>
+              <option value="extra-large">Extra large (64)</option>
+            </select>
+          </div>
+          <small id="touchSizeHint" class="touch-size-hint">Larger buttons and touch targets. Saved on this device only.</small>
+          <div class="native-settings" hidden>
+            <div class="settings-field"><label for="idleDimEnabled">Dim while idle</label><input id="idleDimEnabled" type="checkbox"></div>
+            <div class="settings-field"><label for="idleDimDelay">Idle delay (seconds)</label><input id="idleDimDelay" type="number" min="15" max="600" step="1" required></div>
+            <div class="settings-field"><label for="idleDimDrop">Brightness reduction (%)</label><input id="idleDimDrop" type="number" min="10" max="80" step="1" required></div>
+            <small class="settings-description">Screen stays awake and Bluetooth sync continues. First tap restores brightness without activating a task.</small>
+            
+          </div>
           <div class="settings-field">
             <label for="showCardStatusDots">Card status dots</label>
             <input
@@ -348,37 +167,86 @@
             />
           </div>
           <div class="settings-field">
-            <label for="motionEffects">Motion effects</label>
-            <input
-              type="checkbox"
-              id="motionEffects"
-              name="motionEffects"
-              checked
-              title="Enable smooth card movement and interaction feedback"
-            />
+            <label for="portraitMode">Orientation</label>
+            <select id="portraitMode" name="portraitMode">
+              <option value="auto">Auto (portrait layout on portrait screens)</option>
+              <option value="landscape">Landscape (always)</option>
+              <option value="rotate-cw">Portrait: rotate display 90° clockwise</option>
+              <option value="rotate-ccw">Portrait: rotate display 90° counter-clockwise</option>
+            </select>
           </div>
-          <div class="settings-field">
-            <label for="autoHideTopBar">Auto-hide top bar</label>
-            <input type="checkbox" id="autoHideTopBar" name="autoHideTopBar" />
-          </div>
-          <div class="settings-field">
-            <label for="autoHideTopBarDelay">Hide after (seconds)</label>
-            <input
-              type="number"
-              id="autoHideTopBarDelay"
-              name="autoHideTopBarDelay"
-              min="1"
-              max="300"
-              value="5"
-            />
-          </div>
-          <button class="settings-appearance-btn" id="openAppearanceEditorBtn">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="15.3" cy="7.7" r="1"/></svg>
-            <strong>Appearance editor</strong>
-            <span class="settings-appearance-arrow" aria-hidden="true">›</span>
-          </button>
         </div>
-        <div class="settingsdiv">
+        <div class="settingsdiv" data-settings-group="event">
+          <div class="settings-section-title">Event &amp; public data</div>
+          <div class="settings-field">
+            <label for="teamNumber">Team number</label>
+            <input
+              class="teaminput"
+              type="text"
+              id="teamNumber"
+              inputmode="numeric" pattern="[0-9]{1,6}" required
+              name="teamNumber"
+              value="6344"
+            />
+          </div>
+          <div class="settings-field">
+            <label for="eventName">Competition event name</label>
+            <input type="text" id="eventName" name="eventName" maxlength="120" placeholder="Competition name" />
+          </div>
+          <p class="settings-description">Set once per event. Schedule import is in Event Desk → Schedule.</p>
+          <div class="settings-field">
+            <label for="tbaapikey">TBA read key</label>
+            <input
+              type="password"
+              id="tbaapikey"
+              name="tbaapikey"
+              placeholder="Optional TBA key" maxlength="512"
+              autocomplete="off"
+            />
+          </div>
+          <p id="tbaKeyStatus" class="settings-description">No key saved. Stored only on this tablet.</p>
+          <button class="settings-action-button settings-action-danger" id="removeTbaKey" type="button" hidden>Remove saved key</button>
+          <p class="settings-description">The Blue Alliance: optional event schedule and rankings. Core pit operations work offline.</p>
+          <p class="settings-description">Statbotics and FRC Analytics: optional public estimates in Match scouting · no key required.</p>
+        </div>
+        <div class="settingsdiv native-settings" data-settings-group="files" hidden><div class="settings-section-title">Files &amp; backup</div><p class="settings-description">Files are saved or selected with Android’s document picker.</p><button id="gridExportBackup" class="settings-action-button" type="button">Export backup</button><button id="gridImportBackup" class="settings-action-button" type="button">Import backup</button><button id="gridExportBattery" class="settings-action-button" type="button">Export battery history (CSV)</button><button id="gridImportSchedule" class="settings-action-button" type="button">Import match schedule</button></div>
+        <div class="settingsdiv" data-settings-group="advanced">
+          <div class="settings-section-title">Advanced</div>
+          <div class="settings-field"><label for="testMode">Test mode</label><input type="checkbox" id="testMode" name="testMode" /></div>
+          <div class="settings-field"><label for="testDate">Test date</label><input type="text" id="testDate" name="testDate" placeholder="YYYY-MM-DD" style="display:none" /></div>
+          <details class="application-reset" id="resetAppDetails"><summary>Reset application…</summary>
+            <p class="settings-description reset-warning">Permanently clears this app’s local data, identity, settings, API keys, approvals and history. Export a backup first. Other apps, tablets, Android Bluetooth pairing and shared exported files are not erased. On Android the app closes and permissions must be granted again.</p>
+            <div class="settings-field"><label for="resetAppConfirm">Type RESET to confirm</label><input type="text" id="resetAppConfirm" autocomplete="off" spellcheck="false" maxlength="5" autocapitalize="characters"></div>
+            <button class="settings-action-button settings-action-danger" id="resetApplicationBtn" type="button" disabled>Reset application</button>
+          </details>
+        </div>
+        <div class="settingsdiv" data-settings-group="about" id="legalNotices">
+          <div class="settings-section-title">About &amp; licenses</div>
+          <p class="settings-description" id="settingsVersion"></p>
+          <p class="settings-description">Based on PitBeacon by Nathan Rodriguez-Alvarado and contributors. Modified by Team 6344 / Yale Jiggawattz (formerly Jiggawattz Pit Command).</p>
+          <p class="settings-description">GPL-3.0-only · No warranty. Source: github.com/Team6344/Jiggawattz-Pit-Command.</p>
+          <details class="legal-detail"><summary>License and attribution details</summary><h4>Project attribution and source</h4><pre id="projectNoticeText"></pre><h4>GNU General Public License v3</h4><pre id="gplLicenseText"></pre><h4>Third-party license notices</h4><pre id="thirdPartyLicenseText"></pre></details>
+        </div>
+        </div><!-- shared primary settings column -->
+        <div class="settings-column" id="gridSettingsSecondary">
+        <div class="settingsdiv native-settings" data-settings-group="connections" hidden>
+          <div class="settings-section-title">Connections</div>
+          <p id="connectionSummary" class="settings-description" role="status"></p>
+          <div class="settings-field"><label for="connectionMode">Connection mode</label><select id="connectionMode"><option value="">Choose connection mode</option><option value="hub">Central Junction</option><option value="spoke">Energy Conduit</option></select></div>
+          <div class="settings-field"><label for="connectionPeer">Paired tablet</label><select id="connectionPeer"></select></div>
+          <button class="settings-action-button" id="saveConnectionMode" type="button" disabled>Save connection mode</button>
+          <p class="settings-description">Stop an active Junction before changing mode. Choose a paired Junction for an Energy Conduit. New Conduits auto-sync by default; approval remains separate.</p>
+          <button class="settings-action-button" id="junctionControl" type="button" hidden>Start Junction</button>
+          <div id="automaticRow" hidden><div class="settings-field"><label for="connectionAuto">Automatic sync</label><input id="connectionAuto" type="checkbox"></div></div>
+          <div class="settings-actions"><button class="settings-action-button" id="refreshNativeSettings" type="button">Refresh status</button><button class="settings-action-button" id="androidBluetoothSettings" type="button">Android Bluetooth settings</button></div>
+          <button class="settings-action-button" id="allowBluetooth" type="button" hidden>Allow Nearby devices</button>
+          <section id="approvalSection" hidden><h3 class="settings-section-title settings-subtitle">Approved tablets</h3><p class="settings-description">Approve up to three paired Energy Conduits. Removing an approval disconnects only that tablet; pairing and saved records remain.</p><div id="approvedTablets"></div></section>
+          <details><summary>Sync details</summary><pre class="settings-diagnostic" id="connectionDetails"></pre></details>
+          <details id="connectionLogSection" hidden><summary>Connection test / log</summary><pre class="settings-diagnostic" id="connectionLog"></pre><button class="settings-action-button" id="recordConnectionLog" type="button">Start test</button><button class="settings-action-button" id="exportConnectionLog" type="button">Export test log (CSV)</button></details>
+
+          <section id="labBluetoothReset" hidden><h3 class="settings-section-title settings-subtitle">Bluetooth role reset</h3><details class="role-reset" id="resetBluetoothDetails"><summary>Reset Bluetooth roles…</summary><p class="settings-description reset-warning">Stops this tablet’s connections and clears its app-level Bluetooth mode, selected peers, approvals and diagnostics. Android pairing, tablet identity, pit records, crew role, API key and display settings are kept. Other tablets are unchanged.</p><div class="settings-field"><label for="resetBluetoothConfirm">Type RESET to confirm</label><input type="text" id="resetBluetoothConfirm" autocomplete="off" spellcheck="false" maxlength="5" autocapitalize="characters"></div><div class="settings-actions"><button class="settings-action-button settings-action-danger" id="resetLabBluetooth" type="button" disabled>Confirm Bluetooth reset</button><button class="settings-action-button" id="cancelLabBluetooth" type="button">Cancel</button></div></details></section>
+        </div>
+        <div class="settingsdiv" data-settings-group="alerts">
           <div class="settings-section-title">Alerts</div>
           <div class="settings-field">
             <label for="noteAlarmToggle">Flagged items alarm</label>
@@ -401,7 +269,7 @@
             <label for="matchAlertThreshold">Lead time (seconds)</label>
             <input
               type="number"
-              id="matchAlertThreshold"
+              id="matchAlertThreshold" required
               name="matchAlertThreshold"
               min="30"
               max="600"
@@ -422,529 +290,12 @@
             </select>
           </div>
         </div>
-        <div class="settingsdiv">
-          <div class="settings-section-title">Layout profiles</div>
-          <div class="settings-field">
-            <label for="profileSelect">Active profile</label>
-            <select id="profileSelect" name="profileSelect"></select>
-          </div>
-          <div class="settings-field">
-            <label for="newProfileName">New profile</label>
-            <input
-              type="text"
-              id="newProfileName"
-              name="newProfileName"
-              placeholder="e.g. Quals View"
-            />
-          </div>
-          <div class="settings-actions">
-            <button class="settings-action-button" id="saveProfileBtn">Save profile</button>
-            <button class="settings-action-button settings-action-danger" id="deleteProfileBtn">Delete</button>
-          </div>
-          <div class="settings-section-title settings-subtitle">Auto-swap</div>
-          <div class="settings-field">
-            <label for="autoSwapEnabled">Enable auto-swap</label>
-            <input type="checkbox" id="autoSwapEnabled" name="autoSwapEnabled" />
-          </div>
-          <div class="settings-field">
-            <label for="autoSwapInterval">Swap interval (seconds)</label>
-            <input
-              type="number"
-              id="autoSwapInterval"
-              name="autoSwapInterval"
-              min="5"
-              max="3600"
-              value="30"
-            />
-          </div>
-          <div class="settings-section-title settings-subtitle">Display</div>
-          <div class="settings-field">
-            <label for="portraitMode">Orientation</label>
-            <select id="portraitMode" name="portraitMode">
-              <option value="auto">Auto (portrait layout on portrait screens)</option>
-              <option value="landscape">Landscape (always)</option>
-              <option value="rotate-cw">Portrait: rotate display 90° clockwise</option>
-              <option value="rotate-ccw">Portrait: rotate display 90° counter-clockwise</option>
-            </select>
-          </div>
-        </div>
-        <div class="settingsdiv settings-more">
-          <section class="settings-subsection">
-            <h3 class="settings-section-title">Offline</h3>
-            <ul class="offline-ready-list" id="offlineReady" aria-live="polite"></ul>
-            <small class="settings-description" id="offlineStorage"></small>
-          </section>
-          <section class="settings-subsection">
-            <h3 class="settings-section-title">Setup</h3>
-            <div class="settings-actions">
-              <button class="settings-action-button" id="runWizardBtn" type="button">Run setup wizard</button>
-              <button class="settings-action-button" id="showWelcomeBtn" type="button">Show what's new</button>
-            </div>
-          </section>
-          <section class="settings-subsection">
-            <h3 class="settings-section-title">Advanced</h3>
-            <div class="settings-field">
-              <label for="testMode">Test mode</label>
-              <input type="checkbox" id="testMode" name="testMode" />
-            </div>
-            <div class="settings-field">
-              <label for="testDate">Test date</label>
-              <input
-                type="text"
-                id="testDate"
-                name="testDate"
-                placeholder="YYYY-MM-DD"
-                style="display: none"
-              />
-            </div>
-            <p class="settings-description">
-              Clear local storage, notes, event data, robot models, and offline caches for this site.
-            </p>
-            <button
-              class="settings-action-button settings-action-danger"
-              id="resetApplicationBtn"
-              type="button"
-            >
-              Reset application
-            </button>
-          </section>
-        </div>
+        <div class="settingsdiv" data-settings-group="offline"><div class="settings-section-title">Offline readiness</div><ul class="offline-ready-list" id="offlineReady" aria-live="polite"></ul><small class="settings-description" id="offlineStorage"></small></div>
+        </div><!-- secondary column -->
       </div>
-      <button class="savebutton" id="savebutton">Save</button>
+      
     </div>
-    <div class="layout-editor-modal" id="layoutEditorModal"></div>
-    <div class="custom-colors-modal" id="customColorsModal" aria-hidden="true">
-      <section
-        class="custom-colors-shell"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="customColorsTitle"
-      >
-        <header class="custom-colors-header">
-          <div>
-            <h2 id="customColorsTitle">Appearance editor</h2>
-            <p>Choose an overall website style and customize its colors.</p>
-          </div>
-          <button
-            class="card-manager-close"
-            id="customColorsClose"
-            aria-label="Close appearance editor"
-          >
-            ✕
-          </button>
-        </header>
-        <div
-          class="appearance-tabs"
-          role="tablist"
-          aria-label="Appearance settings"
-        >
-          <button
-            type="button"
-            class="appearance-tab active"
-            role="tab"
-            id="appearanceColorsTab"
-            aria-selected="true"
-            aria-controls="appearanceColorsPanel"
-            data-appearance-tab="colors"
-          >
-            Colors
-          </button>
-          <button
-            type="button"
-            class="appearance-tab"
-            role="tab"
-            id="appearanceSiteStyleTab"
-            aria-selected="false"
-            aria-controls="appearanceSiteStylePanel"
-            data-appearance-tab="site-style"
-          >
-            Website style
-          </button>
-        </div>
-        <div
-          class="appearance-panel"
-          id="appearanceColorsPanel"
-          role="tabpanel"
-          aria-labelledby="appearanceColorsTab"
-        >
-          <div class="custom-colors-body">
-            <label for="customColorVariable">Color to customize</label>
-            <div class="color-editor-controls">
-              <select id="customColorVariable">
-                <option value="--bg-base">Page background</option>
-                <option value="--bg-surface">Card and panel background</option>
-                <option value="--bg-raised">Raised surface</option>
-                <option value="--bg-input">Input background</option>
-                <option value="--accent">Accent</option>
-                <option value="--accent-hover">Accent hover</option>
-                <option value="--border">Borders</option>
-                <option value="--border-accent">Accent borders</option>
-                <option value="--text-primary">Primary text</option>
-                <option value="--text-muted">Muted text</option>
-                <option value="--text-dim">Dim text</option>
-                <optgroup
-                  id="broadcastColorOptions"
-                  label="Broadcast background"
-                >
-                  <option value="--broadcast-glow-1">Glow: top left</option>
-                  <option value="--broadcast-glow-2">Glow: right</option>
-                  <option value="--broadcast-glow-3">Glow: bottom</option>
-                </optgroup>
-              </select>
-              <input
-                type="color"
-                id="customColorPicker"
-                aria-label="Choose color"
-                value="#ffffff"
-              />
-              <output id="customColorHex" for="customColorPicker">#FFFFFF</output>
-              <button class="color-editor-reset" id="customColorReset">
-                Reset
-              </button>
-            </div>
-            <p class="custom-colors-hint">
-              Changes preview immediately and are saved in this browser. The
-              Broadcast background glows appear in this list while the
-              Broadcast style is selected.
-            </p>
-          </div>
-        </div>
-        <div
-          class="appearance-panel"
-          id="appearanceSiteStylePanel"
-          role="tabpanel"
-          aria-labelledby="appearanceSiteStyleTab"
-          hidden
-        >
-          <div class="site-style-body">
-            <p class="site-style-intro">
-              Each style has its own look, and cards rearrange to suit their
-              shape. Your color choices stay separate.
-            </p>
-            <div
-              class="site-style-options"
-              role="group"
-              aria-label="Website style"
-            >
-              <button
-                type="button"
-                class="site-style-option"
-                data-site-style="classic"
-                aria-pressed="false"
-              >
-                <span
-                  class="site-style-preview site-style-preview-classic"
-                  aria-hidden="true"
-                >
-                  <span class="site-style-preview-header"></span>
-                  <span class="site-style-preview-card">
-                    <i></i><i></i><i></i>
-                  </span>
-                </span>
-                <strong>Classic</strong>
-                <span class="site-style-description">
-                  Clean and balanced
-                </span>
-              </button>
-              <button
-                type="button"
-                class="site-style-option"
-                data-site-style="competition"
-                aria-pressed="false"
-              >
-                <span
-                  class="site-style-preview site-style-preview-competition"
-                  aria-hidden="true"
-                >
-                  <span class="site-style-preview-header"></span>
-                  <span class="site-style-preview-card">
-                    <i></i><i></i><i></i>
-                  </span>
-                </span>
-                <strong>Competition</strong>
-                <span class="site-style-description">
-                  Sports scoreboard with bold type
-                </span>
-              </button>
-              <button
-                type="button"
-                class="site-style-option"
-                data-site-style="broadcast"
-                aria-pressed="false"
-              >
-                <span
-                  class="site-style-preview site-style-preview-broadcast"
-                  aria-hidden="true"
-                >
-                  <span class="site-style-preview-header"></span>
-                  <span class="site-style-preview-card">
-                    <i></i><i></i><i></i>
-                  </span>
-                </span>
-                <strong>Broadcast</strong>
-                <span class="site-style-description">
-                  Minimal frosted glass
-                </span>
-              </button>
-            </div>
-            <p class="custom-colors-hint">
-              Changes preview immediately and are saved in this browser.
-            </p>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- Cards: one modal, three tabs -->
-    <div class="cards-modal" id="cardsModal" role="dialog" aria-modal="true" aria-labelledby="cardsModalTitle">
-      <div class="cards-shell">
-        <div class="cards-header">
-          <h2 class="cards-title" id="cardsModalTitle">Cards</h2>
-          <div class="cards-tabs" role="tablist">
-            <button type="button" class="cards-tab" role="tab" data-tab="mine" id="cardsTabMine">My Cards</button>
-            <button type="button" class="cards-tab" role="tab" data-tab="catalog" id="cardsTabCatalog">Catalog</button>
-            <button type="button" class="cards-tab" role="tab" data-tab="create" id="cardsTabCreate">Create</button>
-          </div>
-          <button type="button" class="card-manager-close" id="cardsClose" aria-label="Close cards">✕</button>
-        </div>
-
-        <section class="cards-panel" role="tabpanel" data-panel="mine" hidden>
-          <div class="card-manager-list" id="cardManagerList"></div>
-          <div class="card-manager-actions">
-            <button type="button" class="card-manager-export" id="cardManagerExport">Export selected</button>
-            <button type="button" class="card-manager-import" id="cardManagerImport">Import cards</button>
-            <input type="file" id="cardManagerFileInput" accept=".json" style="display: none" />
-          </div>
-        </section>
-
-        <section class="cards-panel" role="tabpanel" data-panel="catalog" hidden>
-          <div class="cards-catalog-bar">
-            <p class="card-catalog-status" id="cardCatalogStatus"></p>
-            <button type="button" class="card-catalog-submit-button" id="cardCatalogSubmit">Submit a Card</button>
-          </div>
-          <div class="card-catalog-list" id="cardCatalogList"></div>
-        </section>
-
-        <section class="cards-panel cards-panel-create" role="tabpanel" data-panel="create" hidden>
-          <div class="dev-card-embed" id="devCardModal">
-            <div class="dev-card-shell">
-        <div class="dev-card-header">
-          <h2 class="dev-card-title">Card Editor</h2>
-          <button type="button" class="vb-btn vb-btn-sm" id="devCardGuide"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 4.5v17M8 6h8m-8 4h8"/></svg> Guide</button>
-        </div>
-        <div class="dev-card-body">
-          <div class="dev-card-left">
-            <div class="dev-card-field">
-              <label>Card ID</label>
-              <input
-                type="text"
-                id="devCardId"
-                value="dev-card-1"
-                placeholder="dev-card-1"
-              />
-            </div>
-            <div class="dev-card-field">
-              <label>Card Label</label>
-              <input type="text" id="devCardLabel" value="My Custom Card" />
-            </div>
-            <div class="dev-card-field">
-              <label>HTML</label>
-              <textarea id="devCardHTML" rows="6" spellcheck="false">
-<div class="dev-card-content">
-    <h3>My Custom Card</h3>
-    <p>State: <span id="stateDisplay">Loading...</span></p>
-    <button id="fetchBtn">Fetch Data</button>
-    <div id="result"></div>
-</div></textarea
-              >
-            </div>
-            <div class="dev-card-field">
-              <label>CSS</label>
-              <textarea id="devCardCSS" rows="4" spellcheck="false">
-.dev-card-content { padding: 8px; }
-.dev-card-content h3 { margin: 0 0 6px 0; color: var(--text-primary); }
-.dev-card-content p { color: var(--text-muted); }
-#fetchBtn { background: var(--accent); color: white; border: none; padding: 4px 12px; border-radius: 4px; cursor: pointer; }</textarea
-              >
-            </div>
-            <div class="dev-card-field">
-              <label>JavaScript (sandboxed)</label>
-              <textarea id="devCardJS" rows="8" spellcheck="false">
-// Access SDK via window.__pitbeaconSDK
-const sdk = window.__pitbeaconSDK;
-
-// Subscribe to state changes
-sdk.onStateChange((state) => {
-    const el = document.getElementById('stateDisplay');
-    if (el) el.textContent = state.currentMatch ? 
-        'Match ' + state.currentMatch.comp_level + ' ' + state.currentMatch.match_number : 
-        'No active match';
-});
-
-// Fetch data on button click
-document.getElementById('fetchBtn')?.addEventListener('click', async function() {
-    try {
-        const data = await sdk.fetchDataSource('currentMatches');
-        document.getElementById('result').textContent = 
-            data ? 'Found ' + data.length + ' matches' : 'No data';
-    } catch(e) {
-        document.getElementById('result').textContent = 'Error: ' + e.message;
-    }
-});</textarea
-              >
-            </div>
-            <div class="dev-card-actions">
-              <button class="dev-card-save" id="devCardSave">
-                Save &amp; Register Card
-              </button>
-              <button class="dev-card-test" id="devCardTest">
-                Test in Sandbox
-              </button>
-            </div>
-          </div>
-          <div class="dev-card-right">
-            <div class="dev-card-preview-label">Live Preview (sandboxed)</div>
-            <iframe
-              id="devCardSandbox"
-              class="dev-card-sandbox"
-              sandbox="allow-scripts"
-            ></iframe>
-          </div>
-        </div>
-      </div>
-          </div>
-        </section>
-      </div>
-    </div>
-
-    <div class="card-catalog-detail-modal" id="cardCatalogDetailModal">
-      <div class="card-catalog-detail-shell">
-        <div class="card-manager-header">
-          <h2 class="card-manager-title">Card Details</h2>
-          <button
-            class="card-manager-close"
-            id="cardCatalogDetailClose"
-            aria-label="Close card details"
-          >
-            ✕
-          </button>
-        </div>
-        <div class="card-catalog-detail-body">
-          <div
-            class="card-catalog-detail-preview"
-            id="cardCatalogDetailPreview"
-          ></div>
-          <div class="card-catalog-detail-info">
-            <h2 id="cardCatalogDetailTitle"></h2>
-            <p id="cardCatalogDetailDescription"></p>
-            <label class="catalog-card-version-label"
-              >Version
-              <select id="cardCatalogDetailVersion"></select
-            ></label>
-            <div id="cardCatalogDetailSettings"></div>
-            <button class="card-catalog-detail-save" id="cardCatalogDetailSave">
-              Save to My Cards
-            </button>
-            <p
-              class="card-catalog-save-status"
-              id="cardCatalogDetailStatus"
-            ></p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card-upload-modal" id="cardUploadModal">
-      <div class="card-upload-shell">
-        <div class="card-manager-header">
-          <h2 class="card-manager-title">Submit a Card</h2>
-          <button
-            class="card-manager-close"
-            id="cardUploadClose"
-            aria-label="Close card submission"
-          >
-            ✕
-          </button>
-        </div>
-        <form class="card-upload-form" id="cardUploadForm">
-          <label class="card-upload-label" for="cardUploadLocalCard"
-            >Saved card</label
-          >
-          <select id="cardUploadLocalCard" required>
-            <option value="">Select a saved card...</option>
-          </select>
-          <label class="card-upload-label" for="cardUploadAuthor">Author</label>
-          <input
-            id="cardUploadAuthor"
-            type="text"
-            maxlength="80"
-            placeholder="Your name or team (optional)"
-          />
-          <label class="card-upload-label" for="cardUploadDescription"
-            >Description</label
-          >
-          <textarea
-            id="cardUploadDescription"
-            maxlength="500"
-            rows="3"
-            placeholder="What does this card do? (optional)"
-          ></textarea>
-          <small class="card-upload-help"
-            >Settings are detected from
-            <code>sdk.configurable("name", defaultValue)</code> calls in the
-            card JavaScript.</small
-          >
-          <button type="submit" class="card-upload-submit-button">
-            Submit for Review
-          </button>
-          <p class="card-catalog-status" id="cardUploadStatus"></p>
-        </form>
-      </div>
-    </div>
-
-    <div class="card-update-modal" id="cardUpdateModal">
-      <div class="card-update-shell">
-        <div class="card-manager-header">
-          <h2 class="card-manager-title">Request Card Update</h2>
-          <button
-            class="card-manager-close"
-            id="cardUpdateClose"
-            aria-label="Close update request"
-          >
-            ✕
-          </button>
-        </div>
-        <div class="card-update-body">
-          <p id="cardUpdateMessage"></p>
-          <label class="card-upload-label" for="cardUpdateVersion"
-            >New version</label
-          >
-          <input
-            id="cardUpdateVersion"
-            type="text"
-            inputmode="numeric"
-            placeholder="e.g. 1.0.1"
-          />
-          <div class="card-update-actions">
-            <button
-              type="button"
-              class="card-update-cancel"
-              id="cardUpdateCancel"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              class="card-update-confirm"
-              id="cardUpdateConfirm"
-            >
-              Request Update
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
+    <!-- Core app mount points, not part of the removed catalog dialogs. -->
     <div class="errorcontainer" id="errorcontainer"></div>
     <div class="container" id="container"></div>
     <script type="module" src="/src/main.js"></script>

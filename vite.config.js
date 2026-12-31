@@ -1,13 +1,12 @@
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-// Version stamp shown in the header. CI can pin it with APP_VERSION; otherwise
-// it is derived from the build date as YY.M.D (same format as before).
+// Calendar release version from package.json. CI may explicitly pin APP_VERSION.
 function appVersion() {
   if (process.env.APP_VERSION) return process.env.APP_VERSION;
-  const now = new Date();
-  return `${String(now.getFullYear()).slice(2)}.${now.getMonth() + 1}.${now.getDate()}`;
+  return JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 }
 
 export default defineConfig({
@@ -34,14 +33,14 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       manifest: {
-        name: "PitBeacon",
-        short_name: "PitBeacon",
+        name: "JiggaGrid",
+        short_name: "JiggaGrid",
         description: "FRC pit display: match alerts, rankings, pit notes and a 3D robot viewer.",
         start_url: "./",
         scope: "./",
         display: "standalone",
-        background_color: "#1a1a1a",
-        theme_color: "#1a1a1a",
+        background_color: "#1b1464",
+        theme_color: "#1b1464",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },
@@ -52,7 +51,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,woff2,mp3,png,svg,wasm,json,urdf,glb,webmanifest}"],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: "index.html",
-        navigateFallbackDenylist: [/googlef.*\.html$/, /viewer\.html$/, /\/test\//],
+        navigateFallbackDenylist: [/viewer\.html$/, /\/test\//],
         cleanupOutdatedCaches: true,
       },
     }),

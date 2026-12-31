@@ -1,9 +1,9 @@
 {
-  "name": "pitbeacon",
-  "version": "27.0.0",
+  "name": "jiggawattz-pit-command",
+  "version": "2027.1.0",
   "private": true,
   "type": "module",
-  "description": "FRC pit display: match alerts, rankings, pit notes, a 3D robot viewer and community cards.",
+  "description": "FRC pit display: match alerts, rankings, pit notes, a local 3D robot viewer and custom cards.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.15.0",

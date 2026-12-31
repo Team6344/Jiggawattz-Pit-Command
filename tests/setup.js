@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-if (typeof window.matchMedia !== "function") {
+if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   window.matchMedia = (media) => ({
     matches: false,
     media,

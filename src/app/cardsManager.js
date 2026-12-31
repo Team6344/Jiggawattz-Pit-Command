@@ -3,7 +3,6 @@ import { displayMessage } from "../core/notifications.js";
 import { writeJson } from "../core/storage.js";
 import { escapeHtml } from "../lib/html.js";
 import { icon } from "../lib/icons.js";
-import { openCatalogCardDetails } from "./cardsCatalog.js";
 
 let panel = null;
 
@@ -54,7 +53,7 @@ export function renderCardManager() {
     <section class="card-manager-section">
       <h3 class="card-manager-section-title">Your Custom Cards</h3>
       <div class="card-manager-section-list card-manager-developer-grid">
-        ${custom.length ? custom.map(itemMarkup).join("") : '<p class="card-manager-empty">No custom cards yet. Browse the Catalog or build one in Create.</p>'}
+        ${custom.length ? custom.map(itemMarkup).join("") : '<p class="card-manager-empty">No custom cards yet. Import a local card or build one in Create.</p>'}
       </div>
     </section>`;
 
@@ -100,7 +99,7 @@ function exportSelected() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `pitbeacon-card-${id}.json`;
+    anchor.download = `jiggagrid-card-${id}.json`;
     setTimeout(() => {
       anchor.click();
       URL.revokeObjectURL(url);
@@ -114,7 +113,7 @@ function importFile(file) {
     try {
       const data = JSON.parse(event.target.result);
       if (!data || typeof data !== "object" || Array.isArray(data)) {
-        throw new Error("File is not a PitBeacon card export.");
+        throw new Error("File is not a compatible card export.");
       }
       const entries = Object.entries(data);
       entries.forEach(([id, def]) => {
@@ -157,7 +156,7 @@ export function initCardManager(root, { onEdit }) {
     const item = event.target.closest(".card-manager-developer-card");
     if (item && !event.target.closest("button, input, label")) {
       const id = item.dataset.cardId;
-      openCatalogCardDetails([{ id, ...config.developerCards[id] }]);
+      onEdit?.(id);
     }
   });
 

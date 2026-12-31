@@ -19,7 +19,7 @@ function showUpdateBanner() {
   banner.setAttribute("role", "status");
 
   const text = document.createElement("span");
-  text.textContent = "A new version of PitBeacon is ready.";
+  text.textContent = "A new version of JiggaGrid is ready.";
   const reload = document.createElement("button");
   reload.type = "button";
   reload.className = "savebutton";
@@ -37,7 +37,7 @@ function showUpdateBanner() {
 }
 
 export function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
+  if (location.hostname === "appassets.androidplatform.net" || !("serviceWorker" in navigator) || import.meta.env.DEV) return;
   updateSW = registerSW({
     onNeedRefresh: showUpdateBanner,
     onOfflineReady() {
@@ -85,7 +85,7 @@ export async function renderOfflineStatus() {
   const list = $("offlineReady");
   if (!list) return;
 
-  const controlled = Boolean(navigator.serviceWorker?.controller);
+  const controlled = location.hostname === "appassets.androidplatform.net" || Boolean(navigator.serviceWorker?.controller);
   const [snapshot, model] = await Promise.all([loadSnapshot(config.teamNumber).catch(() => null), modelStored()]);
 
   const rows = [
@@ -135,7 +135,7 @@ export async function requestPersistentStorage() {
 
 export function initOfflineStatus() {
   renderOfflineStatus();
-  $("settings")?.addEventListener("click", renderOfflineStatus);
+  $("settingsBtn")?.addEventListener("click", renderOfflineStatus);
   window.addEventListener("online", renderOfflineStatus);
   navigator.serviceWorker?.addEventListener("controllerchange", renderOfflineStatus);
 }

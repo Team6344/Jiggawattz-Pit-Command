@@ -4,7 +4,7 @@
 // The card forwards theme colours and "focus this part" requests from other cards.
 
 import { displayMessage } from "../../core/notifications.js";
-import { FOCUS_PART_EVENT } from "./pitNotesCard.js";
+import { FOCUS_PART_EVENT } from "../../data/robotParts.js";
 import { MODEL_SAVED_EVENT } from "../../data/robotModel.js";
 import { openFloatingModal } from "../../ui/floatingModal.js";
 
@@ -130,7 +130,7 @@ export function createRobotViewerCard() {
       const observer = new MutationObserver(sendTheme);
       observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-theme"] });
 
-      // A model saved by the setup wizard: reload the viewer so it picks it up.
+      // A model saved by another local import surface: reload the viewer so it picks it up.
       const onModelSaved = () => {
         closeFloatingWindows();
         viewerPanels.clear();

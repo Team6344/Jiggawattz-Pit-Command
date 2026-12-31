@@ -1,0 +1,647 @@
+/* Team 6344 palette: navy and orange sampled from the supplied logo.
+   Flat surfaces, hierarchy and unambiguous check states for pit use. */
+.header { border-bottom: 1px solid var(--border); }
+.logo .frc7250 { color: var(--text-primary); font-weight: 750; }
+.logo .version { color: var(--text-muted); font-size: .75rem; }
+.event-desk {
+  height: 100%; min-height: 0; min-width: 0; overflow: auto;
+  padding: 16px; color: var(--text-primary); background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: 14px;
+  display: flex; flex-direction: column; gap: 14px; font: 16px/1.4 system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+.event-desk > * { flex: 0 0 auto; min-width: 0; }
+.event-desk h2,.event-desk h3,.event-desk p { margin: 0; }
+.desk-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.desk-heading strong { font-size: 20px; font-weight: 650; letter-spacing:-.02em; }
+.desk-offline { display:inline-flex; align-items:center; gap:7px; font-size:13px; color:#a7edc1; white-space:nowrap; }
+.desk-offline::before { content:""; width:8px; height:8px; border-radius:50%; background:#58d58c; }
+.desk-current { display:flex; flex-direction:column; gap:8px; padding:10px; background:var(--bg-base); border:1px solid var(--border); border-radius:12px; }
+.desk-match-header { display:flex; flex-direction:column; gap:5px; min-width:0; padding-bottom:6px; border-bottom:1px solid var(--border); }
+.desk-match-header.no-match { border:0; padding:0; }
+.desk-match-top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; }
+.desk-match-title { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; min-width:0; gap:4px 8px; }
+.desk-match-title > span { color:var(--text-muted); font-size:12px; letter-spacing:.06em; font-weight:650; }
+.desk-current h2 { font-size:clamp(24px, 3vw, 30px); font-weight:750; line-height:1.1; letter-spacing:-.025em; overflow-wrap:anywhere; min-width:0; }
+.desk-status { display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:7px; font-size:13px; font-weight:700; line-height:1.2; }
+.desk-status::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:currentColor; }
+.desk-status.not-ready { background:#49222a; color:#ffc0bc; border:1px solid #79414a; }
+.desk-status.good { background:#123a2c; color:#a6efc2; border:1px solid #2f7952; }
+.desk-match-meta { display:flex; gap:7px; align-items:center; flex-wrap:wrap; min-width:0; }
+.desk-alliance { font-weight:700; font-size:12px; padding:3px 6px; border-radius:5px; background:var(--bg-raised); color:var(--text-primary); }
+.desk-alliance.red { background:#51262d; color:#ffbfc0; }
+.desk-alliance.blue { background:#203e69; color:#c4dcff; }
+.desk-match-time { font-size:15px; font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.desk-teams { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 10px; }
+.desk-teams > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 6px; min-width:0; }
+.desk-teams span,.desk-field span { color:var(--text-muted); font-size:13px; font-weight:500; }
+.desk-teams strong { font-size:15px; overflow-wrap:anywhere; min-width:0; font-weight:650; }
+.desk-readiness { display:flex; flex-direction:column; gap:10px; }
+.desk-section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.desk-section-heading h3,.desk-list h3 { font-size:17px; font-weight:650; }
+.desk-check-count { color:var(--text-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.desk-progress { width:100%; height:5px; appearance:none; border:0; border-radius:5px; overflow:hidden; background:var(--bg-raised); }
+.desk-progress::-webkit-progress-bar { background:var(--bg-raised); border-radius:5px; }
+.desk-progress::-webkit-progress-value { background:#57d589; border-radius:5px; }
+.desk-progress::-moz-progress-bar { background:#57d589; border-radius:5px; }
+:is(.desk-checks,.pit-match-task-grid) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 198px),1fr)); gap:8px; }
+:is(.desk-checks,.pit-match-task-grid) label { padding:10px 12px; background:var(--bg-raised); border:1px solid var(--border); border-radius:9px; display:flex; align-items:center; gap:12px; cursor:pointer; min-height:52px; min-width:0; }
+:is(.desk-checks,.pit-match-task-grid) label span { min-width:0; overflow-wrap:anywhere; font-size:15px; font-weight:550; line-height:1.25; }
+:is(.desk-checks,.pit-match-task-grid) label:has(input:checked) { background:#15352b; border-color:#31744e; color:#e4f9e9; }
+/* The inherited global checkbox is a sliding switch. Give readiness a
+   dedicated fixed-size checkmark, explicitly removing the switch knob. */
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"] {
+  appearance:none; -webkit-appearance:none; flex:0 0 24px; width:24px; min-width:24px; max-width:24px;
+  height:24px; min-height:24px; max-height:24px; margin:0; padding:0;
+  border:2px solid #8791ab; border-radius:6px; background:transparent; transition:none;
+}
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]::before,
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]::after { content:none; }
+:is(.desk-checks input.desk-checkbox,.pit-match-task-grid input.match-task-checkbox)[type="checkbox"]:checked {
+  border-color:#63da91; background:#63da91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4 10-10' fill='none' stroke='%230a2b1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px 20px no-repeat;
+}
+.desk-signoff { display:flex; flex-direction:column; gap:7px; }
+.desk-signed { color:var(--text-muted); font-size:14px; }
+.desk-sign,.desk-actions,.desk-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.desk-sign input,.desk-field input,.desk-field select { padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg-input); color:var(--text-primary); font-size:16px; min-width:0; }
+.desk-sign input { flex:1 1 150px; }
+.desk-field { display:flex; flex-direction:column; gap:5px; }
+.desk-button { min-height:44px; background:var(--bg-raised); color:var(--text-primary); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-weight:600; cursor:pointer; }
+.desk-button.primary { background:var(--brand-orange); color:#181224; border-color:transparent; font-weight:750; }
+.desk-button.next { background:#211b51; border-color:#6559ad; color:#fff; align-self:flex-start; width:33.333%; min-width:min(100%,165px); max-width:100%; }
+.desk-button.danger { color:#ffc0bc; background:#36242c; border-color:#68404a; }
+.desk-button:focus-visible,.desk-checks input:focus-visible,.desk-field input:focus-visible,.desk-sign input:focus-visible { outline:2px solid var(--brand-orange); outline-offset:3px; }
+.desk-list { display:flex; flex-direction:column; gap:6px; }
+.desk-row { padding:8px; background:var(--bg-raised); border:1px solid var(--border); border-radius:8px; }
+.desk-row.current { border-left:3px solid var(--brand-orange); }
+.desk-row.finished { color:var(--text-muted); }
+.desk-row span { flex:1 1 90px; overflow-wrap:anywhere; }
+.desk-row .desk-button { min-height:40px; font-size:14px; }
+.desk-message { font-size:13px; color:var(--text-muted); }
+
+/* Native Android uses the WebView's actual available height; the Android
+   system bars and backup toolbar are outside this viewport. */
+html.native-shell, html.native-shell body {
+  margin: 0; padding: 0; width: 100%; height: 100%; min-height: 0;
+  overflow: hidden;
+}
+html.native-shell body { display: flex; flex-direction: column; }
+html.native-shell #header {
+  flex: 0 0 auto; min-height: 64px; height: auto; padding: 8px 12px;
+  gap: 10px; flex-wrap: wrap;
+}
+html.native-shell .logo-img { width: 124px; height: 60px; max-height: 60px; margin: 0; flex: 0 0 124px; }
+html.native-shell .logo { flex: 1 1 135px; min-width: 0; }
+html.native-shell .logo .frc7250 { font-size: 16px; white-space: normal; line-height: 1.15; }
+html.native-shell .time-display { font-size: 17px; width: auto; flex: 0 0 auto; }
+html.native-shell .buttons { flex-wrap: nowrap; }
+html.native-shell .mheader-btn { min-width: 44px; min-height: 44px; }
+html.native-shell #portraitBtn, html.native-shell [hidden] { display: none !important; }
+html.native-shell #nextMatchBanner { flex: 0 0 auto; }
+html.native-shell #container {
+  flex: 1 1 0; height: 0 !important; min-height: 0;
+  max-height: none !important; margin: 0; width: 100%;
+  transition: none; overflow: auto !important;
+}
+html.native-shell #container .card-container { min-width: 0; min-height: 0; }
+html.native-shell #container[data-native-stack="true"]:not(.layout-editing) {
+  display: flex !important; flex-direction: column; gap: 12px !important;
+  align-items: stretch; padding: 12px !important;
+}
+html.native-shell #container[data-native-stack="true"]:not(.layout-editing) .card-container {
+  flex: 1 0 280px; min-height: 280px !important; width: 100%; max-width: 100%;
+}
+html.native-shell #container[data-native-stack="true"]:not(.layout-editing) #card-event-desk-card {
+  flex: 2 0 440px; min-height: 440px !important;
+}
+html.native-shell .event-desk { font-size: 18px; padding: 16px; }
+html.native-shell .event-desk input:not([type="checkbox"]), html.native-shell .event-desk select { min-height: 48px; font-size: 18px; }
+html.native-shell .desk-button { min-height: 48px; padding: 10px 14px; font-size: 16px; }
+html.native-shell .desk-row .desk-button { min-height: 44px; font-size: 15px; }
+html.native-shell .desk-checks label { min-height: 52px; font-size: 17px; }
+html.native-shell .desk-checks label span { font-size: 16px; }
+html.native-shell .desk-message { font-size: 14px; }
+html.native-shell #container .pit-notes-tab { min-height: 44px; font-size: 15px; }
+html.native-shell #container .pit-notes :is(button,input,select) { min-height: 44px; font-size: 15px; }
+html.native-shell #container .pit-notes .pit-title { font-size: 16px; }
+
+@media (max-width: 430px) {
+  html.native-shell .logo-img { width: 104px; height: 54px; flex-basis: 104px; }
+  html.native-shell .logo { flex-basis: 116px; }
+}
+
+
+/* The native keyboard owns a large portion of a 10-inch display. Reclaim
+   the header and banner during entry; never switch the card layout just
+   because the keyboard made the WebView shorter. */
+html.native-shell.ime-visible #header,
+html.native-shell.ime-visible #nextMatchBanner { display: none !important; }
+html.native-shell #container { scroll-padding: 12px; }
+html.native-shell.ime-visible :is(.pit-notes, .pit-body, .event-desk) { scroll-padding: 12px; }
+html.native-shell.ime-visible :is(input, textarea, select) { scroll-margin: 12px; }
+
+/* Battery names can be full names (e.g. Emmett Brown), not just short IDs.
+   Override the theme's roster-strip and narrow auto-fill tiles on tablets. */
+html.native-shell #container #card-pit-notes-card .pit-body[data-section="batteries"] {
+  display: flex !important; flex-direction: column; align-items: stretch;
+  overflow-x: hidden; overflow-y: auto; gap: 10px;
+}
+html.native-shell #container .pit-notes .batt-top-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start; gap: 8px; width: 100%;
+}
+html.native-shell #container .pit-notes .batt-id {
+  grid-column: 1 / -1; width: 100%; min-width: 0; font-size: 18px;
+  font-weight: 600; min-height: 48px;
+}
+html.native-shell #container .pit-notes :is(.batt-cycles, .batt-volt-block .pit-input, .volt-track) {
+  width: 100% !important; min-width: 0;
+}
+html.native-shell #container .pit-notes .pit-card-row > :is(.flag-toggle,.pit-del-btn) {
+  flex-shrink: 0;
+}
+
+
+/* With the IME up, the Pit Notes card itself is the scroll region. Avoid
+   an inner battery list collapsing below the fixed tabs in landscape. */
+html.native-shell.ime-visible #container #card-pit-notes-card .pit-notes {
+  display: block !important; overflow: auto !important;
+}
+html.native-shell.ime-visible #container #card-pit-notes-card .pit-body {
+  height: auto !important; max-height: none !important; overflow: visible !important;
+}
+
+
+/* Legal texts are part of the offline bundle; no network fetch is needed. */
+.legal-summary { color: var(--text-primary); line-height: 1.5; }
+.legal-detail { margin: 8px 0; }
+.legal-detail summary { cursor: pointer; padding: 10px 4px; font-weight: 600; color: var(--text-primary); }
+.legal-detail pre { max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--bg-base); border: 1px solid var(--border); padding: 12px;
+  font: 14px/1.5 system-ui, sans-serif; user-select: text; }
+
+/* Tablet shell: restrained team navy, crisp edges and a consistent visual
+   hierarchy without introducing extra images, scripts or animation. */
+html.native-shell:not([data-theme]), html.native-shell[data-theme="dark"] {
+  --bg-base: #101324;
+  --bg-surface: #181d32;
+  --bg-raised: #242b45;
+  --bg-input: #20273d;
+  --border: #37415d;
+  --text-muted: #c1cbe0;
+  --text-dim: #aab5ce;
+  --accent: #a94400;
+  --accent-hover: #bf5200;
+  --border-accent: #f47721;
+}
+html.native-shell #header { background:var(--bg-surface); border-bottom:1px solid var(--border); box-shadow:none; }
+html.native-shell .logo-img { padding:4px; border-radius:8px; width:108px; height:52px; max-height:52px; flex-basis:108px; }
+html.native-shell .logo .frc7250 { font-weight:700; letter-spacing:-.015em; }
+html.native-shell #container:not(.layout-editing) { padding:10px !important; gap:10px !important; }
+html.native-shell #container #card-pit-notes-card .pit-notes {
+  background:var(--bg-surface); border:1px solid var(--border); border-radius:14px;
+  padding:14px; box-shadow:none; backdrop-filter:none;
+}
+html.native-shell #container .pit-notes-tabs {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+  margin-bottom:14px; padding:4px; border-radius:10px; background:var(--bg-base);
+}
+html.native-shell #container .pit-notes-tab { justify-content:flex-start; padding:8px; min-width:0; font-weight:600; white-space:normal; }
+html.native-shell #container .pit-notes-tab.active { border-color:var(--border-accent); background:var(--bg-raised); color:var(--text-primary); }
+html.native-shell #container .pit-card { background:var(--bg-raised); border-radius:10px; padding:12px; gap:10px; }
+html.native-shell #container .pit-notes .pit-input { border:1px solid var(--border) !important; border-radius:8px; padding:8px !important; }
+html.native-shell #container .pit-notes .pit-input:focus { border-color:var(--brand-orange) !important; }
+html.native-shell #container .pit-notes .pit-add-btn { background:var(--brand-orange); color:#181224; border-radius:8px; font-weight:700; padding:8px 12px; }
+html.native-shell #container .pit-notes .pit-title { font-size:16px; text-transform:none; letter-spacing:0; color:var(--text-primary); font-weight:650; }
+html.native-shell #container .pit-notes .pit-empty { font-size:15px; line-height:1.5; font-style:normal; color:var(--text-muted); }
+
+/* Device-local touch size: actual control boxes, not a zoom transform.
+   48/56/64 CSS pixels map to dp-equivalent targets in the Android WebView.
+   Existing larger controls remain larger; layout may wrap/scroll rather
+   than clip or overlap. Readiness labels are already complete hit targets. */
+html[data-touch-size] {
+  --touch-target: 48px;
+  --touch-gap: 8px;
+}
+html[data-touch-size="large"] {
+  --touch-target: 56px;
+  --touch-gap: 10px;
+}
+html[data-touch-size="extra-large"] {
+  --touch-target: 64px;
+  --touch-gap: 12px;
+}
+html[data-touch-size] :is(button, select, input:not([type="checkbox"]):not([type="hidden"]):not([type="range"]):not([type="file"])),
+html[data-touch-size] :is(.desk-checks label, .pit-match-task-grid label, .legal-detail summary) {
+  min-height: var(--touch-target);
+  box-sizing: border-box;
+}
+html[data-touch-size] button {
+  min-width: min(100%, var(--touch-target));
+  overflow-wrap: anywhere;
+}
+html[data-touch-size] :is(.desk-checks,.pit-match-task-grid) label { min-height: max(52px, var(--touch-target)); }
+html[data-touch-size] :is(.desk-checks,.pit-match-task-grid) { gap: var(--touch-gap); }
+html[data-touch-size] .desk-row .desk-button { min-height: var(--touch-target); }
+html[data-touch-size] :is(.desk-actions, .desk-sign, .desk-row, .settings-actions, .buttons) {
+  gap: var(--touch-gap);
+  flex-wrap: wrap;
+}
+html[data-touch-size] :is(.mheader-btn) {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  width: var(--touch-target);
+  height: var(--touch-target);
+  flex-shrink: 0;
+}
+html[data-touch-size] #settingsBtn { cursor: pointer; }
+html[data-touch-size] .settings-field { min-height: var(--touch-target); }
+html[data-touch-size] .settings-field label { overflow-wrap: anywhere; }
+html[data-touch-size] .touch-size-hint { color: var(--text-muted); font-size: .8rem; }
+html[data-touch-size] .touch-size-field { flex-wrap: wrap; }
+html[data-touch-size] .touch-size-field select { width: auto; flex: 1 1 135px; max-width: 100%; }
+
+/* Switches grow to match the hit area, with the knob centered vertically.
+   Readiness, flags and check-in boxes have their own visuals below. */
+html[data-touch-size] input[type="checkbox"]:not(.desk-checkbox):not(.flag-toggle):not(.checkin-check) {
+  width: calc(var(--touch-target) + 12px);
+  height: var(--touch-target);
+  border-radius: var(--touch-target);
+}
+html[data-touch-size] input[type="checkbox"]:not(.desk-checkbox):not(.flag-toggle):not(.checkin-check)::before {
+  width: calc(var(--touch-target) - 8px);
+  height: calc(var(--touch-target) - 8px);
+  top: 3px;
+  left: 3px;
+}
+html[data-touch-size] input[type="checkbox"]:not(.desk-checkbox):not(.flag-toggle):not(.checkin-check):checked::before { left: 15px; }
+html[data-touch-size] #container .pit-notes :is(button, input:not([type="checkbox"]), select) {
+  min-height: var(--touch-target);
+}
+html[data-touch-size] #container .pit-notes :is(.pit-del-btn, .flag-toggle, .checkin-check) {
+  width: var(--touch-target);
+  height: var(--touch-target);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  flex: 0 0 var(--touch-target);
+}
+html[data-touch-size] #container .pit-notes .pit-card-row {
+  flex-wrap: wrap;
+  gap: var(--touch-gap);
+}
+html[data-touch-size] #container .pit-notes .pit-card-fields { flex: 1 1 145px; min-width: 0; }
+html[data-touch-size] #container .pit-notes .pit-status-row {
+  flex-wrap: wrap;
+  gap: var(--touch-gap);
+}
+html[data-touch-size] #container .pit-notes .pit-chip {
+  flex: 1 1 auto;
+  white-space: normal;
+}
+html[data-touch-size] #container .pit-notes-tabs { gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .batt-id { min-height: var(--touch-target); }
+html[data-touch-size] #container .pit-notes .batt-top-row { gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .checkin-text { min-width: 0; }
+html[data-touch-size] .savebutton { flex-shrink: 0; }
+html[data-touch-size] #container .pit-notes .pit-notes-tab {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-touch-size] #container .pit-notes .pit-header { flex-wrap: wrap; gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .pit-add-btn { white-space: normal; }
+html[data-touch-size] #container .pit-notes .checkin-row { flex-wrap: wrap; gap: var(--touch-gap); }
+html[data-touch-size] #container .pit-notes .checkin-text { flex: 1 1 120px; }
+html[data-touch-size] #container .pit-notes .checkin-check::before { content: none; }
+html[data-touch-size] #container .pit-notes .checkin-check:checked {
+  border-color: #63da91;
+  background: #63da91 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4 10-10' fill='none' stroke='%230a2b1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/24px 24px no-repeat;
+}
+html[data-touch-size] .pb-dialog-actions { flex-wrap: wrap; gap: var(--touch-gap); }
+html[data-touch-size] .pb-dialog-title { padding-right: var(--touch-target); }
+/* At larger settings the fixed tabs can consume the short landscape card.
+   Keep the whole card scrollable rather than leaving a zero-height list. */
+html.native-shell:is([data-touch-size="large"],[data-touch-size="extra-large"]) #container #card-pit-notes-card .pit-notes {
+  display: block !important;
+  overflow: auto !important;
+}
+html.native-shell:is([data-touch-size="large"],[data-touch-size="extra-large"]) #container #card-pit-notes-card .pit-body {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+/* Compact pit header (#5). Keep all primary hit areas at the selected size;
+   reclaim vertical padding and redundant labels, not usable button space.
+   Version is still visible in Settings > About & licenses. */
+html.native-shell[data-touch-size] #header {
+  min-height: calc(var(--touch-target) + 4px);
+  padding: 2px 6px;
+  gap: 6px;
+}
+html.native-shell[data-touch-size] #header .logo-img {
+  box-sizing: border-box;
+  width: max(74px, var(--touch-target));
+  flex-basis: max(74px, var(--touch-target));
+  height: var(--touch-target);
+  max-height: var(--touch-target);
+  padding: 2px;
+}
+html.native-shell[data-touch-size] #header .logo { flex: 1 1 105px; gap: 2px; }
+html.native-shell[data-touch-size] #header .logo .frc7250 { font-size: 14px; line-height: 1.1; }
+html.native-shell[data-touch-size] #header .logo .version { display: none; }
+html.native-shell[data-touch-size] #header .net-status { font-size: .7rem; padding: 1px 6px; align-self: flex-start; }
+html.native-shell[data-touch-size] #header .time-display { font-size: 15px; white-space: nowrap; }
+html.native-shell[data-touch-size] #header .buttons { gap: 2px; flex-wrap: nowrap; }
+html.native-shell[data-touch-size] #header .profile-switcher:empty { display: none; }
+html.native-shell[data-touch-size] #header .profile-switcher {
+  grid-template-rows: 1fr;
+  height: calc(var(--touch-target) + 4px);
+  padding: 2px;
+  margin: 0;
+}
+html.native-shell[data-touch-size] #header .profile-btn { min-height: var(--touch-target); }
+html.native-shell[data-touch-size] #header .profile-btn .proftoggle { flex-shrink: 0; }
+html.native-shell[data-touch-size] #nextMatchBanner:not([hidden]) { height: auto; min-height: 26px; padding: 2px 8px; gap: 8px; }
+@media (max-width: 460px) {
+  html.native-shell[data-touch-size] #header .logo { flex: 1 0 100px; }
+  html.native-shell[data-touch-size] #header .buttons { margin-left: auto; }
+}
+
+/* Roster names are selectable and editable deliberately, never throwaway
+   free text rows. Keep the full battery name on a dedicated line. */
+.battery-picker, .battery-roster-form, .battery-roster-form label {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.battery-picker { color: var(--text-muted); font-size: .85rem; }
+.battery-picker select, .battery-roster-form textarea {
+  min-width: 0; width: 100%; box-sizing: border-box; color: var(--text-primary);
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+  font: inherit;
+}
+.battery-roster-form { border: 1px solid var(--border-accent); border-radius: 8px; padding: 10px; }
+.battery-roster-form textarea { min-height: max(84px,var(--touch-target,48px)); resize: vertical; }
+html[data-touch-size] #container .pit-notes .battery-name {
+  white-space: normal; overflow-wrap: anywhere; text-align: left; cursor: pointer;
+}
+html.native-shell #container .pit-notes .batt-top-row .battery-name { grid-column: 1 / -1; width: 100%; }
+
+.desk-battery-picker { min-width:0; }
+.desk-field.desk-battery-select { display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px; }
+.desk-battery-select select { width:100%; min-width:0; min-height:var(--touch-target,48px); }
+.desk-battery-picker [data-battery-message]:not([hidden]) { margin-top:4px; }
+.battery-history summary { cursor:pointer; min-height:var(--touch-target,48px); display:flex; align-items:center; font-weight:600; }
+.battery-history summary::before { content:"▸"; margin-right:8px; }
+.battery-history[open] summary::before { content:"▾"; }
+.battery-history ul { margin:0; padding-left:20px; }
+.battery-history li { padding:4px 0; overflow-wrap:anywhere; }
+
+/* Match voltages are always a two-column pair, including on narrow tablets. */
+.battery-voltage-pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%;min-width:0;}
+.batt-top-row .battery-voltage-pair {grid-column:1/-1;flex-basis:100%;}
+.battery-voltage-pair .pit-input,.battery-voltage-pair input {width:100%;min-width:0;}
+.battery-voltage-pair input:read-only {cursor:default;}
+.battery-save:disabled {opacity:.5;}
+
+/* Keep the two readings as the only editable numeric boxes. */
+.batt-top-row .battery-save { grid-column:1/-1; flex-basis:100%; }
+.battery-flag { display:flex; flex-direction:column; align-items:center; justify-content:center; align-self:flex-start; gap:3px; font-size:12px; color:var(--text-muted); cursor:pointer; flex-shrink:0; }
+.battery-flag span { line-height:1.2; }
+
+/* Voltage is a measurement, not a stepper. Keep native decimal input hints. */
+.battery-voltage-pair input[type="number"] { appearance:textfield; -moz-appearance:textfield; }
+.battery-voltage-pair input::-webkit-inner-spin-button,
+.battery-voltage-pair input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+
+/* Competition setup is a disclosure, not a permanently visible button row. */
+.event-desk { gap:8px; }
+.desk-heading-name { display:flex; flex:1 1 90px; min-width:0; flex-direction:column; gap:1px; }
+.desk-heading-name strong { font-size:17px; }
+.desk-event-name { color:var(--text-muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.desk-heading-tools { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.desk-schedule-toggle { padding:6px 10px; font-size:14px; }
+.desk-schedule-panel:not([hidden]) { display:flex; flex-direction:column; gap:8px; padding:8px; background:var(--bg-raised); border:1px solid var(--border); border-radius:8px; }
+.desk-schedule-panel[hidden] { display:none !important; }
+
+/* Lab is visibly different from competition builds, even at compact sizes. */
+.logo .lab-release-badge:not([hidden]) {
+  display:inline-block; align-self:flex-start; margin:0; padding:3px 7px;
+  border-radius:4px; background:#ffb24d; color:#251407; border:1px solid #ffce88;
+  font-size:12px; font-weight:850; line-height:1.1; letter-spacing:.03em;
+  white-space:nowrap; max-width:100%;
+}
+.logo .lab-release-badge[hidden] { display:none!important; }
+
+/* Only appears at match completion when the battery has no ending reading. */
+.desk-end-dialog {
+  color:var(--text-primary);background:var(--bg-raised);border:1px solid var(--border);
+  border-radius:12px;padding:16px;width:min(92vw,420px);max-height:calc(100% - 24px);
+  overflow:auto;box-sizing:border-box;z-index:10000;font-size:16px;
+}
+.desk-end-dialog[open] { display:flex;flex-direction:column;gap:10px; }
+.desk-end-dialog::backdrop { background:rgba(0,0,0,.7); }
+.desk-end-dialog h3 { font-size:18px;overflow-wrap:anywhere; }
+.desk-end-dialog .desk-field input { width:100%;appearance:textfield;-moz-appearance:textfield; }
+.desk-end-dialog input::-webkit-inner-spin-button,.desk-end-dialog input::-webkit-outer-spin-button { -webkit-appearance:none;margin:0; }
+
+/* Role-based pit operations, v2 Lab. */
+.pit-role-badge {font-size:12px;font-weight:700;color:#f8a65a;white-space:nowrap;flex:0 0 auto;}
+.desk-check input:disabled + span {opacity:.85;}
+.crew-status {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 0;}
+.crew-status > span {padding:5px 7px;border-radius:6px;background:#262b43;font-size:.85em;overflow-wrap:anywhere;}
+.crew-status > .crew-done {color:#a8e6b7;background:#173d30;}
+.crew-status > .crew-pending {color:#f9c38e;}
+.crew-sign-actions {display:flex;flex-wrap:wrap;gap:6px;}
+.crew-sign-actions button {flex:1;}
+.crew-final-status {display:flex;flex-direction:column;gap:3px;padding:7px 10px;border:1px solid #f8a65a;border-left-width:5px;border-radius:6px;background:#302741;color:#ffe0bd;overflow-wrap:anywhere;}
+.crew-final-status strong {font-size:.88em;letter-spacing:.03em;}
+.crew-final-detail {font-size:.86em;line-height:1.3;}
+.crew-final-status.crew-final-waiting {background:#292336;border-color:#d1894c;}
+.crew-final-status.crew-final-done {background:#173d30;border-color:#36d46a;color:#b8f3c9;}
+.crew-sign-actions .crew-final-button {flex:1 0 100%;box-sizing:border-box;}
+.crew-final-button:disabled {background:#3a3040;color:#d6c3b1;border-color:#785841;cursor:not-allowed;}
+@media(max-width:480px){.crew-status{grid-template-columns:1fr;}}
+@media(max-width:700px){.pit-role-badge{font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis;}}
+
+/* Role-specific field and model tools. Field overlay stays open until Back. */
+.crew-field-preview {width:100%;border:1px solid var(--border);border-radius:8px;background:#171b2c;color:var(--text-primary);padding:8px;display:flex;flex-direction:column;gap:7px;align-items:center;cursor:pointer;}
+.crew-field-thumbnail {width:100%;height:auto;max-height:55vh;object-fit:contain;border-radius:4px;}
+.crew-field-title {font-size:1.05em;}
+.crew-field-hint,.crew-field-credit {font-size:12px;color:var(--text-muted);}
+.crew-field-credit {margin:5px 0;text-align:center;}
+.crew-fullscreen {position:fixed;inset:0;z-index:11900;display:flex;flex-direction:column;background:#111626;color:#fff;overflow:hidden;padding:8px;box-sizing:border-box;}
+.crew-fullscreen-top {display:flex;gap:12px;align-items:center;flex:0 0 auto;min-height:48px;}
+.crew-fullscreen-title {margin:0;font-size:clamp(16px,3vw,24px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.crew-fullscreen-image {flex:1 1 0;min-height:0;width:100%;object-fit:contain;}
+.crew-robot-container {flex:1 1 0;min-height:0;overflow:hidden;border:1px solid var(--border);border-radius:8px;}
+.crew-robot-container iframe {width:100%;height:100%;border:0;display:block;}
+.desk-battery-summary {font-size:.9em;color:var(--text-muted);}
+
+/* Role-local readiness, visible from across the pit. No layout or hit-target
+   changes; Android draws the same outline around the native toolbar too. */
+html[data-role-signoff="pending"]:not([data-native-signoff-border])::after,
+html[data-role-signoff="crew-ready"]:not([data-native-signoff-border])::after,
+html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
+  content:""; position:fixed; inset:0; z-index:2147483646;
+  pointer-events:none; box-shadow:inset 0 0 0 6px #f47721;
+}
+html[data-role-signoff="crew-ready"]:not([data-native-signoff-border])::after {
+  box-shadow:inset 0 0 0 6px #42a5ff;
+}
+html[data-role-signoff="signed"]:not([data-native-signoff-border])::after {
+  box-shadow:inset 0 0 0 6px #36d46a;
+}
+
+/* Persistent role tasks live with the lower workspace, not Event Desk.
+   Keep the field preview and notes independently mounted during sync. */
+.pit-match-tasks { margin:0 0 10px; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--bg-base); }
+.pit-match-tasks[hidden] { display:none; }
+.pit-match-task-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; margin-bottom:6px; color:var(--text-primary); font-size:14px; }
+.pit-match-task-heading strong { font-size:15px; }
+.pit-match-task-heading span { color:var(--text-muted); font-size:13px; }
+.pit-match-task-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pit-match-task-grid label { padding:6px 8px; gap:8px; }
+.pit-match-task-grid label:has(input:disabled) { opacity:.65; cursor:default; }
+
+/* One-tap battery assignment and return in the Electrical workspace. */
+.battery-match-banner {border-left:4px solid var(--brand-orange);background:var(--bg-raised);border-radius:6px;padding:8px 10px;font-weight:700;overflow-wrap:anywhere;}
+.pit-card.battery-in-use {border-color:var(--brand-orange);}
+.battery-in-use [data-start-voltage]:read-only {color:var(--text-muted);background:var(--bg-raised);}
+
+/* Field strategy planner. The SVG exactly covers the letterboxed field,
+   not the screen; normalized points survive rotation and resizing. */
+.field-plan-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;flex:0 0 auto;min-width:0;}
+.field-plan-match {max-width:100%;min-height:var(--touch-target,48px);padding:5px 10px;border:1px solid #756db2;color:#fff;background:#211b51;border-radius:6px;font:inherit;}
+.field-plan-team-row,.field-plan-tools {display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0;}
+.field-plan-toolbar .desk-button {min-height:var(--touch-target,48px);padding:5px 10px;white-space:normal;}
+.field-plan-team {border-left:5px solid var(--robot-color);color:var(--robot-color);}
+.field-plan-toolbar button[aria-pressed="true"] {background:#3c3263;outline:2px solid #f47721;outline-offset:-2px;}
+.field-plan-toolbar button:disabled {opacity:.48;cursor:not-allowed;}
+.field-plan-status {width:100%;font-size:13px;color:#ffe0bd;margin:0;overflow-wrap:anywhere;}
+.field-plan-stage {flex:1 1 0;min-height:0;position:relative;overflow:hidden;width:100%;display:flex;align-items:center;justify-content:center;}
+.field-plan-stage .crew-fullscreen-image {width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;pointer-events:none;}
+.field-plan-overlay {position:absolute;touch-action:none;user-select:none;pointer-events:none;overflow:hidden;}
+.field-plan-overlay.field-plan-editable {pointer-events:auto;cursor:crosshair;}
+@media(max-width:600px){.field-plan-toolbar .desk-button {padding:4px 7px;font-size:12px;}.field-plan-match{font-size:13px;}.field-plan-status{font-size:12px;}}
+
+.field-plan-angle {min-width:2.5em;text-align:center;font-size:13px;font-weight:700;color:#ffe0bd;}
+
+/* Initials are requested only when a signature is ready. */
+.crew-sign-actions .crew-final-button[hidden] {display:none!important;}
+.desk-role-dialog .desk-field input {width:100%;min-height:var(--touch-target,48px);}
+
+/* Upper readiness rollups are status indicators; only the real checks are
+   actionable. Preserve the familiar five checkmarks for across-pit reading. */
+.desk-rollup {cursor:default;}
+.desk-rollup input:disabled:checked {opacity:1;accent-color:#36d46a;}
+.desk-rollup input:disabled + span {opacity:1;}
+
+.field-plan-team[hidden] {display:none!important;}
+.field-station-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.field-station-side {display:flex;flex-direction:column;gap:6px;min-width:0;}
+.field-station-side.blue strong {color:#8eb7ff;}
+.field-station-side.red strong {color:#ff9b9f;}
+.field-station-side select {min-width:0;width:100%;min-height:var(--touch-target,48px);background:#211b51;color:#fff;border:1px solid #756db2;border-radius:5px;font:inherit;}
+
+/* Shared JiggaScout / JiggaGrid wordmark and compact team header.
+   Keep custom card colors and all layout/touch sizing choices intact. */
+#header:not(.layout-editor-active) {
+  background: linear-gradient(110deg, var(--brand-navy), var(--bg-surface));
+  border-bottom: 3px solid var(--brand-orange);
+}
+#header .logo .brand-eyebrow {
+  font: 800 10px/1.15 system-ui,sans-serif;
+  letter-spacing: .07em; margin: 0; color: var(--text-muted); white-space: nowrap;
+}
+#header .logo .grid-wordmark {
+  font: 800 26px/1.05 system-ui,sans-serif;
+  letter-spacing: -.035em; color: var(--text-primary);
+}
+#header .logo .grid-wordmark span { color: var(--brand-orange); }
+html.native-shell[data-touch-size] #header .logo .grid-wordmark {
+  font-size: clamp(18px, 2.6vw, 25px);
+  line-height: 1.05;
+}
+html.native-shell[data-touch-size] #header .logo .brand-eyebrow {
+  font-size: 9px; letter-spacing: .025em;
+}
+@media (max-width: 460px) {
+  #header .logo .brand-eyebrow { font-size: 8px; white-space: normal; }
+}
+
+/* Read-only Scout/TBA reference; never a readiness indicator. */
+.desk-scouting-button {align-self:flex-start;border-color:#877ac1;min-height:var(--touch-target,48px);}
+.scout-panel-body {flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:8px 2px;}
+.scout-panel-body > * {flex:0 0 auto;min-width:0;}
+.scout-panel-body :is(h3,h4,p) {margin:0;}
+.scout-controls {display:flex;flex-wrap:wrap;gap:7px;align-items:center;}
+.scout-controls .desk-button {min-height:var(--touch-target,48px);}
+.scout-controls button:disabled,.scout-team:disabled {opacity:.6;cursor:default;}
+.scout-sources {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px;}
+.scout-source {min-width:0;display:flex;flex-direction:column;gap:3px;border:1px solid #62578f;background:#241e44;padding:9px;border-radius:9px;overflow-wrap:anywhere;font-size:14px;}
+.scout-tba-source,.scout-tba-team {border:1px solid #526a87;background:#1c3246;}
+.scout-muted {color:#d7d3e7;font-size:13px;}
+.scout-warning {color:#ffd5a1;font-weight:650;}
+.scout-status {color:#ffe0bd;font-size:14px;overflow-wrap:anywhere;}
+.scout-status:empty {display:none;}
+.scout-match-heading {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;}
+.scout-match-heading h3,.scout-team-detail h3 {font-size:clamp(18px,2vw,24px);font-weight:700;}
+.scout-team-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.scout-team {min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left;overflow-wrap:anywhere;background:#28233f;color:#fff;border:1px solid #665d87;border-radius:9px;padding:9px;cursor:pointer;font-size:14px;line-height:1.3;}
+.scout-team.scout-red {border-left:5px solid #e76e70;}
+.scout-team.scout-blue {border-left:5px solid #6999f2;}
+.scout-team[aria-pressed="true"] {outline:2px solid #f47721;outline-offset:-2px;background:#3c3158;}
+.scout-side {font-size:13px;color:#e0d9f0;}
+.scout-team-number {font-size:clamp(18px,2.2vw,23px);}
+.scout-compact-metric {font-size:13px;}
+.scout-tba-team {display:flex;flex-direction:column;gap:3px;padding:6px;border-radius:6px;font-size:13px;margin-top:3px;}
+.scout-team-detail,.scout-revision,.scout-report-body {display:flex;flex-direction:column;gap:8px;min-width:0;}
+.scout-team-detail {border:1px solid #7a6aab;padding:11px;border-radius:10px;background:#1d1833;}
+.scout-revision {border:1px solid #514966;padding:8px;border-radius:7px;}
+.scout-metric-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px;}
+.scout-metric {display:flex;flex-direction:column;gap:4px;background:#302744;border-radius:6px;padding:8px;min-width:0;overflow-wrap:anywhere;font-size:14px;}
+.scout-report {border:1px solid #514966;background:#302744;border-radius:6px;padding:8px;overflow-wrap:anywhere;}
+.scout-report summary {cursor:pointer;min-height:var(--touch-target,48px);display:list-item;align-content:center;font-weight:650;}
+.scout-note,.scout-answer {white-space:pre-wrap;overflow-wrap:anywhere;color:#f5ece1;}
+.scout-note-preview {max-height:5.2em;overflow:hidden;}
+.scout-report[open] .scout-note-preview {display:none;}
+@media(max-width:680px){.scout-team-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:380px){.scout-team-grid {grid-template-columns:1fr;}}
+.scout-epa-source,.scout-epa-team {background:#27223d;border-color:#6d5b9a;}
+
+/* Compact shared suite header; native status is an origin-bound message, not a second toolbar. */
+html.native-shell[data-touch-size] #header:has(#gridSyncBar:not([hidden])),
+#header:has(#gridSyncBar:not([hidden])){height:auto;min-height:max(70px,calc(var(--touch-target,48px) + 4px));padding:2px 6px;gap:6px;flex-wrap:wrap;justify-content:flex-start;background:linear-gradient(110deg,#1b1464,#181d32);border-bottom:3px solid #f47721}
+html.native-shell[data-touch-size] #header:has(#gridSyncBar:not([hidden])) .logo-img,
+#header:has(#gridSyncBar:not([hidden])) .logo-img{width:74px;height:48px;max-height:none;flex:0 0 74px;padding:2px;border-radius:6px}
+html.native-shell[data-touch-size] #header .logo .grid-wordmark,
+#header .logo .grid-wordmark{font:800 clamp(18px,2.6vw,25px)/1.05 system-ui,sans-serif;letter-spacing:-.035em}
+html.native-shell[data-touch-size] #header .logo .brand-eyebrow,
+#header .logo .brand-eyebrow{font:800 9px/1.15 system-ui,sans-serif;letter-spacing:.025em}
+#header:has(#gridSyncBar:not([hidden])) .time-display{width:auto;white-space:nowrap;font-size:15px}
+#header:has(#gridSyncBar:not([hidden])) .buttons{display:none}
+html.native-shell[data-touch-size] #header:has(#gridSyncBar:not([hidden])) .logo,#header:has(#gridSyncBar:not([hidden])) .logo{flex:1 1 86px;min-width:0}
+#header:has(#gridSyncBar:not([hidden])) #settingsBtn{display:none}
+#gridSyncBar{display:flex;align-items:center;flex:0 0 auto;min-width:0;gap:6px;justify-content:flex-end}
+#gridSyncBar[hidden]{display:none!important}
+#gridSyncBar .sync-actions{display:flex;gap:4px;align-items:center;flex:none}
+#gridSyncBar .sync-actions button{padding:4px 12px;min-height:var(--touch-target,48px);font-size:14px;white-space:nowrap;min-width:0;background:#242b45;color:#eff2fa;border:1px solid #39445e;border-radius:8px;font-weight:700}
+#gridSyncBar #gridSyncNow[data-sync-state="synced"]{background:#2e7d32;border-color:#2e7d32;color:#ffffff}
+#gridSyncBar #gridSyncNow[data-sync-state="syncing"]{background:#2563eb;border-color:#2563eb;color:#ffffff}
+#gridSyncBar #gridSyncNow[data-sync-state="reconnecting"]{background:#f47721;border-color:#f47721;color:#181324}
+#gridSyncBar #gridSyncNow[data-sync-state="error"]{background:#b91c1c;border-color:#b91c1c;color:#ffffff}
+#gridSyncBar #gridSyncNow[data-sync-state="idle"]{background:#242b45;border-color:#39445e;color:#eff2fa}
+@media(max-width:550px){#gridSyncBar{flex:1 1 100%;justify-content:flex-end}#gridSyncBar .sync-actions{width:100%}#gridSyncBar .sync-actions button{flex:1 1 0;font-size:14px;padding:4px 6px}}
+
+
+/* Give the Lab marker enough intrinsic width at narrow tablet widths. The
+   existing wrapping header can move Sync/Settings to a second line rather
+   than squeezing or painting the badge text outside its background. */
+@media(max-width:700px){
+  #gridSyncBar{flex:1 1 100%;justify-content:flex-start}
+  html.native-shell[data-touch-size] #header:has(#gridSyncBar:not([hidden])) .logo,
+  #header:has(#gridSyncBar:not([hidden])) .logo{min-width:112px}
+  #header:has(#gridSyncBar:not([hidden])) .logo .brand-eyebrow{white-space:normal;overflow-wrap:normal}
+  #header:has(#gridSyncBar:not([hidden])) .logo .lab-release-badge:not([hidden]){
+    width:max-content;max-width:none;box-sizing:border-box;font-size:11px;padding:3px 4px
+  }
+}

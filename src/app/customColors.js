@@ -125,17 +125,17 @@ export function setupCustomColorsEditor(modal) {
   colorReset.addEventListener("click", () => {
     const defaultColors = {
       dark: {
-        "--bg-base": "rgb(22, 22, 22)",
-        "--bg-surface": "rgb(30, 30, 30)",
-        "--bg-raised": "rgb(40, 40, 40)",
-        "--bg-input": "rgb(50, 50, 50)",
-        "--accent": "rgb(47, 48, 112)",
-        "--accent-hover": "rgb(60, 62, 140)",
+        "--bg-base": "#100d32",
+        "--bg-surface": "#1b1464",
+        "--bg-raised": "#27214f",
+        "--bg-input": "#34305b",
+        "--accent": "#a94400",
+        "--accent-hover": "#bd4d00",
         "--border": "rgba(255, 255, 255, 0.07)",
-        "--border-accent": "rgba(47, 48, 112, 0.6)",
-        "--text-primary": "rgb(240, 240, 240)",
-        "--text-muted": "rgb(160, 155, 155)",
-        "--text-dim": "rgb(100, 98, 98)",
+        "--border-accent": "#f47721",
+        "--text-primary": "#ffffff",
+        "--text-muted": "#d0cce9",
+        "--text-dim": "#b5b1d5",
       },
       light: {
         "--bg-base": "rgb(245, 245, 247)",
@@ -172,6 +172,20 @@ export function setupCustomColorsEditor(modal) {
       updateCustomColorPicker();
       displayMessage(`Reset ${variable} to default`, "message");
       return;
+    }
+    // The tablet dark palette uses quieter midnight surfaces while keeping
+    // the same team orange accent. Reset to the actual tablet defaults.
+    if (document.documentElement.classList.contains("native-shell")) {
+      Object.assign(defaultColors.dark, {
+        "--bg-base": "#101324",
+        "--bg-surface": "#181d32",
+        "--bg-raised": "#242b45",
+        "--bg-input": "#20273d",
+        "--border": "#37415d",
+        "--text-muted": "#c1cbe0",
+        "--text-dim": "#aab5ce",
+        "--accent-hover": "#bf5200",
+      });
     }
     const defaultValue = defaultColors[config.theme || "dark"]?.[variable];
     if (!defaultValue) return;
