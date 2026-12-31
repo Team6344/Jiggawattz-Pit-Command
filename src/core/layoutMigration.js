@@ -12,6 +12,7 @@ export const PIT_NOTES_ID = "pit-notes-card";
 export function migrateLayout(layout) {
   if (!layout || typeof layout !== "object") return layout;
 
+  delete layout["webcast-card"]; // Online-only, unavailable on the offline pit tablet.
   if (Object.hasOwn(layout, "statbotics-card")) {
     if (!Object.hasOwn(layout, "stats-card")) layout["stats-card"] = layout["statbotics-card"];
     delete layout["statbotics-card"];
@@ -30,7 +31,7 @@ export function migrateHiddenList(hidden) {
   if (!Array.isArray(hidden)) return hidden;
   const renamed = hidden.map((id) => (id === "statbotics-card" ? "stats-card" : id));
   const oldHidden = renamed.filter((id) => OLD_NOTE_CARD_IDS.includes(id));
-  const rest = renamed.filter((id) => !OLD_NOTE_CARD_IDS.includes(id));
+  const rest = renamed.filter((id) => !OLD_NOTE_CARD_IDS.includes(id) && id !== "webcast-card");
   if (oldHidden.length === OLD_NOTE_CARD_IDS.length && !rest.includes(PIT_NOTES_ID)) {
     rest.push(PIT_NOTES_ID);
   }

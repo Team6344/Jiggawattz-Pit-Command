@@ -21,6 +21,10 @@ export default [
     languageOptions: { globals: { ...globals.node } },
   },
   {
+    files: ["tests/**/*.browser.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ["tests/**/*.js"],
     languageOptions: { globals: { ...globals.node, ...globals.vitest } },
   },

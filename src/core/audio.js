@@ -1,15 +1,12 @@
-import alarm1 from "../assets/audio/alarm1.mp3";
-import alarm2 from "../assets/audio/alarm2.mp3";
-import alarm3 from "../assets/audio/alarm3.mp3";
-import beep from "../assets/audio/beep.mp3";
+// SPDX-License-Identifier: GPL-3.0-only
+// Modified by Team 6344 on 2026-12-22 from PitBeacon; see NOTICE.md.
+import { ALERT_PATTERNS, alertDataUrl } from "./alertTones.js";
 
-export const audioFiles = {
-  alarm1: new Audio(alarm1),
-  alarm2: new Audio(alarm2),
-  alarm3: new Audio(alarm3),
-  beep: new Audio(beep),
-};
+// Keep the public preset names stable for existing saved settings and SDK cards.
+export const audioFiles = Object.fromEntries(
+  Object.keys(ALERT_PATTERNS).map((name) => [name, new Audio(alertDataUrl(name))]),
+);
 
 Object.values(audioFiles).forEach((audio) => {
-  audio.onerror = () => console.warn("Audio file failed to load");
+  audio.onerror = () => console.warn("Audio tone failed to load");
 });

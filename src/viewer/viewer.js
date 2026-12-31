@@ -777,12 +777,6 @@ const LIGHT_SCALE = Math.PI;
       let byMode = styledMaterialCache.get(base);
       if (!byMode) { byMode = new Map(); styledMaterialCache.set(base, byMode); }
       if (byMode.has(mode)) return byMode.get(mode);
-      const common = {
-        side: base.side,
-        transparent: base.transparent,
-        opacity: base.opacity,
-        alphaTest: base.alphaTest,
-      };
       let material;
       material = new THREE.MeshBasicMaterial({ side: base.side, color: 0x09243b });
       byMode.set(mode, material);

@@ -1,0 +1,27 @@
+.setup-wizard {color:#eff2fa;background:#171c2e;border:1px solid #3a435b;border-radius:12px;width:min(640px,96vw);max-height:94vh;box-sizing:border-box;padding:18px;overflow:auto;overscroll-behavior:contain;font-size:16px;}
+.setup-wizard::backdrop{background:rgba(8,9,22,.87);}
+.wizard-head{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-bottom:12px;}
+.wizard-eyebrow{font-size:11px;letter-spacing:.13em;color:#b9c3db;font-weight:700;}
+.wizard-head h2{font-size:22px;margin:0;}
+.setup-wizard h3{color:#f47721;font-size:19px;margin:12px 0;}
+.wizard-content{display:grid;gap:10px;}
+.wizard-field{display:grid;gap:6px;align-items:center;}
+.wizard-field input,.wizard-field select{min-height:48px;border:1px solid #3a435b;border-radius:8px;background:#20263b;color:white;padding:8px;font:inherit;box-sizing:border-box;width:100%;}
+.wizard-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+.setup-wizard .settings-action-button{min-height:48px;font-size:15px;}
+.wizard-primary{background:#f47721!important;color:#181324!important;}
+.wizard-primary:disabled{opacity:.55;}
+.wizard-checks{padding-left:0;list-style:none;}
+.wizard-checks li{padding:6px;border-radius:5px;margin-bottom:6px;}
+.wizard-good{background:#2e7d32;color:white;}
+.wizard-pending{background:#242b45;color:#fff;}
+.wizard-status{min-height:1.5em;}
+.setup-wizard .settings-peer{margin:10px 0;}
+@media(max-height:600px){.setup-wizard{max-height:94vh;padding:12px}}
+/* Keep actionable controls on screen at short landscape sizes. The body
+   scrolls, not the buttons below it. */
+.setup-wizard[open]{display:flex;flex-direction:column;overflow:hidden;}
+.wizard-content{overflow:auto;min-height:0;flex:1 1 auto;padding-right:2px;}
+.wizard-head,.setup-wizard h3,.wizard-status,.wizard-actions{flex:0 0 auto;}
+.wizard-actions .settings-action-button{width:auto;flex:1 1 100px;}
+@media(max-height:650px){.setup-wizard h3{margin:6px 0}.wizard-head{margin-bottom:4px}.wizard-status{margin:4px 0}.wizard-actions{margin-top:4px}}

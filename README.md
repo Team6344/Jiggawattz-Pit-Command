@@ -1,106 +1,160 @@
-<div align="center">
+# <img src="public/yale-jiggawattz.png" alt="Yale Jiggawattz team logo" width="96"> JiggaGrid · 2027.1.0
 
-<img src="docs/media/yale-jiggawattz.png" width="320" alt="Yale Jiggawattz — FRC Team 6344">
+**Yale Jiggawattz · FRC Team 6344 · JiggaSuite**
 
-# ⚡ JiggaGrid
+First and foremost, thank you to Nathan Rodriguez-Alvarado (Team 7250) and the
+contributors to [PitBeacon](https://github.com/NateRodAlv/PitBeacon), the original
+project that JiggaGrid builds upon. Team 6344's modifications are distributed
+under [GPL-3.0-only](LICENSE), with the original [attribution notice](NOTICE.md),
+[third-party notices](THIRD_PARTY_NOTICES.txt) and [audio provenance](AUDIO_PROVENANCE.md).
 
-**Your pit. Connected. No internet required.**
+JiggaGrid helps your pit crew get the robot ready before every match. It is
+offline-first: each Android tablet stores its records locally, and approved
+tablets can synchronize over Bluetooth when close to one another. No account,
+team-created Wi-Fi, hosted service, or Play Store is required. It is not an
+official inspection, safety, scorekeeping or timing system.
 
-An offline-first pit operations app for FIRST Robotics Competition, built by
-**Yale Jiggawattz · Team 6344**.
+## Start here
 
-[Download JiggaGrid 2.0.0](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v2.0.0) ·
-[User guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/USER-GUIDE.md) ·
-[Visual workflow](docs/SCREENSHOTS.md) ·
-[Wiki](https://github.com/Team6344/Jiggawattz-Pit-Command/wiki) ·
-[Report a problem](https://github.com/Team6344/Jiggawattz-Pit-Command/issues)
+| Who | Read |
+| --- | --- |
+| Coach setting up tablets | [Installation, setup wizard and Bluetooth](docs/SYNC.md) |
+| Students | [Pit crew quick start](docs/training/README.md) |
+| Mechanical | [Your checks, Robot and Parts](docs/training/MECHANICAL.md) |
+| Electrical | [Battery rotation and readings](docs/training/ELECTRICAL.md) |
+| Controls | [Software and drive tests](docs/training/CONTROLS.md) |
+| Drive Team | [Field plan and final approval](docs/training/DRIVE-TEAM.md) |
+| Admin / mentor | [Configuration, backups and checks](docs/training/ADMIN.md) |
+| Scouting transfer | [JiggaScout JSON → JiggaGrid](docs/SCOUTING-TRANSFER.md) |
+| Visual walkthrough | [Current tablet screenshots](docs/SCREENSHOTS.md) |
+| Contributors | [Reproduce the build and check changes](docs/DEVELOPMENT.md) |
 
-</div>
+![JiggaGrid production dashboard with example practice data](docs/screenshots/role-drive-1280x800.png)
 
-## First, credit where it's due
+Screenshots throughout the guides are from the bundled release UI at tablet
+viewport sizes using fictional practice records and a simulated native connection
+state. They illustrate the workflow; they are not evidence of physical RF testing.
 
-JiggaGrid is a fork of **[PitBeacon](https://github.com/NateRodAlv/PitBeacon)**,
-created by **[Nathan Rodriguez-Alvarado (NateRodAlv)](https://github.com/NateRodAlv)**
-and its contributors. Nate's original pit display and open-source work made
-JiggaGrid possible. Thank you, Nate, for building and sharing such a great
-foundation with the FRC community.
+## How it works
 
-Team 6344 adapted it into a standalone Android app designed for the realities
-of a competition pit: crowded venues, unreliable internet, quick turnarounds,
-and students who need to know what to do next.
+- **Central Junction (CJ):** a stationary pit tablet, usually Drive Team.
+  Owns deployment configuration, event/schedule and assignments.
+- **Energy Conduits (EC):** up to three approved tablets, one each for
+  Mechanical, Electrical and Controls. Receive event, schedule and assigned
+  role from the Junction. Work locally when disconnected.
+- First pair tablets in Android settings. Start the on-device Setup wizard.
+  The Junction sets the event, loads a schedule, prepares a battery roster and
+  explicitly approves each paired Conduit and its distinct crew assignment.
+  Finish only when the wizard confirms all three Conduits are current.
+- An already-configured tablet does not forcibly rerun setup. Use
+  **Settings → Tablet identity & role → Setup wizard** to reopen it.
 
-## JiggaGrid 2.0.0: a coordinated pit crew
+![Junction wizard showing all three Conduits ready (simulated)](docs/screenshots/hub-all-ready-1280.png)
 
-- **Event Desk** — offline match queue, alliance teams, schedule imports, match completion and readiness.
-- **Role-based operation** — Mechanical, Electrical, Controls, Drive Team and Admin; separate workspaces and automatic readiness summaries.
-- **Final Drive approval** — the Central Junction displays three prerequisite signatures and the Drive checks; approve with initials after all requirements are met.
-- **Battery manager** — named packs, actual starting and ending voltages, manual rotation, per-match history and CSV export.
-- **Field strategy** — numbered driver stations, rotatable allied and opposing robots, touch-drawn routes, Undo/Redo and saved match history.
-- **Robot/Parts and Programming Changes** — maintenance and change logs, plus a local 3D robot model viewer.
-- **Offline Bluetooth sync** — change-driven persistent connections, independent role edits, conflict review and automatic reconciliation.
-- **Local backup** — portable JSON records, with no cloud account or Google Play requirement.
+## Match cycle
 
-Optional The Blue Alliance schedule import needs internet. Core operations do not.
+1. Check the next match, alliance, official timing and assigned battery.
+2. Mechanical checks bumper color and guarding. Electrical assigns a measured
+   battery and confirms electrical inspection. Controls confirms the drive test
+   and reviewed changes. Each signs with initials after their checks.
+3. Drive Team reviews the alliance plan, checks starting position and autonomous
+   selection, then gives a **separate final signature** only when all three crew
+   signatures and battery prerequisites are valid.
+4. After the match, Electrical measures the ending voltage and taps **Return to
+   charger**. Drive checks **Ending reading saved** and taps **Match complete → next**.
+5. The next match starts with its own checks and field plan. Prior history remains.
 
-## One pit. Multiple tablets.
+Pending role = orange border; subordinate approvals complete at the Junction =
+blue; final Drive approval = green. Local green is not remote confirmation.
+**Sync** uses a separate color/status: gray local/stopped, orange connecting or
+awaiting acknowledgment, blue syncing, red error, green confirmed/current.
+A running CJ displays its connected count out of three.
 
-The **Central Junction Tablet (CJ)** is Drive Team's hub. Up to three
-**Energy Conduit Tablets (EC)** serve Mechanical, Electrical and Controls.
+## Unified Settings
 
-    MECHANICAL ─┐
-    ELECTRICAL ─┼── Bluetooth Classic ── CENTRAL JUNCTION (DRIVE)
-    CONTROLS ───┘
+![Settings, landscape](docs/screenshots/grid-settings-1280x800.png)
+![Settings, portrait](docs/screenshots/grid-settings-600x960.png)
 
-Saved changes trigger sync; idle links use a seven-second heartbeat and
-one-minute full reconciliation. Conflicts require explicit review rather
-than silently overwriting another role's work. If the listener stops or the
-app leaves the foreground, v2.0.0 requires the team to tap **Start Junction** again.
+The blue-grey Settings surface and persistent **Close** button distinguish it
+from the working dashboard. Ordinary settings save automatically on a committed
+change. Connections, approvals and destructive actions need confirmation.
+Fresh installs use idle dimming (60 seconds, 80% reduction), which keeps the app
+awake and connected. First touch restores brightness without activating a task.
+Existing explicit preferences are preserved.
 
-**Physical testing during v2 Lab: two tablets.** One Junction plus three
-simultaneous Conduits remains to be validated on real hardware. Check current
-FIRST event rules before enabling Bluetooth at competition.
+Settings → Connections contains the deliberate Bluetooth role reset, requiring
+exact typed `RESET`. It stops and forgets this tablet's app-level connections,
+not its saved pit records. The separate full **Reset application…** action under
+Advanced clears this app's private data. Export a verified backup before either
+action; never use an app reset as an ordinary reconnect procedure.
 
-## Get started
+## Install and upgrade
 
-1. [Download the signed 2.0.0 APK, matching source and checksums](https://github.com/Team6344/Jiggawattz-Pit-Command/releases/tag/v2.0.0)
-   (Android 9 or newer). Use fresh event data; older 1.3 peer journals are not automatically migrated.
-2. Install the same production version on each tablet and pair them in Android.
-3. Open **Sync Settings**, configure one Central Junction, approve its known Conduits, and tap **Start Junction**. On each Conduit, select the paired Junction and enable Auto if permitted. Keep the apps in the foreground.
-4. In **Settings → Pit crew role → Save**, select Drive Team on the Junction and the appropriate role on each Conduit; import a schedule only on Junction and verify it reaches the others.
-5. Use the [visual walkthrough](docs/SCREENSHOTS.md) and [role training guides](https://github.com/Team6344/Jiggawattz-Pit-Command/tree/development/docs/training) to rehearse before competition. Keep the manual checklist as fallback.
+Android 9 or newer; download the signed production APK from
+[GitHub Releases](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
+Install the same production build on every tablet. Standard production
+package: `org.team6344.pitcommand`. The launcher is **JiggaGrid** with no orange
+LAB ribbon. Lab installs have a different package, data and Bluetooth service
+UUID; they cannot exchange records with production. Never mix versions on the
+same pit network.
 
-### Documentation
-- [Visual walkthrough: all five roles, initials, battery, field plan and final approval](docs/SCREENSHOTS.md)
-- [User guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/USER-GUIDE.md) and [Bluetooth setup](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/SYNC.md)
-- [Role workflow](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/ROLES.md) and [match flowchart](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/WORKFLOW.md)
-- [Coach-led training and printable role references](https://github.com/Team6344/Jiggawattz-Pit-Command/tree/development/docs/training)
-- [Deployment checklist](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/RELEASE-CHECKLIST.md)
-- [GitHub Wiki](https://github.com/Team6344/Jiggawattz-Pit-Command/wiki)
+**One-time migration from production 2.0.0:** 2027.1.0 uses the newly adopted
+Team 6344 signing certificate. Android cannot install it over the original
+production signer. Before uninstalling 2.0.0 on any tablet, export and verify
+its JSON backup on a separate device/drive. Separately retain API credentials,
+field image, CAD files, and device configuration; these are not included in
+the backup. Stop synchronization, protect pending changes, and uninstall
+the old production app only after the coach verifies the saved records. Then
+install 2027.1.0, restore the authoritative event backup on the Junction only
+if needed, and run setup on the production tablets. See the
+[step-by-step migration](docs/SYNC.md#one-time-migration-from-production-200).
+The Lab app uses a separate package and remains untouched.
+A move from Lab to production is a new app installation, not an in-place
+upgrade; intentionally restore only the matching verified Junction backup and
+reconfigure the production tablet connections. Backups do not contain keys,
+custom CAD/field files or device connection settings.
 
-## Open source
+## Optional scouting and public data
 
-JiggaGrid is released under **GPL-3.0-only**, with the full license and
-original PitBeacon attribution retained. The matching source ZIP and build
-instructions are provided with each [release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases).
-Current development is on the [development branch](https://github.com/Team6344/Jiggawattz-Pit-Command/tree/development);
-the original fork baseline is retained on this landing branch. For developers, see the
-[developer guide](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/development/docs/DEVELOPMENT.md).
-The [original PitBeacon documentation](docs/PITBEACON-UPSTREAM.md) is preserved
-for reference.
+Use **Match scouting** on the Grid Junction (Drive Team/Admin). Import a
+confirmed observation JSON exported by JiggaScout, using the same event code.
+A USB drive or local-file picker can transfer it between the two Junctions.
+No automatic Grid↔Scout Bluetooth bridge exists. Re-export/import to update
+the local copy. Public TBA rank/OPR, Statbotics EPA and independently requested
+FRC Analytics remain visibly separate from actual scouting observations.
+Missing observations are not zeros. Internet is optional; only public-data
+lookups require it. API keys remain local, never in a shipped APK or backup.
 
-Made by FRC Team 6344, Yale Jiggawattz, for teams that want to spend less
-time managing their pit and more time building robots.
+## Test status and competition readiness
 
-## Version 2.0.0 role workspaces
+This release promotes the tested Lab 2.1.0 Beta 17 workflow plus the shared
+Settings background contrast and the existing guarded role reset. Versioning
+moves to year.release.patch (2027.1.0). The role and persistent sync design
+supports one CJ and three ECs. Team 6344 has exercised the app and smaller
+tablet configurations; simultaneous four-tablet operation and full event-shift
+hardware endurance, actual Android permission/file picker, USB and battery
+workflows remain event-specific checks. See [validation and setup](docs/SYNC.md)
+and practice with fictional records before competition. Follow current FIRST
+event rules and volunteer instructions. Keep a manual pit checklist ready.
 
-The screenshots below are **actual v2.0.0 stable web-view UI captures** rendered at a 1280×800 tablet viewport using fictional practice records. They are not screenshots of live Bluetooth, Android permission prompts or a real competition. Orange means pending; green means the selected role has signed valid checks (Drive green means final readiness). The native Android toolbar is not part of this web-view capture.
+## Build from source
 
-| Admin / mentor | Mechanical | Electrical |
-| :---: | :---: | :---: |
-| <a href="docs/media/v2.0.0/01-admin.webp"><img src="docs/media/v2.0.0/01-admin.webp" alt="Admin Event Desk and all workspaces" width="300"></a> | <a href="docs/media/v2.0.0/04-mechanical-signed.webp"><img src="docs/media/v2.0.0/04-mechanical-signed.webp" alt="Mechanical green sign-off" width="300"></a> | <a href="docs/media/v2.0.0/05-electrical.webp"><img src="docs/media/v2.0.0/05-electrical.webp" alt="Electrical battery assignment and sign-off" width="300"></a> |
+Node.js 24, npm, JDK 17+, Android SDK platform 36, Android build-tools 36.0.0.
+For exact production source, use the corresponding release archive.
 
-| Controls | Drive Team | Field planner |
-| :---: | :---: | :---: |
-| <a href="docs/media/v2.0.0/07-controls.webp"><img src="docs/media/v2.0.0/07-controls.webp" alt="Controls programming-change workspace" width="300"></a> | <a href="docs/media/v2.0.0/09-drive-ready.webp"><img src="docs/media/v2.0.0/09-drive-ready.webp" alt="Drive Team final green robot readiness" width="300"></a> | <a href="docs/media/v2.0.0/08-field-planner.webp"><img src="docs/media/v2.0.0/08-field-planner.webp" alt="Full-screen field strategy with alliance and opponent robot plans" width="300"></a> |
+```sh
+npm ci
+npm run lint
+npm test
+./android/test-sync-cadence.sh
+export ANDROID_JAR=/path/to/android.jar
+export BUILD_TOOLS=/path/to/build-tools/36.0.0
+export PIT_KEYSTORE=/private/path/to/signing.jks
+# Set PIT_KEYSTORE_PASS securely in your local environment.
+./android/build.sh
+```
 
-[See the full illustrated workflow](docs/SCREENSHOTS.md), including role selection, initials prompts, 3D model, Drive waiting for prerequisites, final approval and advancing to the next match.
+Use the correct signing certificate for updates. Do not commit keys or
+passwords. The build bundles web assets, GPL/attribution notices and local
+resources. An explicit prerelease version and `PIT_LAB_BUILD=1` build the
+separate Lab package. No cloud build process is required.

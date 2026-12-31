@@ -50,7 +50,34 @@ async function run(store, mode, action) {
   });
 }
 
+// Atomic compare-and-update for derived, local scouting snapshots. A callback
+// can throw to abort without modifying the previous cache record.
+async function update(store, key, decide) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, "readwrite");
+    const target = tx.objectStore(store);
+    const request = target.get(key);
+    let result, decisionError;
+    request.onsuccess = () => {
+      try {
+        const decision = decide(request.result);
+        result = decision.result;
+        if (decision.remove) target.delete(key);
+        else if (Object.hasOwn(decision, "value")) target.put(decision.value, key);
+      } catch (error) {
+        decisionError = error;
+        tx.abort();
+      }
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(decisionError || tx.error || new Error("Could not update cache."));
+    tx.onabort = () => reject(decisionError || tx.error || new Error("Could not update cache."));
+  });
+}
+
 export const idb = {
+  update,
   get: (store, key) => run(store, "readonly", (s) => s.get(key)),
   set: (store, key, value) => run(store, "readwrite", (s) => s.put(value, key)),
   delete: (store, key) => run(store, "readwrite", (s) => s.delete(key)),

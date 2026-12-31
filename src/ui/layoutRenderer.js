@@ -75,7 +75,10 @@ render(config, container) {
         portraitRows = reflowed.rows;
     }
 
+    const nativeShell = document.documentElement.classList.contains('native-shell');
+    const nativePortrait = nativeShell && portrait;
     container.dataset.portrait = portrait ? 'true' : 'false';
+    container.dataset.nativeStack = nativePortrait ? 'true' : 'false';
     container.style.display = 'grid';
     if (portrait) {
         container.style.gridTemplateColumns = `repeat(${PORTRAIT_COLS}, minmax(0, 1fr))`;

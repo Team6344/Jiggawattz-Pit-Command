@@ -3,19 +3,21 @@
 
 :root,
 [data-theme="dark"] {
+  --brand-navy: #1b1464;
+  --brand-orange: #f47721;
   --pb-card-radius-scale: 1;
   --pb-card-border-width: 1px;
-  --bg-base: rgb(22, 22, 22);
-  --bg-surface: rgb(30, 30, 30);
-  --bg-raised: rgb(40, 40, 40);
-  --bg-input: rgb(50, 50, 50);
-  --accent: rgb(47, 48, 112);
-  --accent-hover: rgb(60, 62, 140);
+  --bg-base: #100d32;
+  --bg-surface: #1b1464;
+  --bg-raised: #27214f;
+  --bg-input: #34305b;
+  --accent: #a94400;
+  --accent-hover: #bd4d00;
   --border: rgba(255, 255, 255, 0.07);
-  --border-accent: rgba(47, 48, 112, 0.6);
-  --text-primary: rgb(240, 240, 240);
-  --text-muted: rgb(160, 155, 155);
-  --text-dim: rgb(100, 98, 98);
+  --border-accent: #f47721;
+  --text-primary: #ffffff;
+  --text-muted: #d0cce9;
+  --text-dim: #b5b1d5;
   --status-ok: rgb(63, 185, 80);
   --status-warn: rgb(227, 179, 65);
   --status-bad: rgb(248, 81, 73);
@@ -93,81 +95,16 @@ html {
 }
 
 .logo-img {
-  width: calc(500px + calc(var(--vw, 1vw) * 1));
-  max-height: 120px;
-  margin: -3rem -3rem 5px -3rem;
-  display: flex;
+  width: 132px;
+  height: 64px;
+  max-height: 64px;
+  flex: 0 0 132px;
+  object-fit: contain;
+  background: white;
+  padding: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
-
-#logo-easter-egg-indicator {
-  transition: fill 0.2s ease;
-}
-.logo-img.easter-eggs-enabled #logo-easter-egg-indicator {
-  fill: #3c68eb;
-}
-.logo-img:focus-visible {
-  outline: 2px solid #3c68eb;
-  outline-offset: 2px;
-}
-
-.easter-egg-duck {
-  position: absolute;
-  z-index: 0;
-  width: 48px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  font-size: 38px;
-  line-height: 1;
-  opacity: 0;
-  transform: translateY(8px) rotate(-12deg);
-  transition: opacity 0.35s ease, transform 0.35s ease;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.easter-egg-duck.visible {
-  opacity: 1;
-  transform: translateY(0) rotate(0deg);
-}
-.easter-egg-duck.walking {
-  position: fixed;
-  z-index: 10000;
-  width: 52px;
-  height: 52px;
-  opacity: 1;
-  transform: scaleX(var(--duck-direction, 1));
-  transition: none;
-  animation: duck-walk-bob 0.35s ease-in-out infinite alternate;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%));
-}
-.easter-egg-duck.jumping {
-  animation: duck-jump-spin 0.95s ease-in-out;
-}
-.easter-egg-duck.duck-poof {
-  pointer-events: none;
-  animation: duck-poof 0.65s ease-out forwards;
-}
-.easter-egg-duck.duck-poof::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='m24 2 4 10 10-7-2 12 11 2-9 7 8 9-12-1-2 12-7-10-9 8 1-12-12-2 10-7-8-9 12 1z' fill='%23f2bc3e' stroke='%23e67e22' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M24 14v9m0 7h.01' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-@keyframes duck-walk-bob {
-  from { margin-bottom: 0; }
-  to { margin-bottom: 4px; }
-}
-@keyframes duck-jump-spin {
-  0% { transform: translateY(0) rotate(0) scaleX(var(--duck-direction, 1)); }
-  40% { transform: translateY(-95px) rotate(360deg) scaleX(var(--duck-direction, 1)); }
-  70% { transform: translateY(-70px) rotate(720deg) scaleX(var(--duck-direction, 1)); }
-  100% { transform: translateY(0) rotate(1080deg) scaleX(var(--duck-direction, 1)); }
-}
-@keyframes duck-poof {
-  to { opacity: 0; transform: scale(2.1) rotate(180deg); }
-}
-
 .title {
   font-family: "Quicksand Variable", "Quicksand", sans-serif;
   font-size: 1.8rem;
@@ -235,21 +172,8 @@ html {
   opacity: 0.35;
   border-radius: 4px;
 }
-#hideTopBtn {
-  position: fixed;
-  left: var(--hide-top-btn-left, calc(100vw - 44px));
-  top: var(--hide-top-btn-top, 30px);
-  transform: translate(-50%, -50%);
-  transition: opacity 0.2s, background-color 0.2s, color 0.2s;
-  z-index: 20;
-}
 .hidden {
   display: none !important;
-}
-.spacer {
-  padding: 4px;
-  width: 1.8rem;
-  height: 1.8rem;
 }
 .mheader-btn:hover {
   opacity: 0.65;
@@ -536,26 +460,6 @@ html {
   width: 48%;
   min-width: 0;
   max-width: 220px;
-}
-.match13-key-field {
-  flex-wrap: wrap;
-}
-.match13-key-field input {
-  flex: 1;
-}
-.match13-key-field small {
-  flex-basis: 100%;
-  margin-top: 0;
-  color: var(--text-dim);
-  font-size: 0.68rem;
-}
-.match13-key-field .match13-proxy-notice {
-  padding: 8px 9px;
-  color: var(--text-muted);
-  background: var(--bg-raised);
-  border-left: 3px solid var(--accent);
-  border-radius: 4px;
-  line-height: 1.4;
 }
 .settings-appearance-btn {
   display: flex;
@@ -4466,7 +4370,7 @@ input[type="checkbox"].flag-toggle:checked::after {
 .robot-viewer-frame { display: block; width: 100%; height: 100%; min-height: 240px; border: 0; border-radius: inherit; background: #101722; }
 
 
-/* ───────── Onboarding, status dots, banner, empty states, summary card ───────── */
+/* ───────── Status dots, banner, empty states, summary card ───────── */
 
 /* Empty states */
 .empty-state {
@@ -4576,31 +4480,8 @@ input[type="checkbox"].flag-toggle:checked::after {
 .pb-btn-primary { background: var(--accent); border-color: var(--border-accent); }
 .pb-btn-primary:hover { background: var(--accent-hover); }
 .pb-btn-link { border-color: transparent; background: transparent; color: var(--text-muted); text-decoration: underline; padding-left: 0; }
-.pb-btn:focus-visible, .wizard-swatch:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.pb-btn:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 
-.welcome-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.welcome-list li { display: flex; flex-direction: column; gap: 2px; }
-.welcome-list span { color: var(--text-muted); font-size: 0.8rem; line-height: 1.45; }
-
-.wizard-steps { display: flex; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
-.wizard-steps li { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-input); }
-.wizard-steps li.active, .wizard-steps li.done { background: var(--accent-hover); }
-.wizard-body { display: flex; flex-direction: column; gap: 12px; }
-.wizard-lead { margin: 0; color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; }
-.wizard-field { display: flex; flex-direction: column; gap: 5px; font-size: 0.8rem; }
-.wizard-field input[type="text"], .wizard-field input[type="password"] { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font: inherit; }
-.wizard-field select { box-sizing: border-box; width: 100%; min-width: 0; }
-.wizard-field input[type="file"] { color: var(--text-muted); font-size: 0.78rem; max-width: 100%; }
-.wizard-field small, .wizard-skip-note { color: var(--text-dim); font-size: 0.72rem; line-height: 1.4; margin: 0; }
-.wizard-inline { display: flex; align-items: center; gap: 10px; }
-.wizard-result { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
-.wizard-result[data-ok="true"] { color: var(--status-ok); }
-.wizard-result[data-ok="false"] { color: var(--status-bad); }
-.wizard-themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
-.wizard-themes .site-style-option[aria-checked="true"] { border-color: var(--accent-hover); box-shadow: 0 0 0 1px var(--accent-hover); }
-.wizard-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.wizard-swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.wizard-swatch[aria-checked="true"] { border-color: var(--text-primary); box-shadow: 0 0 0 2px var(--bg-surface) inset; }
 
 .pn-flash { animation: pn-flash 1.6s ease-out; }
 @keyframes pn-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--status-info); } 100% { box-shadow: 0 0 0 2px transparent; } }
@@ -4934,9 +4815,6 @@ html.rotate-ccw body {
 #container.layout-editing {
   width: 100%;
 }
-body.layout-editor-open #hideTopBtn {
-  display: none;
-}
 
 html:not(.motion-effects-disabled) #container .card-container:not(.dragging):not(.resizing) {
   transition:
@@ -4954,7 +4832,7 @@ html:not(.motion-effects-disabled) #container .card-container.dragging,
 html:not(.motion-effects-disabled) #container .card-container.resizing {
   transition: none;
 }
-html:not(.motion-effects-disabled) button:not(:disabled):not(#hideTopBtn) {
+html:not(.motion-effects-disabled) button:not(:disabled) {
   transition:
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 180ms ease,
@@ -4962,10 +4840,10 @@ html:not(.motion-effects-disabled) button:not(:disabled):not(#hideTopBtn) {
     border-color 180ms ease,
     color 180ms ease;
 }
-html:not(.motion-effects-disabled) button:not(:disabled):not(#hideTopBtn):hover {
+html:not(.motion-effects-disabled) button:not(:disabled):hover {
   transform: translateY(-1px);
 }
-html:not(.motion-effects-disabled) button:not(:disabled):not(#hideTopBtn):active {
+html:not(.motion-effects-disabled) button:not(:disabled):active {
   transform: translateY(0) scale(0.975);
 }
 html:not(.motion-effects-disabled) a[href] {
@@ -5024,4 +4902,76 @@ html.motion-effects-disabled *::after {
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+/* Native settings share the normal application settings palette and layout. */
+.settingscontainer [hidden]{display:none!important}
+.settings-title{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.native-settings .settings-action-button{margin:.35rem 0}
+.settings-diagnostic{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.85rem}
+.settings-peer{display:grid;gap:4px;padding:10px;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere;background:var(--bg-surface)}
+.settings-peer strong{font-size:1rem;color:var(--text-primary)}
+.settings-peer span{overflow-wrap:anywhere;min-width:0;font-size:.8rem;color:var(--text-muted)}
+
+.settings-title #closeSettingsBtn{flex:0 0 auto;min-width:80px}
+.settings-peer button{width:100%;margin-top:5px}
+.settings-content{align-items:start}
+.native-settings:not(.settingsdiv){display:flex;flex-direction:column;gap:.4rem}
+.settings-feedback{margin:0;padding:0 14px;color:var(--text-primary);font-size:.8rem}
+.settings-feedback:empty{display:none}
+html:has(#gridSyncBar:not([hidden])) .settingscontainer{top:calc((100% + var(--header-height,54px))/2);max-height:min(calc(100% - var(--header-height,54px) - 16px),760px)}
+
+/* Independent columns keep the same group order as JiggaScout and avoid row-span gaps. */
+.settings-content .settings-column{min-width:0;display:grid;gap:12px;align-content:start}
+@media(max-width:700px){
+ .settings-content .settings-column{display:contents}
+ .settingsdiv[data-settings-group=identity]{order:1}.settingsdiv[data-settings-group=connections]{order:2}.settingsdiv[data-settings-group=display]{order:3}.settingsdiv[data-settings-group=event]{order:4}.settingsdiv[data-settings-group=files]{order:5}.settingsdiv[data-settings-group=advanced]{order:6}.settingsdiv[data-settings-group=about]{order:7}.settingsdiv[data-settings-group=alerts]{order:8}.settingsdiv[data-settings-group=offline]{order:9}
+}
+#approvedTablets{display:grid;gap:8px;margin-top:8px}
+#automaticRow:not([hidden]){display:grid;gap:8px}
+#saveConnectionAuto{width:100%}
+.native-settings details summary{cursor:pointer;min-height:32px;display:list-item;align-content:center}
+
+/* Shared suite controls: avoid browser paragraph margins or unpredictable wrapping. */
+.settingscontainer .settingsdiv :is(p,small).settings-description {margin:0;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.settingscontainer .settingsdiv small.settings-description {font-size:13px}
+.settingscontainer .settingsdiv .settings-action-button {margin:0;min-height:var(--touch-target,48px)}
+.settingscontainer .settings-peer .settings-action-button {margin-top:5px}
+.settingscontainer .settings-content {padding:14px}
+html[data-touch-size] .settingscontainer .touch-size-field {flex-wrap:nowrap}
+html[data-touch-size] .settingscontainer .touch-size-field select {flex:none;width:48%;max-width:220px}
+.settingscontainer .native-settings:not(.settingsdiv){gap:10px}
+.settingscontainer .settings-actions{align-items:stretch}
+.settingscontainer .settings-actions .settings-action-button{flex:1 1 0}
+.settingscontainer .settings-subtitle{padding-top:12px}
+@media(max-width:700px){
+ .settingscontainer{width:calc(100% - 16px)}
+ .settingscontainer .settings-title{padding:8px 10px}
+ .settingscontainer .settings-content{padding:10px;gap:8px}
+ .settingscontainer .settingsdiv{padding:10px}
+}
+
+.settingscontainer :is(.application-reset,.role-reset){display:block;border:1px solid #4e3942;border-radius:8px;padding:10px}.settingscontainer :is(.application-reset,.role-reset) summary{cursor:pointer;min-height:var(--touch-target,48px);align-content:center;color:#ff8590}.settingscontainer :is(.application-reset,.role-reset)[open]{display:flex;flex-direction:column;gap:8px}.settingscontainer .reset-warning{color:#ffc1a0}.settingscontainer .legal-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto}.settingscontainer .legal-detail h4{font-size:13px;margin:8px 0}.settingscontainer .legal-detail summary{cursor:pointer;min-height:var(--touch-target,48px);align-content:center}
+
+.settingscontainer .settings-confirm{border-top:1px solid #f47721;background:#232b46;padding:12px 16px;font-size:14px;color:#eff2fa}.settingscontainer .settings-confirm .settings-actions{display:flex;gap:8px;margin-top:7px}.settingscontainer .settings-confirm .settings-action-button{flex:1 1 0;min-height:var(--touch-target,48px)}
+
+.settingscontainer .settings-confirm .settings-confirm-primary{background:#f47721;border-color:#f47721;color:#181324;font-weight:700}.settingscontainer .settings-confirm .settings-confirm-primary:hover{background:#f68b44;border-color:#f68b44;color:#181324}
+
+.settings-autosave-hint{margin:0;padding:4px 14px;font-size:.8rem}.settings-feedback:not(.settings-error){color:#99d9a9}.settings-feedback.settings-error{color:#ff8590}
+
+.scout-copy-reset{border:1px solid #4e3942;border-radius:8px;padding:8px;min-width:180px}.scout-copy-reset summary{color:#ff8590;cursor:pointer;padding:8px;min-height:36px}.scout-copy-reset[open]{display:flex;flex-direction:column;gap:8px}.scout-copy-reset input{width:100%;min-height:44px}.scout-copy-reset .settings-action-danger{color:#ff8590}
+
+/* JiggaSuite 2027.1: a distinct, restrained blue-grey Settings surface.
+ * Operational cards, the status outline and shared controls are unchanged. */
+.settingscontainer {
+  background-color: #232b46;
+  border-color: #52617f;
+}
+.settingscontainer .settings-title {
+  background-color: #27334f;
+  border-bottom-color: #52617f;
+}
+.settingscontainer .settingsdiv {
+  background: #1b2237;
+  border-color: #52617f;
 }

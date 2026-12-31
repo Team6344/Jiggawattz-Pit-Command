@@ -1,7 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Modified by Yale Jiggawattz / Team 6344, 2026-12-22.
+// Based on PitBeacon; see LICENSE and NOTICE.md.
 // PitBeacon entry point. Everything real lives in the modules imported here;
 // this file only registers the built-in cards and starts the app in order.
 
 import "./styles/main.css";
+import { installLegalNotices } from "./app/legalNotices.js";
+import { installPitSyncApi } from "./core/pitSync.js";
 import "./styles/editorBar.css";
 import "./styles/themes/shared.css";
 import "./styles/themes/classic.css";
@@ -13,9 +18,12 @@ import "./viewer/viewer.css";
 import "@fontsource-variable/rubik";
 import "@fontsource-variable/quicksand";
 
-import { config, registry, renderer, stateManager, dataSources, sdk, devCardRuntime, renderLayout } from "./app/context.js";
+import { registry, sdk, renderLayout } from "./app/context.js";
 import { FallbackCard } from "./cards/fallbackCard.js";
-import { createWebcastCard } from "./cards/builtin/webcastCard.js";
+import { createEventDeskCard, installBackupApi } from "./cards/builtin/eventDeskCard.js";
+import "./styles/pitCommand.css";
+import "./styles/setupWizard.css";
+import { installSetupWizard } from "./app/setupWizard.js";
 import { createMatchCard } from "./cards/builtin/matchCard.js";
 import { createLeaderboardCard } from "./cards/builtin/leaderboardCard.js";
 import { createPitNotesCard } from "./cards/builtin/pitNotesCard.js";
@@ -23,30 +31,23 @@ import { createRobotViewerCard } from "./cards/builtin/robotViewerCard.js";
 import { createStatsCard } from "./cards/builtin/statsCard.js";
 import { installSidewaysWheel } from "./cards/builtin/autoScroll.js";
 import { installNotificationBridge } from "./core/notifications.js";
+import { installCrewFullscreen } from "./ui/crewFullscreen.js";
+import { installRoleStatus } from "./app/roleStatus.js";
 import { startClock } from "./app/clock.js";
 import { installTeamDataBridge, restoreSnapshot, startPolling } from "./app/polling.js";
 import { initConnectionStatus } from "./app/connectionStatus.js";
-import { restartAutoSwap } from "./app/profiles.js";
-import { initCardsModal, openCardsModal } from "./app/cardsModal.js";
-import { openLayoutEditor } from "./app/layoutEditor.js";
 import { loadSettings, setupSettingsListeners } from "./app/settings.js";
 import { initOrientation } from "./app/orientation.js";
 import { initCardStatus } from "./app/cardStatus.js";
 import { initNextMatchBanner } from "./app/nextMatchBanner.js";
-import { startOnboarding } from "./app/onboarding.js";
-import {
-  loadEasterEggPreference,
-  scheduleEasterEgg,
-  toggleEasterEggs,
-  updateEasterEggToggle,
-} from "./app/easterEggs.js";
+import { renderReleaseBadge } from "./app/releaseChannel.js";
 import { initOfflineStatus, registerServiceWorker, requestPersistentStorage } from "./app/offline.js";
 
 installNotificationBridge();
 window.pitbeaconGlobal = sdk;
 
-registry.register("webcast-card", createWebcastCard());
 registry.register("match-card", createMatchCard());
+registry.register("event-desk-card", createEventDeskCard());
 registry.register("leaderboard-card", createLeaderboardCard());
 registry.register("pit-notes-card", createPitNotesCard());
 registry.register("robot-viewer-card", createRobotViewerCard());
@@ -54,31 +55,24 @@ registry.register("stats-card", createStatsCard());
 registry.register("__fallback__", FallbackCard);
 
 function setupHeader() {
+  renderReleaseBadge(__APP_VERSION__,document.getElementById("labReleaseBadge"));
   const version = document.getElementById("version");
-  if (version) version.textContent = `Version ${__APP_VERSION__}`;
+  if (version) version.textContent = `Version ${__APP_VERSION__}${/-(beta|rc|dev)\./.test(__APP_VERSION__) ? " · LAB TEST ONLY" : ""}`;
+  const settingsVersion = document.getElementById("settingsVersion");
+  if (settingsVersion) settingsVersion.textContent = `Version ${__APP_VERSION__}${/-(beta|rc|dev)\./.test(__APP_VERSION__) ? " · LAB TEST ONLY" : ""}`;
 
-  const logo = document.querySelector(".logo-img");
-  logo?.addEventListener("click", toggleEasterEggs);
-  logo?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      toggleEasterEggs();
-    }
-  });
-
-  document.getElementById("cardsBtn")?.addEventListener("click", () => openCardsModal());
-  document.getElementById("layoutEditorBtn")?.addEventListener("click", openLayoutEditor);
 }
 
 function start() {
-  const easterEggsOn = loadEasterEggPreference();
+  installBackupApi();
+  if (window.location.hostname === "appassets.androidplatform.net" && !installPitSyncApi()) return;
   loadSettings();
   setupSettingsListeners();
   setupHeader();
+  installRoleStatus();
+  installLegalNotices();
   installSidewaysWheel(document.getElementById("container"));
   initOrientation();
-  updateEasterEggToggle();
-  initCardsModal();
   initConnectionStatus();
   initOfflineStatus();
 
@@ -86,20 +80,16 @@ function start() {
   initNextMatchBanner();
   renderLayout();
   initCardStatus();
-  restartAutoSwap();
-  if (easterEggsOn) scheduleEasterEgg();
 
+  installCrewFullscreen();
+  installSetupWizard();
   startClock();
   // Show the last saved event data immediately, then refresh from the network.
   restoreSnapshot().finally(startPolling);
 
   registerServiceWorker();
   requestPersistentStorage();
-  startOnboarding();
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
 else start();
-
-// Handy from the browser console while debugging.
-window.__PITBEACON_DEBUG = { config, stateManager, registry, dataSources, renderer, devCardRuntime };
