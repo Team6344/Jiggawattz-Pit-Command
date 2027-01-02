@@ -1,4 +1,6 @@
 import { invalidateElectrical, ensureCrew, canEditBattery, loadRole, CHECK_LABELS } from "../core/pitRoles.js";
+import {BATTERY_HEALTH_SECTIONS,normalizeHealthProfile,normalizeBeakTest,healthAllowsCompetition,healthAllowsCharged,effectiveHealth} from "./batteryHealthRecords.js";
+import {INVENTORY_SECTIONS,normalizeInventoryPart,normalizeStockMove} from "./inventoryRecords.js";
 import { appNow } from "../core/junctionTime.js";
 // Pit Notes data: robot tasks, batteries, parts and check-in items in one store.
 //
@@ -11,7 +13,8 @@ import { outstandingBatteryAssignments, matchBatteryLogs, prioritizeRotation, me
 
 export const NOTES_KEY = "pitNotes";
 export const NOTES_EVENT = "pitbeacon:notes-changed";
-export const SECTIONS = ["tasks", "batteries", "parts", "checkins"];
+export const LEGACY_SECTIONS = ["tasks", "batteries", "parts", "checkins"];
+export const SECTIONS = [...LEGACY_SECTIONS,...INVENTORY_SECTIONS,...BATTERY_HEALTH_SECTIONS];
 
 const LEGACY_KEYS = {
   tasks: "noteData-robot-health",
@@ -36,6 +39,10 @@ function asArray(value) {
 export function normalizeItem(section, raw) {
   const base = { id: raw.id ? String(raw.id) : newId(), flagged: Boolean(raw.flagged) };
   switch (section) {
+    case "batteryHealth": return normalizeHealthProfile(raw);
+    case "batteryTests": return normalizeBeakTest(raw);
+    case "inventory": return normalizeInventoryPart(raw);
+    case "stockMoves": return normalizeStockMove(raw);
     case "tasks":
       return {
         ...base,
@@ -87,7 +94,7 @@ export function migrateLegacy(legacy) {
 }
 
 function emptyNotes() {
-  return { version: 2, tasks: [], batteries: [], parts: [], checkins: [] };
+  return { version: 2, tasks: [], batteries: [], parts: [], checkins: [], inventory:[], stockMoves:[], batteryHealth:[], batteryTests:[] };
 }
 
 function readLegacy() {
@@ -142,6 +149,7 @@ export function updateItem(section, id, patch) {
   const notes = loadNotes();
   const index = notes[section].findIndex((item) => item.id === id);
   if (index < 0) return null;
+  if(section==="batteries"&&(effectiveHealth(notes,id)==="retired"||(patch.status==="ready"&&!healthAllowsCharged(notes,id))))return null;
   notes[section][index] = normalizeItem(section, { ...notes[section][index], ...patch });
   saveNotes(notes);
   return notes[section][index];
@@ -149,6 +157,7 @@ export function updateItem(section, id, patch) {
 
 export function removeItem(section, id) {
   const notes = loadNotes();
+  if(section==="batteries"&&((notes.batteryHealth??[]).some(p=>p.id===id)||(notes.batteryTests??[]).some(t=>t.batteryId===id)||matchBatteryLogs().some(m=>m.battery?.id===id)))return false;
   const before = notes[section].length;
   notes[section] = notes[section].filter((item) => item.id !== id);
   if (notes[section].length !== before) saveNotes(notes);
@@ -167,7 +176,7 @@ export function availableBatteries(notes = loadNotes(), matches = matchBatteryLo
     const key = batteryNameKey(item.label);
     counts.set(key, (counts.get(key) || 0) + 1);
   }
-  return prioritizeRotation(notes.batteries.filter(b => batteryNameKey(b.label) && counts.get(batteryNameKey(b.label)) === 1 && b.status === "ready" && !b.flagged && !active.has(b.id)), matches);
+  return prioritizeRotation(notes.batteries.filter(b => batteryNameKey(b.label) && counts.get(batteryNameKey(b.label)) === 1 && b.status === "ready" && !b.flagged && !active.has(b.id)&&healthAllowsCompetition(notes,b.id)), matches);
 }
 const validRosterName = name => name.length > 0 && name.length <= 80 && !Array.from(name).some(c => c.charCodeAt(0) < 32);
 export function registerBatteries(text) {
@@ -197,12 +206,12 @@ export function markRosterCharged() {
   const notes = loadNotes(), active = outstandingBatteryAssignments();
   let changed = 0;
   for (const b of notes.batteries) {
-    if (b.label.trim() && !b.flagged && b.status !== "dead" && !active.has(b.id) && b.status !== "ready") {
+    if (b.label.trim() && !b.flagged && b.status !== "dead" && !active.has(b.id) && b.status !== "ready"&&healthAllowsCharged(notes,b.id)) {
       b.status = "ready"; delete b.nextStartVoltage; changed++;
     }
   }
   if (changed && !saveNotes(notes)) return { ok: false, message: "Could not save charged status." };
-  return { ok: true, message: `${changed} batteries marked Ready. Flagged, dead and in-use batteries were left unchanged.` };
+  return { ok: true, message: `${changed} batteries marked Ready. Flagged, dead, in-use, testing and retired batteries were left unchanged.` };
 }
 
 export function renameBattery(id, text) {
@@ -233,7 +242,7 @@ export function assignBatteryToMatch(id,matchId,starting){
   match.checks=CHECK_LABELS.map((_,i)=>Boolean(match.checks?.[i]));
   if(role!=="all")ensureCrew(match);
   match.battery={id:pack.id,label:pack.label,startVoltage:start,endVoltage:"",assignedAt:appNow().toISOString(),returnedAt:""};
-  invalidateElectrical(match);
+  invalidateElectrical(match,{preserveChecks:true});
   if(!writeJson(EVENT_DESK_KEY,desk))return batteryFailure("Could not save assignment. Try again.");
   window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));
   return {ok:true,message:pack.label+" assigned to "+match.label+"."};
@@ -286,9 +295,9 @@ export function saveBatteryReadings(id, matchId, starting, ending, {completeMatc
     return fail("Match or battery changed. Return to Event Desk and try again.");
   }
   if (!context) {
-    if (item.status !== "ready" || item.flagged || end !== null) return fail("Only a Ready battery can record a new starting voltage.");
+    if (item.status !== "ready" || item.flagged || !healthAllowsCharged(notes,id) || end !== null) return fail("Only a Ready battery can record a new starting voltage.");
     item.nextStartVoltage = start; item.voltage = start;
-    return saveNotes(notes) ? {ok:true,message:"Starting voltage saved. Assign it in Batteries when a match is available."} : fail("Could not save starting voltage.");
+    return saveNotes(notes) ? {ok:true,message:"Starting voltage saved. Assign it in Electrical when a match is available."} : fail("Could not save starting voltage.");
   }
   const {match,log} = context;
   if (log.endVoltage && end === null) return fail("Keep the recorded ending voltage, or correct it.");
@@ -303,10 +312,6 @@ export function saveBatteryReadings(id, matchId, starting, ending, {completeMatc
   if (!writeJson(EVENT_DESK_KEY,desk)) return fail("Could not save match readings. Retry.");
   window.dispatchEvent(new CustomEvent(BATTERY_MATCH_EVENT,{detail:{source:"roster"}}));
   return {ok:true,message:completeMatch?"Ending voltage saved; match completed.":end !== null ? "Match readings saved." : "Starting voltage saved."};
-}
-
-export function isLowStock(part) {
-  return (parseInt(part.quantity, 10) || 0) <= (parseInt(part.minStock, 10) || 0);
 }
 
 const SEVERITY = { ok: 0, pending: 1, "in-progress": 2, flagged: 3 };
@@ -333,8 +338,7 @@ export function summarizeParts(notes = loadNotes()) {
 export function sectionCounts(notes = loadNotes()) {
   return {
     tasks: { open: notes.tasks.filter((t) => t.status !== "completed").length, flagged: notes.tasks.filter((t) => t.flagged).length },
-    batteries: { open: notes.batteries.filter((b) => b.status !== "ready").length, flagged: notes.batteries.filter((b) => b.flagged).length },
-    parts: { open: notes.parts.filter(isLowStock).length, flagged: notes.parts.filter((p) => p.flagged).length },
+    batteries: { open: notes.batteries.filter((b) => effectiveHealth(notes,b.id)!=="retired"&&b.status !== "ready").length, flagged: notes.batteries.filter((b) => effectiveHealth(notes,b.id)!=="retired"&&b.flagged).length },
     checkins: { open: notes.checkins.filter((c) => !c.completed).length, flagged: notes.checkins.filter((c) => c.flagged).length },
   };
 }

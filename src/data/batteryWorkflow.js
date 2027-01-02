@@ -41,3 +41,12 @@ export function prioritizeRotation(batteries, matches = matchBatteryLogs()) {
   }
   return [...batteries].sort((a,b) => (lastUsed.get(a.id)||0)-(lastUsed.get(b.id)||0) || a.label.localeCompare(b.label));
 }
+
+// Returns are independent of the active match. Use the exact completed match
+// and pack, never the battery currently selected for the next match.
+export function pendingBatteryReturns(matches = matchBatteryLogs()) {
+  return (Array.isArray(matches) ? matches : []).flatMap(match => {
+    const log=normalizeBatteryLog(match.battery);
+    return match.finished && log && !log.endVoltage ? [{match,log}] : [];
+  });
+}

@@ -1220,125 +1220,6 @@ input[type="checkbox"].flag-toggle:checked::after {
   margin: 0;
 }
 
-/* Parts */
-
-.parts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 6px;
-}
-.pit-xs .parts-grid {
-  grid-template-columns: 1fr;
-}
-
-.part-card {
-  overflow: hidden;
-  min-width: 0;
-}
-.part-card-low {
-  border-color: rgba(215, 75, 75, 0.3);
-}
-
-.part-card-top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-.part-card-top .pit-input {
-  flex: 1;
-  min-width: 0;
-  width: 0;
-}
-
-.part-qty-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.part-qty-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-.part-qty-num {
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1;
-  font-family: "Rubik Variable", "Rubik", sans-serif;
-}
-.qty-ok {
-  color: rgb(70, 185, 105);
-}
-.qty-low {
-  color: rgb(215, 75, 75);
-}
-.part-qty-min {
-  color: var(--text-muted);
-  font-size: 1.05rem;
-}
-.part-qty-label {
-  font-size: 0.62rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-}
-.part-divider {
-  font-size: 1.1rem;
-  color: var(--text-dim);
-  line-height: 1;
-}
-
-.part-low-badge,
-.part-ok-badge {
-  text-align: center;
-  border-radius: 4px;
-  padding: 3px 5px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  font-family: "Rubik Variable", "Rubik", sans-serif;
-}
-.part-low-badge {
-  background: rgba(200, 50, 50, 0.2);
-  color: rgb(235, 95, 95);
-  border: 1px solid rgba(200, 50, 50, 0.3);
-}
-.part-ok-badge {
-  background: rgba(40, 160, 80, 0.15);
-  color: rgb(70, 195, 105);
-  border: 1px solid rgba(40, 160, 80, 0.25);
-}
-
-.part-inputs-row {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-}
-.part-micro-label {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.65rem;
-  color: var(--text-dim);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-family: "Rubik Variable", "Rubik", sans-serif;
-}
-.part-micro-label .pit-input {
-  width: 100%;
-  min-width: 0;
-  font-size: 0.8rem;
-  text-align: center;
-}
-.part-micro-label .pit-input::-webkit-inner-spin-button,
-.part-micro-label .pit-input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
 /* ─── Check-In ───────────────────────────────────────────────────────────── */
 
 .checkin-progress {
@@ -4975,3 +4856,24 @@ html[data-touch-size] .settingscontainer .touch-size-field select {flex:none;wid
   background: #1b2237;
   border-color: #52617f;
 }
+
+/* Junction-only role checklist editor, matching the in-app Settings panels. */
+#roleChecklistSettings:not([hidden]){display:grid;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--settings-border,#52617f);border-radius:10px;background:var(--settings-card,#1b2237)}
+#roleChecklistSettings h4,#roleChecklistSettings p,#roleChecklistSettings ol{margin:0}
+#roleChecklistSettings ol{padding-left:1.5rem}
+.checklist-settings-row{display:grid;gap:6px;border-bottom:1px solid var(--settings-border,#52617f);padding:8px 0}
+.checklist-settings-row label{display:grid;gap:6px}
+.checklist-settings-row input{width:100%;min-width:0;box-sizing:border-box}
+.checklist-settings-actions{display:flex;gap:6px;flex-wrap:wrap}
+.checklist-settings-actions button{flex:1 1 76px;min-width:0}
+
+/* Internet validation is intentionally independent from the Bluetooth toolbar. */
+.internet-status{font-size:.86rem;font-weight:600;margin:6px 0;color:#b9c3d7}
+.internet-status[data-internet-state="online"]{color:#8ed6a0}
+.internet-status[data-internet-state="offline"],.internet-status[data-internet-state="unvalidated"]{color:#ffc17a}
+
+/* Outstanding return belongs to Electrical, not the Drive match queue. */
+.desk-pending-returns { border: 2px solid #f6a24c; border-radius: 12px; padding: 12px; margin-block: 8px; background: #302b2b; color: #fff; }
+.desk-pending-returns > p { margin: 5px 0 10px; }
+.desk-pending-return { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block: 6px; }
+.desk-pending-return > span { font-weight: 700; }

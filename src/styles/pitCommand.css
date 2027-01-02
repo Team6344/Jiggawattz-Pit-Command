@@ -645,3 +645,94 @@ html.native-shell[data-touch-size] #header:has(#gridSyncBar:not([hidden])) .logo
     width:max-content;max-width:none;box-sizing:border-box;font-size:11px;padding:3px 4px
   }
 }
+
+/* Identical match checks in role panels and Event Desk; group by owner. */
+.desk-checks { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+.desk-check-group { min-width:0; display:flex; flex-direction:column; gap:5px; }
+.desk-check-heading { margin:0 0 1px; font-size:14px; line-height:1.3; color:var(--text-primary); overflow-wrap:anywhere; }
+.desk-check-group .desk-check { flex:0 0 auto; }
+.pit-match-task-grid label:has(input[data-task-index="battery-assigned"]) { grid-column:1 / -1; }
+@media (max-width:480px) { .desk-checks { grid-template-columns:minmax(0,1fr); } }
+.desk-derived-check:has(input:disabled) { cursor:default; }
+
+/* Pit Inventory stays outside match readiness and uses the entire screen. */
+.inventory-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:10px; }
+.inventory-toolbar { display:grid; grid-template-columns:minmax(160px,2fr) minmax(125px,1fr) auto; align-items:center; gap:8px; }
+.inventory-search,.inventory-filter { min-width:0; width:100%; box-sizing:border-box; min-height:48px; border:1px solid var(--border); border-radius:8px; padding:8px 12px; background:var(--bg-raised); color:var(--text-primary); font:inherit; }
+.inventory-admin-actions,.inventory-movement-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.inventory-admin-actions[hidden] { display:none; }
+.inventory-summary { font-size:16px; font-weight:650; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-raised); }
+.inventory-status { margin:0; min-height:1em; }
+.inventory-error { color:#ffac9a !important; }
+.inventory-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:10px; align-items:start; }
+.inventory-card { min-width:0; border:1px solid #52617f; border-radius:10px; padding:12px; background:#1b2237; display:flex; flex-direction:column; gap:10px; }
+.inventory-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.inventory-part-info { min-width:0; overflow-wrap:anywhere; }
+.inventory-part-info h3 { margin:0 0 4px; font-size:18px; }
+.inventory-part-info p { margin:0; font-size:14px; color:#c4cddd; }
+.inventory-count { display:flex; flex-direction:column; align-items:flex-end; text-align:right; color:#b9f0cb; }
+.inventory-count strong { font-size:30px; line-height:1.05; font-variant-numeric:tabular-nums; }
+.inventory-count span { font-size:13px; }
+.inventory-low { border-color:#f6a24c; }.inventory-low .inventory-count { color:#ffb970; }
+.inventory-out,.inventory-review { border-color:#f27070; }.inventory-out .inventory-count,.inventory-review .inventory-count { color:#ff9b9b; }
+.inventory-movement-actions .desk-button { flex:1 1 auto; min-height:44px; }
+.inventory-history-row { display:flex; flex-direction:column; gap:4px; border:1px solid #52617f; padding:10px; border-radius:8px; min-width:0; overflow-wrap:anywhere; }
+.inventory-history-row span { color:#c4cddd; font-size:14px; }.inventory-list>h3 { grid-column:1/-1;margin:0; }
+.inventory-dialog { max-height:min(90vh,760px); overflow:auto; }
+.inventory-dialog .desk-field { margin-block:8px; }
+.inventory-import-preview { max-height:40vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px; padding:8px; }
+.inventory-preview-row { margin:0; padding:8px 4px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+@media (max-width:660px) { .inventory-toolbar { grid-template-columns:1fr 1fr; }.inventory-search { grid-column:1/-1; }.inventory-list { grid-template-columns:1fr; } }
+.inventory-movement-actions button:disabled { background:#252c40 !important; color:#8f98ab !important; border-color:#414b64 !important; opacity:.7; cursor:not-allowed; }
+
+/* Battery health is a separate maintenance workflow, independent of match readiness. */
+.health-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:10px; }
+.health-toolbar { display:grid; grid-template-columns:minmax(150px,2fr) minmax(140px,1fr) auto; align-items:center; gap:8px; }
+.health-search,.health-filter { min-width:0; width:100%; box-sizing:border-box; min-height:48px; border:1px solid var(--border); border-radius:8px; padding:8px 12px; background:var(--bg-raised); color:var(--text-primary); font:inherit; }
+.health-summary { font-size:16px; font-weight:650; padding:9px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg-raised); }
+.health-status { margin:0; min-height:1em; }.health-error { color:#ffac9a !important; }.health-warn { color:#ffbb75 !important; }
+.health-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); gap:10px; align-items:start; }
+.health-card { min-width:0; border:1px solid #52617f; border-radius:10px; padding:12px; background:#1b2237; display:flex; flex-direction:column; gap:8px; }
+.health-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }.health-card-name {min-width:0;overflow-wrap:anywhere;}
+.health-card h3 {margin:0;font-size:19px;}.health-card p {margin:0;}
+.health-designation,.battery-health-tag { color:#cfd7e8; font-size:13px; font-weight:650; }.health-designation {text-align:right;}
+.health-card.health-competition .health-designation,.battery-health-tag.health-competition {color:#b9f0cb;}
+.health-card.health-practice .health-designation,.battery-health-tag.health-practice {color:#ffe092;}
+.health-card.health-testing .health-designation,.battery-health-tag.health-testing {color:#ffbb75;}
+.health-card.health-retired .health-designation,.battery-health-tag.health-retired {color:#ff9b9b;}
+.health-card.health-testing {border-color:#f6a24c;}.health-card.health-retired {border-color:#f27070;}
+.health-metrics {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.health-metric {display:flex;flex-direction:column;gap:4px;padding:8px;background:#121a2e;border:1px solid #40506a;border-radius:8px;}
+.health-metric span {font-size:13px;color:#c4cddd;}.health-metric strong {font-size:21px;font-variant-numeric:tabular-nums;}.health-result-good {color:#b9f0cb;}.health-result-fair {color:#ffe092;}.health-result-bad {color:#ff9b9b;}
+.health-actions {display:flex;flex-wrap:wrap;gap:8px;}.health-actions button {flex:1 1 auto;min-height:44px;}
+.health-actions button:disabled {background:#252c40!important;color:#8f98ab!important;border-color:#414b64!important;opacity:.7;cursor:not-allowed;}
+.health-history {border:1px solid #52617f;border-radius:8px;padding:8px;}.health-history summary {cursor:pointer;min-height:35px;}.health-history-row {display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid #52617f;overflow-wrap:anywhere;}.health-history-row span {font-size:13px;color:#c4cddd;}
+.health-dialog {max-height:min(90vh,780px);overflow:auto;}.health-dialog .desk-field {margin-block:6px;}.health-test-pair,.health-test-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px;}.health-reference {display:flex;align-items:center;gap:10px;padding:8px 0;}.health-reference input {min-width:22px;min-height:22px;}
+@media(max-width:660px){.health-toolbar {grid-template-columns:1fr 1fr;}.health-search {grid-column:1/-1;}.health-list {grid-template-columns:1fr;}}
+
+/* Battery Health: compact, accessible offline graphs and inline field help. */
+.health-guidance { border:1px solid #52617f;border-radius:8px;padding:8px 12px;background:#1b2237; }
+.health-guidance summary {min-height:35px;cursor:pointer;font-weight:650;}
+.health-guidance p {margin:6px 0;}
+.health-help,.health-dialog .desk-field .health-help {font-size:13px;line-height:1.36;color:#c4cddd;font-weight:400;white-space:normal;margin:0;}
+.health-dialog .health-test-grid,.health-dialog .health-test-pair {align-items:start;}
+.health-graphs {display:grid;grid-template-columns:1fr;gap:10px;margin-block:6px;}
+.health-chart {min-width:0;border:1px solid #40506a;border-radius:8px;padding:8px;background:#121a2e;}
+.health-chart h4 {margin:0 0 4px;font-size:15px;}
+.health-chart svg {display:block;width:100%;max-height:210px;overflow:visible;margin:4px auto;}
+.health-dialog.health-test-dialog {width:min(92vw,760px);gap:6px;}
+.health-test-dialog h3 {margin:2px 0 4px;}
+.health-test-dialog > .desk-message {margin:3px 0;}
+@media(max-width:460px){.health-dialog .health-test-grid {grid-template-columns:1fr;}}
+.health-history .health-graphs-link {padding:10px;border:1px solid #ffbb75;background:#253149;color:#fff;border-radius:8px;font-weight:650;min-height:42px;box-sizing:border-box;}
+.health-history[open] .health-graphs-link {border-color:#89d6ff;}
+.health-chart-group {font-size:15px;margin:6px 0 2px;color:#dce8fb;}
+.health-chart-legend {display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:650;margin:6px 0;}
+@media(min-width:780px) {
+ .health-card:has(.health-history[open]){grid-column:1/-1;}
+ .health-graphs{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+ .health-graphs>.health-chart-group{grid-column:1/-1;}
+}
+@media(min-width:1100px) {
+ .health-graphs{grid-template-columns:repeat(3,minmax(0,1fr));}
+}

@@ -1,20 +1,26 @@
+import {makeInternetStatus,internetState,internetImportProblem,tbaHttpProblem} from "../../core/internetStatus.js";
 import { openScoutingFullscreen, canViewScouting } from "../../ui/crewFullscreen.js";
 import { normalizeFieldPlan, normalizeStations, allianceTeams, opponentTeams } from "../../data/fieldPlan.js";
 import { registerPitRefresh, refreshCommittedPitData } from "../../core/pitRefresh.js";
 import { appNow, isJunctionTablet, JUNCTION_ROLE_EVENT } from "../../core/junctionTime.js";
 /* Jiggawattz Pit Command: local event schedule and per-match readiness. GPL-3.0. */
-import { CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, ownsCheck, canEditCheck, isRollupCheck, ACTUAL_CHECKS, applyReadinessRollups, canEditBattery, canManageMatch, normalizeCrew, hasMeasuredMatchBattery, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, signCrew } from "../../core/pitRoles.js";
+import {normalizeChecklist,normalizeChecklistState,snapshotChecklist,rowsFor,checkOwner,updateFutureChecklists,clearCustomRole,syncLegacyFlags} from "../../core/roleChecklists.js";
+import {roleChecksDone,CHECK_LABELS as CHECKS, LEGACY_CHECK_COUNT, loadRole, ROLE_EVENT, ROLE_IDS, ROLES, canEditCheck, isRollupCheck, applyReadinessRollups, canEditBattery, canManageMatch, normalizeCrew, hasMeasuredMatchBattery, crewReady, crewRoleSigned, driveApprovalBlockers, setCrewCheck, signCrew } from "../../core/pitRoles.js";
 import { config } from "../../../config.js";
+import {selectedTbaCode,normalizeTbaCode,saveTbaCode} from "../../core/tbaSetup.js";
 import { readJson, writeJson } from "../../core/storage.js";
-import { loadNotes, saveNotes, normalizeItem, saveBatteryReadings, NOTES_EVENT, SECTIONS } from "../../data/pitNotes.js";
+import { loadNotes, saveNotes, normalizeItem, saveBatteryReadings, returnMatchBattery, NOTES_EVENT, SECTIONS, LEGACY_SECTIONS } from "../../data/pitNotes.js";
 
+import {INVENTORY_SECTIONS,sectionLimit as inventorySectionLimit,validateInventory} from "../../data/inventoryRecords.js";
+import {BATTERY_HEALTH_SECTIONS,healthSectionLimit,validateBatteryHealth,assertRetiredPreserved,healthAllowsCompetition} from "../../data/batteryHealthRecords.js";
 import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { currentBatteryCsv } from "../../data/batteryCsv.js";
-import { measuredVoltage, normalizeBatteryLog, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
+import { measuredVoltage, normalizeBatteryLog, pendingBatteryReturns, BATTERY_MATCH_EVENT, EVENT_DESK_KEY } from "../../data/batteryWorkflow.js";
 
 const KEY = EVENT_DESK_KEY;
 const clean = (value, length = 100) => String(value ?? "").trim().slice(0, length);
 const MATCH_LIMIT=250;
+let scheduleImportPending=false;
 // Apply the same displayed label normalization and case-insensitive comparison
 // as peer materialization before writing, rather than letting import truncate
 // silently or creating a duplicate that then blocks Bluetooth synchronization.
@@ -42,13 +48,14 @@ export function normalizeDesk(raw,{legacyChecks=false,legacyRollups=false,legacy
     ...(normalizeCrew(m.crew) ? {crew:normalizeCrew(m.crew)} : {}),
     ...(normalizeFieldPlan(m.fieldPlan)?{fieldPlan:normalizeFieldPlan(m.fieldPlan)}:{}),
     ...(normalizeStations(m.stations)?{stations:normalizeStations(m.stations)}:{}),
+    ...(m.checklist?{checklist:normalizeChecklist(m.checklist),checklistState:normalizeChecklistState(normalizeChecklist(m.checklist),m.checklistState),crew:normalizeCrew(m.crew)||{}}:{}),
   })).filter((m)=>m.label) : [];
   if(!legacyChecks&&!legacyRollups)for(const m of matches)applyReadinessRollups(m);
   for(const m of matches)if(m.crew){
     m.signedBy=crewReady(m,legacyChecks,legacyBattery)?m.crew.drive.by:"";
     m.signedAt=crewReady(m,legacyChecks,legacyBattery)?m.crew.drive.at:"";
   }
-  return {name: clean(raw?.name, 120), matches};
+  return {name: clean(raw?.name, 120), matches,...(raw?.roleChecklist?{roleChecklist:normalizeChecklist(raw.roleChecklist)}:{})};
 }
 const load = () => normalizeDesk(readJson(KEY, {}));
 const save = (desk) => writeJson(KEY, normalizeDesk(desk));
@@ -57,19 +64,34 @@ const ROLE_SIGNOFF_REQUEST="jiggagrid:role-signoff-request";
 const SUBORDINATE_ROLES=["mechanical","electrical","controls"];
 export const getEventName = () => load().name;
 export const getScoutingDesk = () => load();
-const TASK_ROLE_BY_SECTION={tasks:"mechanical",parts:"mechanical",checkins:"controls",field:"drive"};
+export function saveRoleChecklist(template){
+ if(!canManageMatch(loadRole())||!isJunctionTablet())return false;
+ const desk=load(),next=updateFutureChecklists(desk,template);
+ if(!save(next))return false;
+ refreshCommittedPitData({event:true,sections:[]});return true;
+}
+const TASK_ROLE_BY_SECTION={tasks:"mechanical",batteries:"electrical",checkins:"controls",field:"drive"};
+const TASK_ROLE_LABELS={mechanical:"Mechanical",electrical:"Electrical",controls:"Programming",drive:"Drive Team"};
+// Single projection of the actual match checklist for both surfaces.
+// Never display derived legacy rollups as if they were separate student tasks.
+export function matchTaskRows(match,role){
+  if(!ROLE_IDS.includes(role))return [];
+  const rows=match?.checklist?rowsFor(match,role):ROLES[role].checks.filter(i=>!isRollupCheck(i)).map(i=>({index:i,label:CHECKS[i],checked:Boolean(match?.checks?.[i])}));
+  if(role==="electrical")rows.push({index:"battery-assigned",label:"Battery assigned + start voltage",checked:hasMeasuredMatchBattery(match),readOnly:true});
+  return rows;
+}
 export function getCurrentMatchTasks(section){
-  const role=loadRole(), taskRole=role==="all"?TASK_ROLE_BY_SECTION[section]:role;
-  if(!["mechanical","controls","drive"].includes(taskRole))return null;
+  const role=loadRole(),taskRole=role==="all"?TASK_ROLE_BY_SECTION[section]:role;
+  if(!ROLE_IDS.includes(taskRole))return null;
   const current=load().matches.find(m=>!m.finished);
-  return {matchId:current?.id||"",label:current?.label||"",tasks:ROLES[taskRole].checks.filter(i=>i>=LEGACY_CHECK_COUNT).map(i=>({index:i,label:CHECKS[i],checked:Boolean(current?.checks[i])}))};
+  return {matchId:current?.id||"",label:current?.label||"",tasks:matchTaskRows(current,taskRole)};
 }
 // Resolve against saved current match on every interaction; a stale lower
 // card may not check the next match or another crew role inadvertently.
 export function setCurrentMatchTask(expectedId,index,value){
   const role=loadRole(),desk=load(),current=desk.matches.find(m=>!m.finished);
-  if(!current||!expectedId||current.id!==expectedId||!Number.isInteger(index)||index<LEGACY_CHECK_COUNT||!ownsCheck(role,index))return false;
-  if(Boolean(current.checks[index])===Boolean(value))return true;
+  if(!current||!expectedId||current.id!==expectedId||!(current.checklist?Boolean(checkOwner(current,index))&&(role==="all"||role===checkOwner(current,index)):Number.isInteger(index)&&canEditCheck(role,index)))return false;
+  if(Boolean(current.checklist?current.checklistState[index]:current.checks[index])===Boolean(value))return true;
   if(!setCrewCheck(current,role,index,Boolean(value))||!save(desk))return false;
   refreshCommittedPitData({event:true,sections:[]});
   if(value&&SUBORDINATE_ROLES.includes(role))window.dispatchEvent(new CustomEvent(ROLE_SIGNOFF_REQUEST,{detail:{matchId:current.id,role}}));
@@ -94,7 +116,7 @@ export function saveMatchFieldPlan(matchId,expectedPlan,value){
     if(!match.crew)match.crew={};
     delete match.crew.drive;
   }
-  match.checks[5]=false;match.checks[6]=false;
+  clearCustomRole(match,"drive");match.checks[5]=false;match.checks[6]=false;
   match.signedBy="";match.signedAt="";
   if(!save(desk))return {ok:false,message:"Could not save plan. Retry."};
   refreshCommittedPitData({event:true,sections:[]});
@@ -118,7 +140,7 @@ export function saveMatchStations(matchId,expected,raw){
   if(JSON.stringify(match.stations||null)===JSON.stringify(next||null))return {ok:true};
   if(next)match.stations=next;else delete match.stations;
   // Changed station lineup requires Drive to review its plan again.
-  match.checks[5]=false;match.checks[6]=false;
+  clearCustomRole(match,"drive");match.checks[5]=false;match.checks[6]=false;
   if(match.crew)delete match.crew.drive;
   match.signedBy="";match.signedAt="";
   if(!save(desk))return {ok:false,message:"Could not save driver stations."};
@@ -192,11 +214,11 @@ export function createEventDeskCard() {
     // A checkbox is evidence of a task, not a signature. Prompt on the last
     // local subordinate check, or when Drive's full prerequisites become true.
     // Always re-read the recorded match/role before opening and on confirmation.
-    let pendingPrompt=null,promptTimer=null,driveReadiness={key:null,ready:false};
+    let pendingPrompt=null,promptTimer=null,driveReadiness={key:null,ready:false},electricalReadiness={key:null,ready:false};
     const eligible=(match,role,acting=loadRole())=>{
-      if(!match||match.finished||!ROLE_IDS.includes(role)||!(acting==="all"||acting===role)||!ROLES[role].checks.every(i=>match.checks[i]))return false;
+      if(!match||match.finished||!ROLE_IDS.includes(role)||!(acting==="all"||acting===role)||!roleChecksDone(match,role))return false;
       if(role==="drive")return driveApprovalBlockers(match,acting,{junction:isJunctionTablet()}).length===0;
-      return role!=="electrical"||hasMeasuredMatchBattery(match);
+      return role!=="electrical"||(hasMeasuredMatchBattery(match)&&pendingBatteryReturns(load().matches).length===0);
     };
     const clearPending=()=>{pendingPrompt=null;if(promptTimer!==null){clearTimeout(promptTimer);promptTimer=null;}};
     const openRoleSignoff=(matchId,role,{automatic=false}={})=>{
@@ -252,20 +274,28 @@ export function createEventDeskCard() {
       if(key&&driveReadiness.key===key&&!driveReadiness.ready&&eligibleNow)queueAutoSignoff(current.id,"drive");
       driveReadiness={key,ready:eligibleNow};
     };
+    // Prompt when the last Electrical prerequisite becomes true in either
+    // workspace: a check, first measured assignment, or outstanding return.
+    const considerElectricalPrompt=(current,role)=>{
+      const key=role==="electrical"&&current?"electrical:"+current.id:null;
+      const ready=Boolean(key&&eligible(current,"electrical")&&!crewRoleSigned(current,"electrical"));
+      if(key&&electricalReadiness.key===key&&!electricalReadiness.ready&&ready)queueAutoSignoff(current.id,"electrical");
+      electricalReadiness={key,ready};
+    };
     const completionPermission=()=>canManageMatch(loadRole())&&(loadRole()!=="drive"||isJunctionTablet());
     const junctionRequired="Only Drive Team at the Central Junction advances matches. Check Sync Settings.";
-    const endingRequired=match=>"Electrical must save the ending voltage for "+match.label+" ("+match.battery.label+") before Drive Team completes the match. Sync and check Ending reading status.";
+    const finalRequired="Complete final Drive Team sign-off before advancing the match.";
     const advanceMatch=matchId=>{
       const latest=load(), current=latest.matches.find(m=>!m.finished);desk=latest;
       if(!completionPermission()){message=junctionRequired;draw();return;}
       if(!current||current.id!==matchId){message="Match changed. Review the current match.";draw();return;}
       // Recheck at commit time, not just when the confirmation opened.
-      if(loadRole()==="drive"&&current.battery&&measuredVoltage(current.battery.endVoltage)===null){message=endingRequired(current);draw();return;}
+      if(loadRole()==="drive"&&!isReady(current)){message=finalRequired;draw();return;}
       current.finished=true;
       if(!save(latest)){message="Could not complete the match. Retry.";draw();return;}
       desk=latest;message="Match "+current.label+" completed.";usageChanged();draw();
     };
-    const promptEndingVoltage=match=>{
+    const promptEndingVoltage=(match,{returnOnly=false}={})=>{
       if(root.querySelector(".desk-end-dialog"))return;
       const log=match.battery;
       const dialog=h("dialog",{class:"desk-end-dialog","aria-label":"Record ending voltage"});
@@ -275,21 +305,23 @@ export function createEventDeskCard() {
       const submit=()=>{
         const end=measuredVoltage(field.value);
         if(end===null){info.textContent="Enter the actual ending voltage (0–20 V).";field.focus();return;}
-        const result=saveBatteryReadings(log.id,match.id,log.startVoltage,end,{completeMatch:true});
+        if(returnOnly&&!pendingBatteryReturns(load().matches).some(({match:m,log:b})=>m.id===match.id&&b.id===log.id)){info.textContent="This return is no longer pending. Close and review the battery records.";return;}
+        const result=returnOnly?returnMatchBattery(log.id,match.id,end):saveBatteryReadings(log.id,match.id,log.startVoltage,end,{completeMatch:true});
         if(!result.ok){info.textContent=result.message;return;}
         // The shared save writes both the reading and completion to the
         // same match log; the roster event may already have redrawn this card.
         dismiss();desk=load();message=result.message;draw();
+        if(returnOnly){const next=desk.matches.find(m=>!m.finished);if(next)queueAutoSignoff(next.id,"electrical");}
       };
       field.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();submit();}});
-      dialog.append(h("h3",{text:"Finish "+match.label+" · "+log.label}),
+      dialog.append(h("h3",{text:(returnOnly?"Return battery · ":"Finish ")+match.label+" · "+log.label}),
         h("p",{text:"Measure the battery before putting it on the charger."}),
         h("label",{class:"desk-field"},h("span",{text:"Ending voltage (V)"}),field),info,
-        h("div",{class:"desk-actions"},button("Save & next match",submit,"desk-button primary"),button("Cancel",dismiss)),
-        button("Record later",()=>{
-          if(!window.confirm("Advance without an ending reading? The battery remains reserved until recorded in Batteries."))return;
+        h("div",{class:"desk-actions"},button(returnOnly?"Save ending voltage":"Save & next match",submit,"desk-button primary"),button("Cancel",dismiss)),
+        ...(!returnOnly?[button("Record later",()=>{
+          if(!window.confirm("Advance without an ending reading? The battery remains reserved until recorded in Electrical."))return;
           dismiss();advanceMatch(match.id);
-        }));
+        })]:[]));
       dialog.addEventListener("cancel",event=>{event.preventDefault();dismiss();});
       root.append(dialog);
       if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
@@ -299,7 +331,7 @@ export function createEventDeskCard() {
       if(root.querySelector(".desk-complete-dialog"))return;
       const dialog=h("dialog",{class:"desk-end-dialog desk-complete-dialog","aria-label":"Complete match"});
       const dismiss=()=>{if(typeof dialog.close==="function"&&dialog.open)dialog.close();dialog.remove();};
-      const detail=match.battery?"Ending reading saved for "+match.battery.label+".":"No battery was assigned. Complete without a battery log?";
+      const detail=match.battery?(measuredVoltage(match.battery.endVoltage)===null?"Electrical still needs to record the ending voltage for "+match.battery.label+". The pack stays reserved.":"Ending reading saved for "+match.battery.label+"."):"No battery was assigned. Complete without a battery log?";
       dialog.append(h("h3",{text:"Complete "+match.label}),
         h("p",{text:detail}),h("p",{text:"Advance to the next scheduled match?"}),
         h("div",{class:"desk-actions"},button("Complete & next match",()=>{dismiss();advanceMatch(match.id);},"desk-button primary"),button("Cancel",dismiss)));
@@ -315,33 +347,51 @@ export function createEventDeskCard() {
       const role=loadRole();
       if(!completionPermission()){message=junctionRequired;draw();return;}
       if(!match||match.id!==displayed.id){message="Match changed. Review the current match.";draw();return;}
+      if(role==="drive"){if(!isReady(match)){message=finalRequired;draw();return;}draw();confirmDriveCompletion(match);return;}
       if(match.battery&&measuredVoltage(match.battery.endVoltage)===null){
-        if(!canEditBattery(role)){message=endingRequired(match);draw();return;}
         draw();promptEndingVoltage(match);return;
       }
-      if(role==="drive"){draw();confirmDriveCompletion(match);return;}
       if(!match.battery&&loadNotes().batteries.some(b=>b.label.trim())){
         if(!window.confirm("No battery was assigned. Complete this match without a battery log?"))return;
       }else if(!window.confirm("Mark "+match.label+" completed and advance to the next match?"))return;
       advanceMatch(match.id);
     };
-    const importTba=async()=>{
-      if(!canManageMatch(loadRole()))return;
-      const eventCode=clean(window.prompt("Enter the TBA event code (e.g. 2027miya). Internet is needed only for this import.")||"",30);
-      if(!eventCode)return;
-      if(!/^\d{4}[a-z0-9]+$/i.test(eventCode)){message="Enter a valid TBA event code.";draw();return;}
-      const key=String(config.tbaapikey||"").trim();
-      if(!key){message="Optional TBA import needs a read API key in Settings.";draw();return;}
-      message="Downloading event schedule…";draw();
+    const importTba=async(notify)=>{
+      // Keep the action's status in the event desk AND the calling wizard.
+      const report=(text,error=false)=>{message=text;draw();if(typeof notify==="function")notify(text,error);return {ok:!error,message:text};};
+      if(scheduleImportPending)return report("TBA import already running. Please wait.",true);
+      if(!canManageMatch(loadRole()))return report("Only the Junction can import a schedule.",true);
+      const initial=load(),selected=selectedTbaCode(initial);
+      const rawCode=selected||window.prompt("Enter the TBA event code (e.g. 2027miya). Internet is needed only for this import.");
+      if(rawCode===null||!String(rawCode).trim())return report("TBA import cancelled.");
+      const eventCode=normalizeTbaCode(rawCode);
+      if(!eventCode)return report("Enter a valid TBA event code.",true);
+      const team=String(config.teamNumber),key=String(config.tbaapikey||"").trim();
+      if(!key)return report("Import a TBA read API key in Settings first.",true);
+      const unavailable=internetImportProblem();
+      if(internetState()==="offline")return report("Could not import: "+unavailable,true);
+      scheduleImportPending=true;
+      report((internetState()==="unvalidated"?"Android has not verified internet access. ":"")+"Downloading event schedule for "+eventCode+"…");
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
       try{
-        const headers={"X-TBA-Auth-Key":key}; const api="https://www.thebluealliance.com/api/v3";
-        const [a,b]=await Promise.all([fetch(api+"/event/"+eventCode,{headers}),fetch(api+"/team/frc"+config.teamNumber+"/event/"+eventCode+"/matches/simple",{headers})]);
-        if(!a.ok||!b.ok)throw Error("TBA returned "+a.status+"/"+b.status);
-        const event=await a.json();const matches=matchesFromTba(await b.json(),config.teamNumber);
-        if(!matches.length)throw Error("No Team "+config.teamNumber+" matches published. Try again once the schedule is available.");
+        const headers={"X-TBA-Auth-Key":key},api="https://www.thebluealliance.com/api/v3";
+        const options={headers,signal:controller.signal,credentials:"omit",redirect:"error"};
+        let responses;
+        try{responses=await Promise.all([fetch(api+"/event/"+eventCode,options),fetch(api+"/team/frc"+team+"/event/"+eventCode+"/matches/simple",options)]);}
+        // eslint-disable-next-line preserve-caught-error -- keep raw request details out of user-facing errors.
+        catch(e){throw Error(controller.signal.aborted?"TBA request timed out. Check internet and retry.":internetImportProblem()||"Network request failed. Check internet, DNS and TBA availability.");}
+        const [a,b]=responses;
+        if(!a.ok||!b.ok)throw Error(tbaHttpProblem(!a.ok?a.status:b.status));
+        let event,raw;
+        try{event=await a.json();raw=await b.json();}
+        catch{throw Error(controller.signal.aborted?"TBA request timed out. Check internet and retry.":"TBA returned unreadable data.");}
+        if(normalizeTbaCode(event?.key)!==eventCode||!Array.isArray(raw)||raw.some(m=>typeof m?.key!=="string"||!m.key.toLowerCase().startsWith(eventCode+"_")))throw Error("TBA returned a different event.");
+        const matches=matchesFromTba(raw,team);
+        if(!matches.length)throw Error("No Team "+team+" matches published. Try again once the schedule is available.");
         if(!canManageMatch(loadRole()))throw Error("Current role cannot import schedules.");
         const previous=load();
-        if(location.hostname==="appassets.androidplatform.net"&&!safeEventTransition(previous,event.name||eventCode))throw Error("Export a backup and clear the previous event schedule before changing events. Saved records are unchanged.");
+        if(previous.name!==initial.name||selectedTbaCode(previous)!==selected||String(config.teamNumber)!==team)throw Error("Event changed during import. Saved records are unchanged.");
+        if(previous.matches.length&&!safeEventTransition(previous,event.name||eventCode)&&selected!==eventCode)throw Error("Export a backup and clear the previous event schedule before changing events. Saved records are unchanged.");
         const ids=new Set(previous.matches.map(m=>m.id));
         const additions=matches.filter(m=>!ids.has(clean(m.id,120)));
         validateSchedule([...previous.matches,...additions]);
@@ -350,12 +400,14 @@ export function createEventDeskCard() {
           if(!id||ids.has(id))throw Error("Invalid or duplicate TBA match ID.");
           ids.add(id);
         }
-        if(!additions.length){message="No new matches to import.";desk=previous;draw();return;}
-        if(!window.confirm("Import "+additions.length+" new matches? Existing match records will be kept.")){message="Import cancelled.";desk=previous;draw();return;}
-        desk=normalizeDesk({...previous,name:event.name||eventCode,matches:[...previous.matches,...additions]});
-        if(!persist()){desk=previous;draw();return;}
-        message="Imported "+additions.length+" new matches.";draw();
-      }catch(err){message="Could not import: "+err.message;draw();}
+        if(!additions.length){desk=previous;return report("No new matches to import.");}
+        if(!window.confirm("Import "+additions.length+" new matches? Existing match records will be kept.")){desk=previous;return report("Import cancelled.");}
+        if(!canManageMatch(loadRole())||JSON.stringify(load())!==JSON.stringify(previous))throw Error("Saved match records changed during confirmation. Retry the import.");
+        desk=normalizeDesk({...previous,name:previous.name||event.name||eventCode,matches:[...previous.matches,...additions.map(m=>snapshotChecklist(m,previous.roleChecklist))]});
+        if(!persist()){desk=previous;return report("Could not save imported matches. Local records are unchanged.",true);}
+        saveTbaCode(desk,eventCode);return report("Imported "+additions.length+" new matches.");
+      }catch(err){return report("Could not import: "+err.message,true);}
+      finally{clearTimeout(timer);scheduleImportPending=false;}
     };
     window.PitCommandImportTba=importTba;
     let updateFinalApproval=()=>{};
@@ -380,32 +432,43 @@ export function createEventDeskCard() {
       const matchTop=h("div",{class:"desk-match-top"},matchTitle,status);
       const matchHeader=h("div",{class:"desk-match-header"+(current?"":" no-match")},matchTop);
       const main=h("div",{class:"desk-current"},matchHeader);
+      const pendingReturns=pendingBatteryReturns(desk.matches);
+      if(canEditBattery(role)&&pendingReturns.length){
+        const pending=h("div",{class:"desk-pending-returns",role:"status","aria-live":"polite"},h("strong",{text:"Battery return required"}),h("p",{text:"Measure the ending voltage before charging. Complete these returns before signing off the next match."}));
+        for(const {match,log} of pendingReturns)pending.append(h("div",{class:"desk-pending-return"},h("span",{text:match.label+" · "+log.label}),button("Record ending voltage · "+match.label,()=>promptEndingVoltage(match,{returnOnly:true}),"desk-button primary")));
+        main.append(pending);
+      }
       if(canViewScouting())main.append(button("Match scouting",()=>openScoutingFullscreen({getDesk:load,config}),"desk-button desk-scouting-button"));
       if(current) {
         const roleWorkflow=role!=="all"||Boolean(current.crew);
         const signed=h("span",{class:"desk-signed",text:ready?"Signed by "+(current.crew?.drive?.by||current.signedBy):"Not signed off"});
-        const actualCount=()=>ACTUAL_CHECKS.filter(i=>current.checks[i]).length;
-        const progress=h("progress",{class:"desk-progress",max:ACTUAL_CHECKS.length,value:actualCount(),"aria-label":"Readiness tasks complete"});
-        const count=h("span",{class:"desk-check-count","aria-live":"polite",text:actualCount()+" / "+ACTUAL_CHECKS.length+" complete"});
+        const groups=ROLE_IDS.map(r=>({role:r,rows:matchTaskRows(current,r)}));
+        const allRows=groups.flatMap(g=>g.rows);
+        const total=allRows.length;
+        const actualCount=()=>allRows.filter(row=>row.checked).length;
+        const progress=h("progress",{class:"desk-progress",max:total,value:actualCount(),"aria-label":"Readiness tasks complete"});
+        const count=h("span",{class:"desk-check-count","aria-live":"polite",text:actualCount()+" / "+total+" complete"});
         const sign=h("input",{placeholder:"Student initials / name","aria-label":"Sign-off initials",value:roleWorkflow?"":current.signedBy});
         const alliance=h("span",{class:"desk-alliance "+(current.alliance||"unassigned"),text:current.alliance?current.alliance.toUpperCase()+" ALLIANCE":"ALLIANCE TBD"});
         matchTitle.append(h("div",{class:"desk-match-meta"},alliance,h("span",{class:"desk-match-time",text:current.time||"Time TBD"})));
         matchHeader.append(h("div",{class:"desk-teams"},h("div",{},h("span",{text:"Partners"}),h("strong",{text:current.partners||"TBD"})),h("div",{},h("span",{text:"Opponents"}),h("strong",{text:current.opponents||"TBD"}))));
         const checks=h("div",{class:"desk-checks"});
-        CHECKS.forEach((label,index)=>{
-          if(index>=LEGACY_CHECK_COUNT)return;
-          checks.append(h("label",{class:"desk-check"+(isRollupCheck(index)?" desk-rollup":""),...(isRollupCheck(index)?{title:"Automatically follows the assigned tasks below"}:{})},h("input",{type:"checkbox",class:"desk-checkbox",checked:current.checks[index],disabled:!canEditCheck(role,index),onchange:(e)=>{
-          const checked=e.target.checked, before=structuredClone(current),actor=loadRole();
-          if(!setCrewCheck(current,actor,index,checked)){e.target.checked=Boolean(current.checks[index]);return;}
-          if(before.signedBy)sign.value="";
-          const saved=persist();
-          if(!saved){desk=load();Object.assign(current,before);}
-          status.className="desk-status not-ready";status.textContent=roleStatusText();signed.textContent="Not signed off";
-          progress.value=actualCount();count.textContent=progress.value+" / "+ACTUAL_CHECKS.length+" complete";
-          if(roleWorkflow)draw();
-          if(saved&&checked&&SUBORDINATE_ROLES.includes(actor))queueAutoSignoff(current.id,actor);
-        }}),h("span",{text:label})));});
-        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...((canEditBattery(role)||role==="drive")?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||(canEditBattery(role)?"Assign in Batteries (measured starting voltage required)":"Awaiting Electrical"))+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
+        for(const group of groups){
+          const section=h("section",{class:"desk-check-group","data-match-task-role":group.role,"aria-label":TASK_ROLE_LABELS[group.role]});
+          section.append(h("h4",{class:"desk-check-heading",text:TASK_ROLE_LABELS[group.role]}));
+          for(const task of group.rows){
+            const {label,index,checked,readOnly}=task;
+            const editable=!readOnly&&(role==="all"||role===group.role);
+            const control=h("input",{type:"checkbox",class:"desk-checkbox",checked,disabled:!editable,"data-task-index":String(index),onchange:e=>{
+              if(!editable||!setCurrentMatchTask(current.id,index,e.target.checked)){
+                e.target.checked=checked;desk=load();message="Task was not saved. Review the current match and try again.";draw();
+              }
+            }});
+            section.append(h("label",{class:"desk-check"+(readOnly?" desk-derived-check":"")},control,h("span",{text:label})));
+          }
+          checks.append(section);
+        }
+        const progressSection=h("div",{class:"desk-readiness"},h("div",{class:"desk-section-heading"},h("h3",{text:"Robot readiness"}),count),progress,...((canEditBattery(role)||role==="drive")?[h("div",{class:"desk-battery-summary","aria-live":"polite",text:"Battery: "+(current.battery?.label||(canEditBattery(role)?"Assign in Electrical (measured starting voltage required)":"Awaiting Electrical"))+(current.battery?(measuredVoltage(current.battery.endVoltage)===null?" · Ending reading pending":" · Ending reading saved"):"")})]:[]),checks);
         if(roleWorkflow){
           const roles=h("div",{class:"crew-status","aria-label":"Pit crew sign-offs"},...ROLE_IDS.filter(r=>r!=="drive").map(r=>{
             const complete=crewRoleSigned(current,r),who=current.crew?.[r]?.by;
@@ -446,6 +509,7 @@ export function createEventDeskCard() {
             if(loadRole()!=="all")return;
             const latest=load(),match=latest.matches.find(m=>!m.finished);desk=latest;
             if(!match||match.id!==current.id||match.crew){message="Readiness changed; review the current match.";draw();return;}
+            if(pendingBatteryReturns(latest.matches).length){message="Record outstanding ending voltages before sign-off.";draw();return;}
             if(!hasMeasuredMatchBattery(match)){message="Assign a Ready battery with a measured starting voltage before sign-off.";draw();return;}
             if(!match.checks.every(Boolean)||!clean(sign.value,60)){message="Complete all checks and enter initials.";draw();return;}
             match.signedBy=clean(sign.value,60);match.signedAt=appNow().toISOString();
@@ -457,6 +521,7 @@ export function createEventDeskCard() {
 
       }
       if(!current)considerDrivePrompt(null,role,false);
+      considerElectricalPrompt(current,role);
       const list=h("div",{class:"desk-list"},h("h3",{text:"Match queue ("+desk.matches.filter(m=>m.finished).length+"/"+desk.matches.length+" complete)"}));
       desk.matches.forEach((m)=>{
         const row=h("div",{class:"desk-row"+(m===current?" current":"")+(m.finished?" finished":"")},h("span",{text:(m.finished?"✓ ":"")+m.label+" · "+(m.time||"TBD")+(m.alliance?" · "+m.alliance:"")+(m.battery&&(canEditBattery(role)||role==="drive")?" · "+m.battery.label:"")}),...(manage?[button("Edit",()=>editor(m)),button("Remove",()=>{if(m.battery&&!m.battery.endVoltage){message="Return or release the assigned battery before removing this match.";draw();return;}if(window.confirm("Remove "+m.label+"?")){desk.matches=desk.matches.filter(x=>x.id!==m.id);persist();draw();}},"desk-button danger")]:[]));list.append(row);
@@ -468,19 +533,21 @@ export function createEventDeskCard() {
           importSchedule(f.name,await f.text());
         }catch(err){message=err.message;draw();}
       }});
-      const schedulePanel=h("div",{class:"desk-schedule-panel",hidden:"",role:"group","aria-label":"Schedule setup"},
+      const scheduleWasOpen=Boolean(root.querySelector(".desk-schedule-panel:not([hidden])"));
+      const schedulePanel=h("div",{class:"desk-schedule-panel",hidden:"",role:"group","aria-label":"Schedule setup"},makeInternetStatus(),
         h("div",{class:"desk-actions"},button("+ Add match",()=>editor(null),"desk-button primary"),
-          button("Import CSV/JSON",()=>file.click()),button("Load TBA event",importTba),file),
+          button("Import CSV/JSON",()=>file.click()),button("Load TBA event",()=>importTba()),file),
         h("p",{class:"desk-message",text:"CSV columns: match,time,alliance,partners,opponents"}));
       const scheduleToggle=button("Schedule ▾",()=>{
         schedulePanel.hidden=!schedulePanel.hidden;
         scheduleToggle.setAttribute("aria-expanded",String(!schedulePanel.hidden));
       },"desk-button desk-schedule-toggle");
       scheduleToggle.setAttribute("aria-label","Schedule");
-      scheduleToggle.setAttribute("aria-expanded","false");
+      schedulePanel.hidden=!scheduleWasOpen;
+      scheduleToggle.setAttribute("aria-expanded",String(scheduleWasOpen));
       schedulePanel.addEventListener("keydown",e=>{if(e.key==="Escape"){schedulePanel.hidden=true;scheduleToggle.setAttribute("aria-expanded","false");scheduleToggle.focus();}});
       if(manage)heading.querySelector(".desk-heading-tools").append(scheduleToggle);
-      root.replaceChildren(heading,...(manage?[schedulePanel]:[]),main,...(message?[h("p",{class:"desk-message",role:"status",text:message})]:[]),list);
+      root.replaceChildren(heading,...(message?[h("p",{class:"desk-message",role:"status",text:message})]:[]),...(manage?[schedulePanel]:[]),main,list);
     };
     const importSchedule=(filename,text)=>{
       if(!element.isConnected||!canManageMatch(loadRole()))return false;
@@ -497,8 +564,8 @@ export function createEventDeskCard() {
         validateSchedule([...previous.matches,...incoming]);
         if(!window.confirm("Append "+incoming.length+" matches to the queue?")){message="Import cancelled.";desk=previous;draw();return false;}
         desk=normalizeDesk({...previous,matches:[...previous.matches,...incoming.map(m=>{
-          const {battery,crew,fieldPlan,...schedule}=m;void battery;void crew;void fieldPlan;
-          return {...schedule,id:crypto.randomUUID(),checks:CHECKS.map(()=>false),signedAt:"",signedBy:"",finished:false};
+          const {battery,crew,fieldPlan,checklist,checklistState,...schedule}=m;void battery;void crew;void fieldPlan;
+          return snapshotChecklist({...schedule,id:crypto.randomUUID(),checks:CHECKS.map(()=>false),signedAt:"",signedBy:"",finished:false},previous.roleChecklist);
         })]});
         if(!persist()){desk=previous;draw();return false;}
         message="Imported "+incoming.length+" matches.";draw();return true;
@@ -507,7 +574,7 @@ export function createEventDeskCard() {
     window.PitCommandImportSchedule=importSchedule;
     const editor=(existing)=>{
       if(!canManageMatch(loadRole()))return;
-      const draft=existing?{...existing,checks:[...existing.checks]}:{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
+      const draft=existing?structuredClone(existing):{id:crypto.randomUUID(),label:"",time:"",alliance:"",partners:"",opponents:"",checks:CHECKS.map(()=>false),signedBy:"",signedAt:"",finished:false};
       const sel=h("select",{"aria-label":"Alliance",onchange:(e)=>{draft.alliance=e.target.value;}},...["","red","blue"].map(v=>h("option",{value:v,text:v||"Unassigned"})));sel.value=draft.alliance;
       root.replaceChildren(h("h2",{text:existing?"Edit match":"Add match"}),input("Match number",draft.label,v=>draft.label=v,"Q12"),input("Scheduled time",draft.time,v=>draft.time=v,"10:45 AM"),h("label",{class:"desk-field"},h("span",{text:"Alliance"}),sel),input("Alliance partners",draft.partners,v=>draft.partners=v,"254, 1678"),input("Opponents",draft.opponents,v=>draft.opponents=v,""),...(existing?.battery?[h("p",{class:"desk-message",text:"Battery: "+existing.battery.label})]:[]),h("div",{class:"desk-actions"},button("Save",()=>{
         try{
@@ -519,11 +586,11 @@ export function createEventDeskCard() {
           if(desk.matches.some(m=>m.id!==existing?.id&&matchLabelKey(m.label)===key))throw Error("Duplicate match "+clean(draft.label,30)+". Use a unique match number.");
           if(existing&&!existing.finished&&(existing.alliance!==draft.alliance||existing.partners!==draft.partners||existing.opponents!==draft.opponents)){
             delete draft.stations;
-            draft.checks[5]=false;draft.checks[6]=false;draft.signedBy="";draft.signedAt="";
+            clearCustomRole(draft,"drive");draft.checks[5]=false;draft.checks[6]=false;draft.signedBy="";draft.signedAt="";
             if(draft.crew){draft.crew={...draft.crew};delete draft.crew.drive;}
           }
           const previous=desk;
-          desk=normalizeDesk({...previous,matches:existing?previous.matches.map(m=>m.id===existing.id?draft:m):[...previous.matches,draft]});
+          desk=normalizeDesk({...previous,matches:existing?previous.matches.map(m=>m.id===existing.id?draft:m):[...previous.matches,snapshotChecklist(draft,previous.roleChecklist)]});
           if(!persist())desk=previous;
         }catch(err){message=err.message;}
         draw();
@@ -539,7 +606,7 @@ export function createEventDeskCard() {
       desk.name=getEventName();
       if(!root.querySelector('[aria-label="Match number"]'))draw();
     };
-    const refreshRole=()=>{if(!element.isConnected){window.removeEventListener(ROLE_EVENT,refreshRole);return;}clearPending();driveReadiness={key:null,ready:false};desk=load();draw();};
+    const refreshRole=()=>{if(!element.isConnected){window.removeEventListener(ROLE_EVENT,refreshRole);return;}clearPending();driveReadiness={key:null,ready:false};electricalReadiness={key:null,ready:false};desk=load();draw();};
     registerPitRefresh(element,changes=>{
       if(!changes.event&&!(canEditBattery(loadRole())&&changes.sections.includes("batteries")))return;
       const scroll=root.scrollTop;
@@ -566,10 +633,33 @@ export function createEventDeskCard() {
 }
 export function installBackupApi() {
   window.PitCommandBatteryCsv=currentBatteryCsv;
-  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v5",date:appNow().toISOString(),event:load(),notes:loadNotes()});
+  window.PitCommandBackup=()=>({format:"team6344-pitcommand-v7",date:appNow().toISOString(),event:load(),notes:loadNotes()});
   window.PitCommandRestore=(backup,{silentNotes=false}={})=>{
-    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
-    const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>[k,backup.notes[k].slice(0,1000).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))]))};
-    return save(normalizeDesk(backup.event)) && saveNotes(notes,{notify:!silentNotes});
+    if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5","team6344-pitcommand-v6","team6344-pitcommand-v7"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!backup.notes||!LEGACY_SECTIONS.every(k=>Array.isArray(backup.notes[k])))return false;
+    try{
+      const incoming=backup.notes,prior=loadNotes();
+      // Old backups predate inventory. Preserve existing inventory instead
+      // of treating omitted arrays as a command to erase the ledger.
+      if(["team6344-pitcommand-v6","team6344-pitcommand-v7"].includes(backup.format)&&INVENTORY_SECTIONS.some(k=>!Array.isArray(incoming[k])))return false;
+      if(backup.format==="team6344-pitcommand-v7"&&BATTERY_HEALTH_SECTIONS.some(k=>!Array.isArray(incoming[k])))return false;
+      const optional=[...INVENTORY_SECTIONS,...BATTERY_HEALTH_SECTIONS];
+      const sectionLimit=k=>BATTERY_HEALTH_SECTIONS.includes(k)?healthSectionLimit(k):inventorySectionLimit(k);
+      const notes={version:2,...Object.fromEntries(SECTIONS.map(k=>{
+        const source=incoming[k]??(optional.includes(k)?prior[k]:[]);
+        if(!Array.isArray(source))throw Error("Invalid backup records");
+        if(optional.includes(k)&&source.length>sectionLimit(k))throw Error("Backup exceeds record limit");
+        return [k,source.slice(0,sectionLimit(k)).filter(x=>x&&typeof x==="object").map(x=>normalizeItem(k,x))];
+      }))};
+      // Pre-health backups retain the newer health ledger, including any
+      // roster entries referenced by that ledger that did not yet exist.
+      if(backup.format!=="team6344-pitcommand-v7"){
+        const required=new Set([...notes.batteryHealth.map(p=>p.id),...notes.batteryTests.map(t=>t.batteryId)]);
+        for(const b of prior.batteries)if(required.has(b.id)&&!notes.batteries.some(x=>x.id===b.id))notes.batteries.push(b);
+      }
+      validateInventory(notes);validateBatteryHealth(notes);assertRetiredPreserved(prior,notes);
+      const event=normalizeDesk(backup.event);
+      if(event.matches.some(m=>m.battery&&!m.battery.endVoltage&&!healthAllowsCompetition(notes,m.battery.id)))return false;
+      return save(event) && saveNotes(notes,{notify:!silentNotes});
+    }catch{return false;}
   };
 }

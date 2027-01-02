@@ -99,7 +99,7 @@ describe("section counts", () => {
     const counts = sectionCounts();
     expect(counts.tasks).toEqual({ open: 1, flagged: 1 });
     expect(counts.batteries.open).toBe(1);
-    expect(counts.parts.open).toBe(1);
+    expect(counts).not.toHaveProperty("parts");
     expect(counts.checkins.open).toBe(1);
   });
 });

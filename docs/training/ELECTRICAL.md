@@ -1,52 +1,53 @@
 # Electrical — quick reference
-**JiggaGrid 2027.1.0 · Team 6344**
+**JiggaGrid 2027.1.1 · Team 6344**
 
-**Your responsibility:** electrical inspection, battery rotation and real
-voltage readings. Follow team electrical safety and battery handling procedures.
+Your responsibility: actual electrical inspection, battery rotation and measured
+voltages. Follow the team's safe battery-handling procedure.
 
 ![Electrical tablet · practice example](../screenshots/role-electrical-1280x800.png)
 
-## Before the day starts
-
-Batteries → Manage roster: register pack names once (Doc, Marty, etc.).
-Physically verify charge and mark charged packs Ready. Do not mark flagged,
-damaged, unavailable or outstanding assigned batteries Ready. Use the
-available-battery list to rotate packs; JiggaGrid never auto-swaps batteries.
-
 ## Before every match
 
-1. Confirm next match on Event Desk.
-2. In Batteries, select the available Ready pack and measure actual Starting
-   voltage using the team's approved meter and procedure.
-3. Enter the reading and tap **Assign to Q…** for the current match. The same
-   action saves the starting voltage and reserves the pack. No Event Desk
-   dropdown or separate save step. The assigned pack stays visible.
-4. Complete the team's electrical checks; check **Electrical / battery**.
-5. The last assigned check opens the initials prompt after the measured pack is assigned. Enter initials and tap **Confirm sign-off**; cancel leaves it pending. Verify your green outline
-   and confirm Drive sees the electrical signature and expected pack.
+1. Register pack names in **Electrical → Manage roster** and verify physical charge.
+   Mark only eligible, charged, unassigned packs Ready.
+2. Select the actual Ready pack, measure starting voltage, enter it and tap **Assign to Q…**.
+   The same action reserves the pack. Event Desk checks **Battery assigned + start voltage** automatically.
+3. Complete every additional team-configured Electrical check in either view.
+4. Return any outstanding batteries from earlier matches. Enter initials and **Confirm sign-off**
+   after every prerequisite is complete. Green means signed; verify the Junction received it.
 
 ## After every match
 
-1. Before placing the pack on its charger, measure actual Ending voltage.
-2. In Batteries select the pack with the corresponding match context. Verify
-   the match label, enter Ending voltage and tap **Return to charger**.
-   The pack becomes Charging and the match history retains both readings.
-3. Let Drive know. Drive must see **Ending reading saved** before completing
-   that match. If a reading is missing, do not invent it.
-4. After charging is physically confirmed, mark the pack Ready. Measure a new
-   starting voltage for its next use. Do not overwrite prior match readings.
+1. Measure ending voltage before charging. In Electrical or the Event Desk's
+   **Battery return required** prompt, choose the exact outgoing match and pack.
+2. Enter the actual reading and tap **Return to charger**. The pack becomes Charging.
+3. Drive can advance even while your return is pending. The pack stays reserved
+   and the next Electrical sign-off waits until all earlier returns are recorded.
+4. After physically confirming charge, mark an eligible pack Ready. Never fabricate a voltage.
+   Use **Release unused battery** only for a genuinely unused pack.
 
-If the selected pack was never used, **Release unused battery** allows a
-new selection after confirmation. Never release a pack that ran a match;
-record its actual ending reading. Return outstanding packs even if the
-Admin advanced a match before recording the reading.
+## Battery Health
 
-## Record review
+1. Open **Electrical → Battery Health**. Find the named battery.
+2. Use the **CTR Electronics Battery Beak** only after the pack is fully charged and
+   rested off the charger. Use consistent chemistry, capacity setting and conditions.
+   Ask a mentor about damaged packs; do not test a visibly damaged battery.
+3. Tap **Record Beak test** and copy the actual results: internal resistance (match Ω or mΩ),
+   SOC (including readings above 100%), unloaded voltage, 1 A and 18 A voltage, and Good/Fair/Bad.
+   Leave unavailable optional fields blank. SOC is not measured capacity or health.
+4. Tap **View graphs & test history**. Resistance rising or loaded voltage falling can
+   indicate aging; the separate match chart shows actual starting (blue) and ending
+   (orange) voltage. Missing end values are pending, never zero.
+5. Admin at the Junction records the four-digit first-use year on the battery and
+   classifies Competition, Practice only, Needs testing, or Retired.
+   A Bad Beak result holds the pack until a non-Bad retest and explicit mentor review.
+   Fair or elevated resistance warrants review. Retirement requires typed RETIRE and a reason.
 
-Use Match history on the pack. Flag suspicious packs; a flagged pack is
-excluded from rotation. Settings → Files & backup → Export battery history (CSV) creates measured
-match data for the mentor's analysis. Voltage drop alone is not a retirement
-decision: use approved battery capacity/internal-resistance tests and the
-team's safety criteria. Report damaged or questionable packs to a mentor.
+![Battery health graphs · landscape](../screenshots/battery-trends-1280.png)
 
-[All roles and practice drill](README.md)
+Match-voltage data comes from the retained event's match records; export battery-history
+CSV and a backup before clearing the event. Beak history persists in battery records.
+Admin can export health CSV separately. Consult [WPILib Battery Basics](https://docs.wpilib.org/en/2026/docs/hardware/hardware-basics/robot-battery.html)
+and [CTR Battery Beak](https://store.ctr-electronics.com/products/battery-beak).
+
+[Pit Inventory](PIT-INVENTORY.md) · [All roles and practice drill](README.md)

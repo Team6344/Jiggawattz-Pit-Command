@@ -3,8 +3,11 @@
 // No wall-clock ordering or automatic last-writer-wins for competing edits.
 import { readJson, writeJson, removeKey, readString, pitRevision } from "./storage.js";
 import { SECTIONS, normalizeItem, batteryNameKey } from "../data/pitNotes.js";
+import {INVENTORY_SECTIONS,sectionLimit as inventorySectionLimit,validateInventory} from "../data/inventoryRecords.js";
+import {BATTERY_HEALTH_SECTIONS,healthSectionLimit,validateBatteryHealth,healthAllowsCompetition} from "../data/batteryHealthRecords.js";
 import { LEGACY_CHECK_COUNT, CHECK_LABELS, MATCH_PARTS, matchParts, combineMatchParts } from "./pitRoles.js";
 import { refreshCommittedPitData } from "./pitRefresh.js";
+import {normalizeChecklist} from "./roleChecklists.js";
 import { normalizeDesk } from "../cards/builtin/eventDeskCard.js";
 
 const FORMAT="team6344-peer-v2";
@@ -12,6 +15,8 @@ const STATE="pitCommand.peerState.v2", PENDING="pitCommand.peerPending.v2";
 const MAX_RECORDS=8000, MAX_CHARS=900000;
 const DEVICE=/^[a-f0-9-]{36}$/;
 const GROUPS=["match",...SECTIONS];
+const OPTIONAL_SECTIONS=[...INVENTORY_SECTIONS,...BATTERY_HEALTH_SECTIONS];
+const sectionLimit=g=>BATTERY_HEALTH_SECTIONS.includes(g)?healthSectionLimit(g):inventorySectionLimit(g);
 const canonical=(v)=>JSON.stringify(v,(_key,value)=>value&&typeof value==="object"&&!Array.isArray(value)
   ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
 const eq=(a,b)=>canonical(a)===canonical(b);
@@ -46,7 +51,7 @@ function normalizeValue(key,value) {
   if(!object(value))fail("Invalid record data");
   if(key==="event") {
     if(typeof value.name!=="string"||value.name.length>120)fail("Invalid event name");
-    return {name:value.name};
+    return {name:value.name,...(value.roleChecklist?{roleChecklist:normalizeChecklist(value.roleChecklist)}:{})};
   }
   const g=groupOf(key), id=key.slice(g.length+1);
   checkedId(id);
@@ -136,12 +141,15 @@ export function validatePeer(state) {
    return validatePeer({format:FORMAT,deviceId:base.deviceId,records});
  }
 function backupEntries(backup) {
-  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
+  if(!["team6344-pitcommand-v1","team6344-pitcommand-v2","team6344-pitcommand-v3","team6344-pitcommand-v4","team6344-pitcommand-v5","team6344-pitcommand-v6","team6344-pitcommand-v7"].includes(backup?.format)||!Array.isArray(backup.event?.matches)||!object(backup.notes))fail("Invalid local records");
+  if(["team6344-pitcommand-v6","team6344-pitcommand-v7"].includes(backup.format)&&INVENTORY_SECTIONS.some(g=>!Array.isArray(backup.notes[g])))fail("Inventory data missing from backup");
+  if(backup.format==="team6344-pitcommand-v7"&&BATTERY_HEALTH_SECTIONS.some(g=>!Array.isArray(backup.notes[g])))fail("Battery health data missing from backup");
+  validateInventory(backup.notes);validateBatteryHealth(backup.notes);
   const out=new Map();
-  out.set("event",{rank:0,value:{name:backup.event.name||""}});
+  out.set("event",{rank:0,value:{name:backup.event.name||"",...(backup.event.roleChecklist?{roleChecklist:normalizeChecklist(backup.event.roleChecklist)}:{})}});
   for(const g of GROUPS) {
-    const items=g==="match"?backup.event.matches:backup.notes[g];
-    if(!Array.isArray(items)||items.length>(g==="match"?250:1000))fail("Too many live records");
+    const items=g==="match"?backup.event.matches:(backup.notes[g]??(OPTIONAL_SECTIONS.includes(g)?[]:undefined));
+    if(!Array.isArray(items)||items.length>(g==="match"?250:sectionLimit(g)))fail("Too many live records");
     items.forEach((v,rank)=>{
       const key=keyOf(g,checkedId(v.id));
       if(out.has(key))fail("Duplicate record identifier");
@@ -176,6 +184,10 @@ function describe(key,r) {
   if(g==="match")return `${v.label} · ${v.time||"TBD"} · ${v.alliance||"unassigned"}\n${v.checks.filter(Boolean).length}/${v.checks.length} checked · ${v.signedBy?"Signed by "+v.signedBy:"Unsigned"} · ${v.finished?"Complete":"Upcoming"}\nPartners: ${v.partners||"TBD"} | Opponents: ${v.opponents||"TBD"}${v.battery?" · Battery: "+v.battery.label+" "+v.battery.startVoltage+"→"+(v.battery.endVoltage||"?")+" V":""}`;
   if(g==="batteries")return `${v.label||"Unnamed battery"} · ${v.voltage||"?"} V${v.nextStartVoltage ? " · Next start "+v.nextStartVoltage+" V" : ""} · ${v.cycles} cycles · ${v.status}${v.flagged?" · Flagged":""}`;
   if(g==="parts")return `${v.name||"Unnamed part"} · Qty ${v.quantity} · Min ${v.minStock}${v.flagged?" · Flagged":""}`;
+  if(g==="inventory")return `Inventory: ${v.name} · ${v.sku||"No part number"} · ${v.location||"No location"} · minimum ${v.minimum}`;
+  if(g==="batteryHealth")return `Battery health: ${v.id} · ${v.designation}${v.retirementReason?" · "+v.retirementReason:""}`;
+  if(g==="batteryTests")return `Battery Beak: ${v.label} · ${v.resistanceMohm} mΩ · ${v.result} · ${v.at}`;
+  if(g==="stockMoves")return `Stock movement: ${v.kind} ${v.delta} · ${v.at} · ${v.match||"No match"} · ${v.note||""}`;
   if(g==="tasks")return `${v.task||"Unnamed task"} · ${v.component||"No component"} · ${v.status}${v.flagged?" · Flagged":""}`;
   return `${v.task||"Unnamed programming change"} · ${v.assignedTo||"Unassigned"} · ${v.completed?"Complete":"Pending"}${v.flagged?" · Flagged":""}`;
 }
@@ -196,8 +208,12 @@ export function materializePeer(state) {
     }
   }
   const notes={version:2};
-  for(const g of SECTIONS){notes[g]=byGroup(g);if(notes[g].length>1000)fail("Too many "+g+" to merge");}
-  return {format:"team6344-pitcommand-v5",event:{name:v.records.event?.value?.name||"",matches},notes};
+  for(const g of SECTIONS){notes[g]=byGroup(g);if(notes[g].length>sectionLimit(g))fail("Too many "+g+" to merge");}
+  validateInventory(notes);validateBatteryHealth(notes);
+  // A stale offline assignment must never silently re-enable a quarantined
+  // or retired pack. Preserve the local records; reconcile that pack first.
+  for(const m of matches)if(m.battery&&!m.battery.endVoltage&&!healthAllowsCompetition(notes,m.battery.id))fail("Battery "+m.battery.label+" is no longer eligible for competition and has an unreturned assignment on "+m.label+". Return or release it on the source tablet before syncing.");
+  return {format:"team6344-pitcommand-v7",event:{name:v.records.event?.value?.name||"",matches,...(v.records.event?.value?.roleChecklist?{roleChecklist:v.records.event.value.roleChecklist}:{})},notes};
 }
 // Merge independent role sections, never using wall-clock order. Same-role
 // concurrent differences remain human-reviewed. Final approval is derived
@@ -263,6 +279,16 @@ export function planPeer(local,remote,choices={},resolver=local.deviceId,hubId="
     if(!event&&(old||!knownSchedule))fail("Conflict: Junction event is not configured. Local records are retained; configure the Junction first.");
     if(event&&old!==event&&clientMatches.length&&(old||!knownSchedule))
       fail("Conflict: prior event records retained. Export a backup and review this tablet before changing events.");
+    // Catalogue belongs to the Junction. An older conduit may retain a
+    // previous catalogue revision, but cannot seed or overwrite definitions.
+    for(const [k,r] of Object.entries(client.records)){
+      const g=groupOf(k);if(g!=="inventory"&&g!=="batteryHealth")continue;
+      const h=hub.records[k];
+      // Retired records can never be reverted, including after a hub restore.
+      if(g==="batteryHealth"&&(r.value?.designation==="retired"||h?.value?.designation==="retired"))continue;
+      if(!h||(!eq(r.value,h.value)&&compare(r.clock,h.clock)!=="behind"))
+        fail(g==="inventory"?"Conflict: inventory catalogue differs from the Junction. Keep local records and review on the Junction.":"Conflict: battery health designation differs from the Junction. Review the record on Admin.");
+    }
     for(const [k,r] of Object.entries(client.records)){
       if(groupOf(k)!=="match"||!r.value)continue;
       const h=hub.records[k];
@@ -277,7 +303,21 @@ export function planPeer(local,remote,choices={},resolver=local.deviceId,hubId="
       const h=hub.records.event,other=client.records.event;
       records[key]={rank:0,value:clone(h.value),clock:tick(mergeClock(h.clock,other?.clock||{}),hub.deviceId)};continue;
     }
+    if(groupOf(key)==="batteryHealth"&&x&&y){
+      const xRet=x.value?.designation==="retired",yRet=y.value?.designation==="retired";
+      if(xRet!==yRet){
+        const retired=xRet?x:y,common=mergeClock(x.clock,y.clock);
+        records[key]={rank:Math.min(x.rank,y.rank),value:clone(retired.value),clock:tick(common,resolver)};continue;
+      }
+    }
     if(!x||!y){records[key]=clone(x||y);continue;}
+    if(groupOf(key)==="match"&&x.value&&y.value&&!eq(x.value.checklist||null,y.value.checklist||null)){
+      if(!hub)fail("Checklist version differs. Reconnect to the owning Junction before changing checks.");
+      const h=hub.records[key],c=client.records[key];
+      const compatible=h?.value&&c?.value&&compare(c.parts.schedule,h.parts.schedule)==="behind"&&MATCH_PARTS.every(p=>["behind","same"].includes(compare(c.parts[p],h.parts[p])));
+      if(!compatible)fail("Checklist changed while this Conduit was offline. Pending records retained; review with the Junction.");
+      records[key]=clone(h);continue;
+    }
     const relation=compare(x.clock,y.clock);
     if(relation==="ahead"){records[key]=clone(x);continue;}
     if(relation==="behind"){records[key]=clone(y);continue;}
@@ -360,7 +400,7 @@ export function installPitSyncApi(){
   });
   // Only the native shell calls these functions. No JavascriptInterface or
   // new privileged web bridge is introduced.
-  const editing=()=>Boolean(document.querySelector('.desk-complete-dialog[open],.desk-role-dialog[open],.field-station-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form,.field-planning-drawing')||document.activeElement?.matches("input:not([type=checkbox]),textarea,select,[contenteditable=true]"));
+  const editing=()=>Boolean(document.querySelector('.health-dialog[open],.inventory-dialog[open],.desk-complete-dialog[open],.desk-role-dialog[open],.field-station-dialog[open],.event-desk [aria-label="Match number"],.battery-roster-form,.field-planning-drawing')||document.activeElement?.matches("input:not([type=checkbox]):not(.inventory-search):not(.health-search),textarea,select:not(.inventory-filter):not(.health-filter),[contenteditable=true]"));
   window.PitCommandPeerInfo=safe(()=>({revision:pitRevision(),editing:editing()}));
   window.PitCommandPeerApplyLive=safe((expected,proposed,background)=>{
     if(background&&editing())fail("Local entry in progress; retry when finished");

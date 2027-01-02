@@ -7,6 +7,8 @@ import {getScoutingDesk,getEventName,setEventName} from "../cards/builtin/eventD
 import {loadNotes} from "../data/pitNotes.js";
 import {config,stateManager,dataSources} from "./context.js";
 import {nativeSettingsAvailable,requestNativeSettings as request} from "./touchSize.js";
+import {selectedTbaCode,normalizeTbaCode,saveTbaCode,saveLocalTbaReadKey,readTbaKeyFile} from "../core/tbaSetup.js";
+import {makeInternetStatus} from "../core/internetStatus.js";
 import {getData} from "./polling.js";
 const KEY="pitCommand.setupWizard.v1";
 const $=id=>document.getElementById(id);
@@ -69,7 +71,7 @@ export function installSetupWizard(){
   function updateClientRestrictions(data){
     if(!data||!Object.hasOwn(data,"mode"))return;
     const managed=data.mode==="spoke";setConduitManaged(managed);
-    for(const id of ["pitCrewRole","eventName","teamNumber","tbaapikey"]){const el=$(id);if(el)el.disabled=managed||(id==="eventName"&&!["all","drive"].includes(loadRole()));}
+    for(const id of ["pitCrewRole","eventName","teamNumber","tbaapikey","tbaEventCode","importTbaKey"]){const el=$(id);if(el)el.disabled=managed||(id==="eventName"&&!["all","drive"].includes(loadRole()));}
     for(const id of ["removeTbaKey","gridImportSchedule","gridImportBackup"]){const el=$(id);if(el)el.disabled=managed;}
     const hint=$("setupRoleHint");if(hint)hint.textContent=managed?"Role and event configuration are assigned by your Junction.":"Configure the Junction and approve each Conduit.";
   }
@@ -121,17 +123,30 @@ export function installSetupWizard(){
     }else if(step===2&&mode==="hub"){
       const team=h("input");team.inputMode="numeric";team.maxLength=6;team.value=String(config.teamNumber);
       const event=h("input");event.maxLength=120;event.value=getEventName();event.placeholder="Competition name";
-      const role=h("select");role.append(new Option("Admin (all roles)","all"),new Option("Drive team","drive"));role.value=loadRole()==="drive"?"drive":"all";
-      content.append(h("p","Set the event here once. The Junction will send it to every approved Conduit."),field("Team number",team),field("Competition event name",event),field("Junction pit role",role));
+      const code=h("input");code.maxLength=30;code.value=selectedTbaCode(getScoutingDesk());code.placeholder="e.g. 2026mibel";
+      const originalName=event.value,originalCode=code.value;event.addEventListener("input",()=>{if(event.value!==originalName&&code.value===originalCode)code.value="";});
+      const role=h("select");role.append(new Option("Admin (all roles)","all"),new Option("Drive Team","drive"));role.value=loadRole()==="drive"?"drive":"all";
+      content.append(h("p","Set the event here once. The Junction will send it to every approved Conduit."),field("Team number",team),field("Competition event name",event),field("TBA event code (optional)",code),field("Junction pit role",role));
       const save=()=>{
         if(!validTeam(team.value)||!event.value.trim()){status("Enter team number and event name.",true);return false;}
+        if(code.value.trim()&&!normalizeTbaCode(code.value)){status("Enter a valid TBA event code.",true);return false;}
         if(!setEventName(event.value)){status("Export a backup and clear the previous event schedule before changing events. Records are unchanged.",true);return false;}
+        if(code.value.trim()&&!saveTbaCode(getScoutingDesk(),code.value)){status("TBA event code conflicts with the existing event or matches.",true);return false;}
+        code.value=selectedTbaCode(getScoutingDesk());
         try{syncTeam(team.value);if(!saveRole(role.value))throw Error("Could not save role.");status("Configuration saved.");return true;}catch(err){status(err.message,true);return false;}
       };
-      const summary=h("p");content.append(btn("Save event",save),summary,btn("Import match schedule (CSV/JSON)",()=>{if(save())request("schedule-import");}),
-       btn("Load TBA event (optional)",()=>{if(!save())return;if(!String(config.tbaapikey||"").trim()){status("Save a TBA read key in Settings first, or import a local file.",true);return;}window.PitCommandImportTba?.();}),
-       btn("Configure optional TBA key",()=>{if(save()){shut(false,true);window.JiggaGridOpenSettings?.("event");}}),
-       btn("Prepare battery roster",()=>{if(!save())return;if(loadRole()!=="all"){if(!confirm("Temporarily use the Admin pit role to enter the battery roster? You can select Drive team again when setup resumes."))return;if(!saveRole("all")){status("Could not select Admin.",true);return;}}shut(false,true);document.querySelector(".pit-notes-tabs")?.scrollIntoView?.({block:"start"});}));
+      const keyFile=h("input");keyFile.type="file";keyFile.accept=".txt,text/plain";keyFile.hidden=true;
+      keyFile.onchange=async()=>{const f=keyFile.files?.[0];keyFile.value="";if(!f)return;try{const key=await readTbaKeyFile(f);if(!dialog||mode!=="hub"||state?.mode==="spoke")return;saveLocalTbaReadKey(config,key);dataSources.updateConfig(config);getData();status("TBA read key imported and saved locally.");}catch(e){status(e.message,true);}};
+      const summary=h("p");content.append(btn("Save event",save),summary,makeInternetStatus(),btn("Import match schedule (CSV/JSON)",()=>{if(save())request("schedule-import");}),
+       btn("Load TBA event (optional)",async()=>{
+         if(!save())return;
+         if(!String(config.tbaapikey||"").trim()){status("Save a TBA read key in Settings first, or import a local file.",true);return;}
+         if(typeof window.PitCommandImportTba!=="function"){status("Event Desk import is unavailable. Close the wizard and reopen Event Desk.",true);return;}
+         const caller=dialog;
+         await window.PitCommandImportTba((text,error)=>{if(dialog===caller)status(text,error);});
+       }),
+       btn("Import TBA read key (.txt)",()=>keyFile.click()),keyFile,btn("Configure optional TBA key",()=>{if(save()){shut(false,true);window.JiggaGridOpenSettings?.("event");}}),
+       btn("Prepare battery roster",()=>{if(!save())return;if(loadRole()!=="all"){if(!confirm("Temporarily use the Admin pit role to enter the battery roster? You can select Drive Team again when setup resumes."))return;if(!saveRole("all")){status("Could not select Admin.",true);return;}}shut(false,true);document.querySelector(".pit-notes-tabs")?.scrollIntoView?.({block:"start"});}));
       const bt=h("div");content.append(bt);
       const next=btn("Start Junction",()=>{
         if(!save())return;

@@ -25,7 +25,7 @@ try{
     let reset=false,lab=true,name="Pit Junction",dimDelay=60,dimDrop=80,dimEnabled=true,mode="hub",peer="",stopped=false,auto=false;
     window.testUnavailableResetVisibility=()=>{lab=false;snapshot();};
     window.testToolbar=(syncState,syncLabel,running=true)=>channel.port1.postMessage(JSON.stringify({kind:"toolbar-status",syncState,syncLabel,mode,running}));
-    function snapshot(extra={}){channel.port1.postMessage(JSON.stringify({kind:"settings-state",labResetAvailable:lab,name,id:"AB12",role:reset?"UNCONFIGURED":"CENTRAL JUNCTION TABLET",status:reset?"Unconfigured":"Pit Junction #AB12 · Drive team · Junction ready · 1/3 approved",syncState:reset||stopped?"idle":"reconnecting",syncLabel:reset?"Sync":mode==="hub"?(stopped?"Start Junction":"1/3 Connected"):"Reconnecting",connectionStatus:reset?"Unconfigured":"Junction ready · 1/3 approved",mode:reset?"":mode,selected:reset?"":peer,permitted:true,dimEnabled,dimDelay,dimDrop,details:"Bluetooth: On\nLast sync: 10:00",running:!reset&&mode==="hub"&&!stopped,manuallyStopped:stopped,auto,peers:[{address:"00:11:22:33:44:55",label:"Mechanical #BC23 · Mechanical",displayName:"Mechanical #BC23",role:"Mechanical",approved:!reset,paired:true,connected:!reset,lastSync:"10:00"}],log:"Heartbeat: 7 s",...extra}));}
+    function snapshot(extra={}){channel.port1.postMessage(JSON.stringify({kind:"settings-state",labResetAvailable:lab,name,id:"AB12",role:reset?"UNCONFIGURED":"CENTRAL JUNCTION TABLET",status:reset?"Unconfigured":"Pit Junction #AB12 · Drive Team · Junction ready · 1/3 approved",syncState:reset||stopped?"idle":"reconnecting",syncLabel:reset?"Sync":mode==="hub"?(stopped?"Start Junction":"1/3 Connected"):"Reconnecting",connectionStatus:reset?"Unconfigured":"Junction ready · 1/3 approved",mode:reset?"":mode,selected:reset?"":peer,permitted:true,dimEnabled,dimDelay,dimDrop,details:"Bluetooth: On\nLast sync: 10:00",running:!reset&&mode==="hub"&&!stopped,manuallyStopped:stopped,auto,peers:[{address:"00:11:22:33:44:55",label:"Mechanical #BC23 · Mechanical",displayName:"Mechanical #BC23",role:"Mechanical",approved:!reset,paired:true,connected:!reset,lastSync:"10:00"}],log:"Heartbeat: 7 s",...extra}));}
     channel.port1.onmessage=e=>{
       window.suiteNativeTest.push(e.data);
       let msg;try{msg=JSON.parse(e.data)}catch{return}
@@ -146,6 +146,13 @@ try{
   await page.locator("#removeTbaKey").click();await page.locator(".settings-confirm").getByRole("button",{name:"Confirm",exact:true}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem("tbaapikey")),"");
   assert.equal(await page.locator("#removeTbaKey").isVisible(),false);
+  await page.locator("#tbaKeyFile").setInputFiles({name:"key.txt",mimeType:"text/plain",buffer:Buffer.from("  fictional-file-key\n")});
+  await page.waitForFunction(()=>localStorage.getItem("tbaapikey")==="fictional-file-key");
+  assert.equal(await page.locator("#tbaapikey").inputValue(),"");
+  await page.locator("#tbaKeyFile").setInputFiles({name:"key.txt",mimeType:"text/plain",buffer:Buffer.from("bad\nsecond")});
+  await page.waitForFunction(()=>document.querySelector("#settingsFeedback").textContent.includes("valid TBA"));
+  assert.equal(await page.evaluate(()=>localStorage.getItem("tbaapikey")),"fictional-file-key");
+
 
   await page.evaluate(()=>window.JiggaGridOpenSettings("advanced"));
   await page.locator("#testMode").check();
@@ -157,7 +164,7 @@ try{
   await page.locator("#pitCrewRole").selectOption("controls");
   await page.locator("#closeSettingsBtn").click();
   await page.waitForFunction(()=>window.suiteNativeTest.includes("crew-role:controls"));
-  assert.equal(await page.locator("#pitCrewRoleBadge").textContent(),"Controls");
+  assert.equal(await page.locator("#pitCrewRoleBadge").textContent(),"Programming");
   assert.equal(await page.locator("#layoutEditorBtn,#cardsBtn,#openAppearanceEditorBtn,#motionEffects").count(),0);
   await page.evaluate(()=>window.JiggaGridOpenSettings("identity"));
   await page.locator("#pitCrewRole").selectOption("drive");

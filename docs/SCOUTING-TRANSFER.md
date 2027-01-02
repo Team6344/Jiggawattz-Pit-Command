@@ -1,6 +1,6 @@
 # Manual confirmed scouting transfer · JiggaScout → JiggaGrid
 
-**JiggaSuite 2027.1.0 | Offline transfer between separate Junctions**
+**JG 2027.1.1 / JS 2027.1.0 | Offline transfer between separate Junctions**
 
 JiggaScout is the owner of confirmed robot observations. JiggaGrid's **Match
 scouting** panel on the Drive Team/Admin Junction displays a local, read-only
@@ -35,7 +35,7 @@ report.
 
 ## Optional public context (online)
 
-- **Refresh TBA:** exact event code and the local read-only key in Grid Settings.
+- **Refresh TBA:** exact event code and the local read-only key in Grid Settings (TXT import or paste).
   This adds published rank/W-L-T, alliance scores and OPR/DPR/CCWM separately.
 - **Refresh Statbotics EPA:** event team estimates via the Team 6238
   [mirror](https://statbotics.popcornpenguins.com/docs/api).

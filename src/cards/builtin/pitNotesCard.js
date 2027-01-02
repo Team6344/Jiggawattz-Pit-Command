@@ -13,7 +13,6 @@ import {
   returnMatchBattery,
   renameBattery,
   BATTERY_STATUSES,
-  isLowStock,
   loadNotes,
   NOTES_EVENT,
   removeItem,
@@ -33,17 +32,19 @@ import { downloadBatteryCsv } from "../../data/batteryCsv.js";
 import { installVoltageInputGuard } from "../../ui/voltageInput.js";
 import { renderEmptyInfo } from "../../ui/emptyState.js";
 
-import { renderFieldPreview, openRobotFullscreen } from "../../ui/crewFullscreen.js";
+import {canViewBatteryHealth} from "../../data/batteryHealth.js";
+import {HEALTH_LABELS,effectiveHealth,healthAllowsCompetition,healthAllowsCharged} from "../../data/batteryHealthRecords.js";
+import {canViewInventory} from "../../data/inventory.js";
+import { renderFieldPreview, openRobotFullscreen, openInventoryFullscreen, openBatteryHealthFullscreen } from "../../ui/crewFullscreen.js";
 export { FOCUS_PART_EVENT } from "../../data/robotParts.js";
 
 const SECTION_META = {
-  tasks: { label: "Robot", title: "Robot Health", icon: "tool", add: "＋ Task", empty: { title: "No robot tasks yet", body: "Tap ＋ Task to log a repair, or select a part in the 3D viewer and add one there." } },
-  batteries: { label: "Batteries", title: "Batteries", icon: "battery", add: "Manage roster", empty: { title: "No batteries registered", body: "Manage roster to enter each battery name once, then select batteries to update their status." } },
-  parts: { label: "Parts", title: "Parts Inventory", icon: "package", add: "＋ Part", empty: { title: "No spare parts tracked", body: "Add parts with a minimum stock level to keep track of low stock." } },
-  checkins: { label: "Programming Changes", title: "Programming Changes", icon: "checklist", add: "＋ Change", empty: { title: "No programming changes", body: "Log code updates, configuration changes and verification tasks here." } },
-  field: {label:"Field",title:"Game field",icon:"target",add:""},
+  tasks: { label: "Mechanical", title: "Mechanical · Robot Health", icon: "tool", add: "", empty: { title: "No repair notes", body: "Match readiness checks are above. A component repair note can still be logged from the 3D model." } },
+  batteries: { label: "Electrical", title: "Electrical · Batteries", icon: "battery", add: "Manage roster", empty: { title: "No batteries registered", body: "Manage roster to enter each battery name once, then select batteries to update their status." } },
+  checkins: { label: "Programming", title: "Programming Changes", icon: "checklist", add: "＋ Change", empty: { title: "No programming changes", body: "Log code updates, configuration changes and verification tasks here." } },
+  field: {label:"Drive Team",title:"Drive Team · Game field",icon:"target",add:""},
 };
-const SHOW_KEYS = { tasks: "showTasks", batteries: "showBatteries", parts: "showParts", checkins: "showCheckins" };
+const SHOW_KEYS = { tasks: "showTasks", batteries: "showBatteries", checkins: "showCheckins" };
 
 const TASK_STATUS_UI = {
   pending: { label: "Pending", cls: "chip-warn" },
@@ -58,19 +59,18 @@ const BATTERY_STATUS_UI = {
 };
 
 export const PIT_NOTES_SETTINGS = {
-  showTasks: { type: "checkbox", label: "Show Robot tasks", default: true },
-  showBatteries: { type: "checkbox", label: "Show Batteries", default: true },
-  showParts: { type: "checkbox", label: "Show Parts", default: true },
-  showCheckins: { type: "checkbox", label: "Show Programming Changes", default: true },
+  showTasks: { type: "checkbox", label: "Show Mechanical", default: true },
+  showBatteries: { type: "checkbox", label: "Show Electrical", default: true },
+  showCheckins: { type: "checkbox", label: "Show Programming", default: true },
   defaultSection: {
     type: "select",
     label: "Open on",
     default: "tasks",
     options: [
-      { value: "tasks", label: "Robot" },
-      { value: "batteries", label: "Batteries" },
-      { value: "parts", label: "Parts" },
-      { value: "checkins", label: "Programming Changes" },
+      { value: "tasks", label: "Mechanical" },
+      { value: "batteries", label: "Electrical" },
+      { value: "checkins", label: "Programming" },
+      { value: "field", label: "Drive Team" },
     ],
   },
   hideCompleted: { type: "checkbox", label: "Hide finished tasks and programming changes", default: false },
@@ -92,11 +92,11 @@ function visibleSections(settings) {
   return shown.length ? shown : ["tasks"];
 }
 
-function chips(map, current) {
+function chips(map, current, disabledValues=[]) {
   return Object.entries(map)
     .map(
       ([value, { label, cls }]) =>
-        `<button type="button" class="pit-chip ${cls}${value === current ? " chip-active" : ""}" data-action="status" data-value="${esc(value)}">${esc(label)}</button>`,
+        `<button type="button" class="pit-chip ${cls}${value === current ? " chip-active" : ""}" data-action="status" data-value="${esc(value)}" ${disabledValues.includes(value)?"disabled":""}>${esc(label)}</button>`,
     )
     .join("");
 }
@@ -125,7 +125,9 @@ const ROW = {
       <div class="pit-status-row">${chips(TASK_STATUS_UI, item.status)}</div>
     </div>`;
   },
-  batteries(item, { active, current, readyIds } = {}) {
+  batteries(item, { active, current, readyIds,notes } = {}) {
+    const health=effectiveHealth(notes,item.id),blocked=!healthAllowsCompetition(notes,item.id);
+    const hasHealth=notes.batteryHealth.some(p=>p.id===item.id)||notes.batteryTests.some(t=>t.batteryId===item.id);
     const inUse=active?.get(item.id);
     const context=batteryReadingContext(item);
     const history=matchBatteryLogs().map(match=>({match,log:normalizeBatteryLog(match.battery)})).filter(entry=>entry.log?.id===item.id);
@@ -135,14 +137,15 @@ const ROW = {
     const canAssign=Boolean(current&&!current.battery&&readyIds?.has(item.id));
     const canReturn=Boolean(inUse);
     const canCorrect=Boolean(context?.log.endVoltage);
-    const stage=Boolean(!current&&!context&&item.status==="ready"&&!item.flagged);
+    const stage=Boolean(!current&&!context&&item.status==="ready"&&!item.flagged&&!blocked);
     const mayStart=canAssign||canCorrect||stage;
     const mayEnd=canReturn||canCorrect;
     const action=canAssign?"assign-match-battery":canReturn?"return-match-battery":"save-readings";
     const actionLabel=canAssign?"Assign to "+current.label:canReturn?"Return to charger":canCorrect?"Correct readings":"Save readings";
     const actionMatch=canAssign?current.id:matchId;
-    const label=inUse?"Match "+inUse.match.label+" · measure ending voltage before charging":
+    const label=inUse?"Match "+inUse.match.label+(inUse.match.finished?" · RETURN REQUIRED: ":" · ")+"measure ending voltage before charging":
       context?"Match "+context.match.label+" · recorded":
+      blocked?HEALTH_LABELS[health]+" · not eligible for competition":
       canAssign?"Ready for "+current.label+" · measure starting voltage":
       item.status==="ready"?"Ready · select and measure for the next match":"Mark Ready once physically charged";
     return `<div class="pit-card${item.flagged ? " flagged" : ""}${canReturn?" battery-in-use":""}" data-id="${esc(item.id)}">
@@ -159,33 +162,12 @@ const ROW = {
             ${canReturn&&current?.id===matchId?'<button type="button" class="desk-button battery-save" data-action="release-match-battery" data-match-id="'+esc(matchId)+'">Release unused battery</button>':""}
           </div>
         </div>
-        ${inUse ? "" : deleteBtn()}
+        ${inUse||hasHealth||history.length ? "" : deleteBtn()}
       </div>
+      <p class="battery-health-tag health-${esc(health)}">${esc(HEALTH_LABELS[health])}</p>
       <p class="desk-message">${esc(label)} · ${!context && item.voltage && !item.nextStartVoltage ? "Last measured "+esc(item.voltage)+" V · " : ""}${inUse ? "In use · " : ""}${batteryUseCount(item.id)} recorded match uses</p>
-      ${inUse ? "" : `<div class="pit-status-row">${chips(BATTERY_STATUS_UI, item.status)}</div>`}
+      ${inUse ? "" : `<div class="pit-status-row">${chips(BATTERY_STATUS_UI,item.status,healthAllowsCharged(notes,item.id)?[]:["ready"])}</div>`}
       ${history.length ? `<details class="battery-history"><summary>Match history (${history.length})</summary><ul>${history.map(({match,log})=>`<li>${esc(match.label)} · ${esc(log.startVoltage)} → ${esc(log.endVoltage||"Pending")} V</li>`).join("")}</ul></details>` : ""}
-    </div>`;
-  },
-  parts(item) {
-    const qty = parseInt(item.quantity, 10) || 0;
-    const min = parseInt(item.minStock, 10) || 0;
-    const low = isLowStock(item);
-    return `<div class="pit-card part-card${low ? " part-card-low" : ""}${item.flagged ? " flagged" : ""}" data-id="${esc(item.id)}">
-      <div class="part-card-top">
-        ${flagBox(item)}
-        <input class="pit-input" data-field="name" placeholder="Part name…" value="${esc(item.name)}">
-        ${deleteBtn()}
-      </div>
-      <div class="part-qty-row">
-        <div class="part-qty-block"><span class="part-qty-num ${low ? "qty-low" : "qty-ok"}">${qty}</span><span class="part-qty-label">have</span></div>
-        <span class="part-divider">/</span>
-        <div class="part-qty-block"><span class="part-qty-num part-qty-min">${min}</span><span class="part-qty-label">min</span></div>
-      </div>
-      ${low ? `<div class="part-low-badge">${icon("warning", 14)} LOW STOCK</div>` : `<div class="part-ok-badge">${icon("check", 14)} OK</div>`}
-      <div class="part-inputs-row">
-        <label class="part-micro-label">Qty<input class="pit-input" data-field="quantity" data-restock type="number" min="0" value="${esc(item.quantity)}"></label>
-        <label class="part-micro-label">Min<input class="pit-input" data-field="minStock" data-restock type="number" min="0" value="${esc(item.minStock)}"></label>
-      </div>
     </div>`;
   },
   checkins(item) {
@@ -254,7 +236,7 @@ function mount(element, sdk, cardId) {
 
   element.innerHTML = `<div class="pit-notes">
     <div class="pit-notes-tabs" role="tablist" data-tabs></div>
-    <div class="pit-header"><span class="pit-title" data-title></span><button type="button" class="pit-add-btn" data-action="robot-model" hidden>3D model</button><button type="button" class="pit-add-btn" data-action="add"></button></div>
+    <div class="pit-header"><span class="pit-title" data-title></span><button type="button" class="pit-add-btn" data-action="robot-model" hidden>3D model</button><button type="button" class="pit-add-btn" data-action="inventory" hidden>Pit Inventory</button><button type="button" class="pit-add-btn" data-action="battery-health" hidden>Battery Health</button><button type="button" class="pit-add-btn" data-action="add"></button></div>
     <section class="pit-match-tasks" data-match-tasks hidden aria-label="Current match tasks"></section>
     <div class="pit-body" data-body></div>
     <datalist id="${listId}"></datalist>
@@ -291,7 +273,7 @@ function mount(element, sdk, cardId) {
     const grid=document.createElement("div");grid.className="pit-match-task-grid";
     for(const task of view.tasks){
       const label=document.createElement("label"),input=document.createElement("input"),text=document.createElement("span");
-      input.type="checkbox";input.className="match-task-checkbox";input.checked=task.checked;input.disabled=!view.matchId;
+      input.type="checkbox";input.className="match-task-checkbox";input.checked=task.checked;input.disabled=!view.matchId||Boolean(task.readOnly);
       input.dataset.taskIndex=String(task.index);text.textContent=task.label;label.append(input,text);grid.append(label);
       input.addEventListener("change",()=>{
         if(!setCurrentMatchTask(view.matchId,task.index,input.checked)){
@@ -326,7 +308,9 @@ function mount(element, sdk, cardId) {
     root.querySelector("[data-title]").textContent = SECTION_META[section].title;
     root.querySelector("[data-action=add]").textContent = SECTION_META[section].add;
     root.querySelector("[data-action=add]").disabled = section==="batteries"&&!canEditBattery(loadRole());
-    root.querySelector("[data-action=add]").hidden=section==="field";
+    root.querySelector("[data-action=add]").hidden=section==="field"||section==="tasks";
+    root.querySelector("[data-action=inventory]").hidden=!canViewInventory();
+    root.querySelector("[data-action=battery-health]").hidden=section!=="batteries"||!canViewBatteryHealth();
     root.querySelector("[data-action=robot-model]").hidden=section!=="tasks"||!["all","mechanical"].includes(loadRole());
 
     root.querySelector("datalist").innerHTML = getRobotParts()
@@ -346,20 +330,22 @@ function mount(element, sdk, cardId) {
       ctx.batteryMatchId=newId;
       ctx.batteryMatchKey=JSON.stringify([current?.id,current?.label,current?.battery,[...active].map(([id,{match,log}])=>[id,match.id,log])]);
       const readyIds = new Set(available.map(b => b.id));
-      const others = notes.batteries.filter(b => !readyIds.has(b.id));
-      const option = b => `<option value="id:${esc(b.id)}">${esc(b.label || "Unnamed battery")} · ${esc(active.has(b.id)?"In use":BATTERY_STATUS_UI[b.status].label)}${b.flagged ? " · Flagged" : ""}</option>`;
+      const roster=notes.batteries.filter(b=>effectiveHealth(notes,b.id)!=="retired"||active.has(b.id));
+      items=items.filter(b=>roster.some(r=>r.id===b.id));
+      const others = roster.filter(b => !readyIds.has(b.id));
+      const option = b => `<option value="id:${esc(b.id)}">${esc(b.label || "Unnamed battery")} · ${esc(active.has(b.id)?"In use":BATTERY_STATUS_UI[b.status].label)}${b.flagged ? " · Flagged" : ""} · ${esc(HEALTH_LABELS[effectiveHealth(notes,b.id)])}</option>`;
       const picker = `<label class="battery-picker"><span>Select battery · ${available.length} available</span><select aria-label="Select battery" data-battery-picker>
-        <option value="all">All batteries (${notes.batteries.length})</option>
+        <option value="all">All active batteries (${roster.length})</option>
         <option value="ready">Available batteries (${available.length})</option>
         <optgroup label="Available — Ready">${available.map(option).join("")}</optgroup>
         <optgroup label="Other batteries">${others.map(option).join("")}</optgroup>
       </select></label><button type="button" class="desk-button" data-action="roster-charged">Mark charged batteries Ready</button>${location.hostname!=="appassets.androidplatform.net"?'<button type="button" class="desk-button" data-action="export-battery-csv">Export battery history (CSV)</button>':""}`;
-      if (ctx.batterySelection.startsWith("id:") && !notes.batteries.some(b => "id:"+b.id === ctx.batterySelection)) ctx.batterySelection = "all";
+      if (ctx.batterySelection.startsWith("id:") && !roster.some(b => "id:"+b.id === ctx.batterySelection)) ctx.batterySelection = "all";
       if (ctx.batterySelection === "ready") items = items.filter(b => readyIds.has(b.id));
       else if (ctx.batterySelection.startsWith("id:")) items = items.filter(b => "id:"+b.id === ctx.batterySelection);
       // Assigned packs always stay visible (even when the Ready filter would
       // otherwise hide them). Pending returns from earlier matches stay visible.
-      const pinned=notes.batteries.filter(b=>active.has(b.id)).sort((a,b)=>Number(b.id===current?.battery?.id)-Number(a.id===current?.battery?.id));
+      const pinned=notes.batteries.filter(b=>active.has(b.id)).sort((a,b)=>Number(active.get(b.id).match.finished)-Number(active.get(a.id).match.finished));
       items=[...pinned,...items.filter(b=>!active.has(b.id))];
       const matchLabel=current?current.battery
         ? "Match "+current.label+" · "+current.battery.label+(current.battery.endVoltage?" · Returned":" · Assigned")
@@ -372,7 +358,7 @@ function mount(element, sdk, cardId) {
         <textarea data-battery-names rows="${rename ? 1 : 4}" aria-label="Battery names" placeholder="Doc Brown&#10;Marty McFly">${rename ? esc(rename.label) : ""}</textarea></label>
         <div class="desk-actions"><button type="button" class="desk-button primary" data-action="save-roster">${rename?"Save name":"Add to roster"}</button><button type="button" class="desk-button" data-action="close-roster">Cancel</button></div>
       </div>` : "";
-      body.innerHTML = '<div class="battery-match-banner" role="status">'+esc(matchLabel)+'</div>'+picker + form + `<p class="desk-message" role="status">${esc(ctx.rosterMessage || (ctx.rosterMode ? "New batteries require a readiness check." : ""))}</p>` + (items.length ? items.map(item => ROW.batteries(item,{active,current,readyIds})).join("") : '<p class="pit-empty">No batteries in this selection.</p>');
+      body.innerHTML = '<div class="battery-match-banner" role="status">'+esc(matchLabel)+'</div>'+picker + form + `<p class="desk-message" role="status">${esc(ctx.rosterMessage || (ctx.rosterMode ? "New batteries require a readiness check." : ""))}</p>` + (items.length ? items.map(item => ROW.batteries(item,{active,current,readyIds,notes})).join("") : '<p class="pit-empty">No batteries in this selection.</p>');
       body.querySelector("[data-battery-picker]").value = ctx.batterySelection;
       if(!canEditBattery(loadRole())){
         body.querySelectorAll("input,textarea,button").forEach(el=>{if(el.dataset.action!=="export-battery-csv")el.disabled=true;});
@@ -388,7 +374,7 @@ function mount(element, sdk, cardId) {
       return;
     }
     const rows = items.map((item) => ROW[section](item, { listId })).join("");
-    body.innerHTML = section === "parts" ? `<div class="parts-grid">${rows}</div>` : rows;
+    body.innerHTML = rows;
   }
 
   function rowOf(target) {
@@ -409,9 +395,11 @@ function mount(element, sdk, cardId) {
       ctx.active = button.dataset.section;
       writeString("pitNotesSection", ctx.active);
       draw();
+    } else if(action==="battery-health"){openBatteryHealthFullscreen();
+    } else if(action==="inventory"){openInventoryFullscreen();
     } else if(action==="robot-model"){openRobotFullscreen();
     } else if (action === "add") {
-      if(section==="field")return;
+      if(section==="field"||section==="tasks")return;
       if (section === "batteries") {
         ctx.rosterMode = {}; ctx.rosterMessage = ""; draw();
         root.querySelector("[data-battery-names]")?.focus();
@@ -504,8 +492,6 @@ function mount(element, sdk, cardId) {
       const part = findRobotPart(typed);
       save(() => updateItem(section, found.id, part ? { partId: part.id, component: part.name } : { partId: null, component: typed }));
       draw();
-    } else if (target.hasAttribute("data-restock")) {
-      draw();
     }
   });
 
@@ -517,12 +503,7 @@ function mount(element, sdk, cardId) {
     const found = rowOf(target);
     if (!roleSections(loadRole()).includes(ctx.active)||!field || !found || target.hasAttribute("data-part-link") || (ctx.active==="batteries"&&!canEditBattery(loadRole()))) return;
     save(() => updateItem(ctx.active, found.id, { [field]: target.value }));
-    if (target.hasAttribute("data-restock")) {
-      // The badge catches up on blur (change), so the field keeps focus while typing.
-      const min = found.row.querySelector('[data-field="minStock"]')?.value;
-      const qty = found.row.querySelector('[data-field="quantity"]')?.value;
-      found.row.classList.toggle("part-card-low", (parseInt(qty, 10) || 0) <= (parseInt(min, 10) || 0));
-    }
+
   });
 
   root.addEventListener("focusout", () => {
@@ -569,7 +550,7 @@ function mount(element, sdk, cardId) {
     const visible=visibleSections(ctx.settings());
     // In particular, a voltage update must not rebuild Drive's field image
     // or Mechanical's CAD view just because the battery records changed.
-    if(!changes.sections.some(section=>visible.includes(section))&&!(changes.event&&ctx.active==="batteries"))return;
+    if(!changes.sections.some(section=>visible.includes(section))&&!(ctx.active==="batteries"&&(changes.event||changes.sections.some(k=>k==="batteryHealth"||k==="batteryTests"))))return;
     const body=root.querySelector("[data-body]"), scroll=body?.scrollTop||0;
     draw();
     if(body)body.scrollTop=scroll;

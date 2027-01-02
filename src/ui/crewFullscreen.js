@@ -4,6 +4,10 @@ import { mountFieldPlanner } from "./fieldPlanner.js";
 import { getFieldImage, DEFAULT_FIELD, saveFieldImage, resetFieldImage } from "../data/fieldImage.js";
 import { loadRole, ROLE_EVENT } from "../core/pitRoles.js";
 import { isJunctionTablet, JUNCTION_ROLE_EVENT } from "../core/junctionTime.js";
+import {mountBatteryHealth} from "./batteryHealthPanel.js";
+import {canViewBatteryHealth} from "../data/batteryHealth.js";
+import {mountInventoryPanel} from "./inventoryPanel.js";
+import {canViewInventory} from "../data/inventory.js";
 import { mountScoutingPanel } from "./scoutingPanel.js";
 import { createRobotViewerCard } from "../cards/builtin/robotViewerCard.js";
 import { setNativeFullscreen } from "../app/touchSize.js";
@@ -42,6 +46,16 @@ export function openScoutingFullscreen({getDesk,config}){
   panel._dispose=mountScoutingPanel(panel,{getDesk,config,canAccess:canViewScouting});
   return true;
 }
+export function openBatteryHealthFullscreen(){
+  if(!canViewBatteryHealth())return false;
+  const {panel}=openPanel("battery-health","Battery Health");
+  panel._dispose=mountBatteryHealth(panel);return true;
+}
+export function openInventoryFullscreen(){
+  if(!canViewInventory())return false;
+  const {panel}=openPanel("inventory","Pit Inventory");
+  panel._dispose=mountInventoryPanel(panel);return true;
+}
 export function openRobotFullscreen(partId){
   if(!canRobot())return false;
   const {panel}=openPanel("robot","3D Robot Viewer");
@@ -56,11 +70,13 @@ export function openRobotFullscreen(partId){
 export function installCrewFullscreen(){
   window.PitCommandCloseFullscreen=closeCrewFullscreen;
   window.addEventListener("keydown",e=>{if(e.key==="Escape"&&active){e.preventDefault();closeCrewFullscreen();}});
-  window.addEventListener(ROLE_EVENT,()=>{if(active&&((active.classList.contains("crew-fullscreen-field")&&!canField())||(active.classList.contains("crew-fullscreen-robot")&&!canRobot())||(active.classList.contains("crew-fullscreen-scouting")&&!canViewScouting())))closeCrewFullscreen();});
+  window.addEventListener(ROLE_EVENT,()=>{if(active&&((active.classList.contains("crew-fullscreen-field")&&!canField())||(active.classList.contains("crew-fullscreen-robot")&&!canRobot())||(active.classList.contains("crew-fullscreen-scouting")&&!canViewScouting())||(active.classList.contains("crew-fullscreen-inventory")&&!canViewInventory())||(active.classList.contains("crew-fullscreen-battery-health")&&!canViewBatteryHealth())))closeCrewFullscreen();});
   window.addEventListener(JUNCTION_ROLE_EVENT,()=>{if(active?.classList.contains("crew-fullscreen-scouting")&&!canViewScouting())closeCrewFullscreen();});
   let prior="";try{prior=sessionStorage.getItem(KEY)||"";}catch{/* private mode */}
   if(prior==="field"&&canField())openFieldFullscreen();
   else if(prior==="robot"&&canRobot())openRobotFullscreen();
+  else if(prior==="inventory"&&canViewInventory())openInventoryFullscreen();
+  else if(prior==="battery-health"&&canViewBatteryHealth())openBatteryHealthFullscreen();
   else remember("");
 }
 export function renderFieldPreview(body){

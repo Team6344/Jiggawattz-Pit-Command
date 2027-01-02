@@ -36,7 +36,7 @@ it("saves the current plan and clears only Drive confirmations/signature; histor
   for(const r of ["mechanical","electrical","controls"])expect(crewRoleSigned(after,r)).toBe(true);
   expect(saveMatchFieldPlan("q1",null,plan()).ok).toBe(false); // stale plan
   expect(saveMatchFieldPlan("q2",null,plan()).ok).toBe(false); // stale match
-  const b=window.PitCommandBackup();expect(b.format).toBe("team6344-pitcommand-v5");
+  const b=window.PitCommandBackup();expect(b.format).toBe("team6344-pitcommand-v7");
   b.event.matches[0].finished=true;expect(window.PitCommandRestore(b)).toBe(true);
   expect(getFieldMatchState().current.id).toBe("q2");
   expect(getFieldMatchState().current.fieldPlan).toBeUndefined();

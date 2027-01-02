@@ -1,5 +1,5 @@
 # Mechanical — quick reference
-**JiggaGrid 2027.1.0 · Team 6344**
+**JiggaGrid 2027.1.1 · Team 6344**
 
 **Your responsibility:** robot mechanical condition, bumpers, correct bumper
 color and guarding. Your signature tells Drive Team your work has been checked.
@@ -10,9 +10,9 @@ color and guarding. Your signature tells Drive Team your work has been checked.
 
 - Confirm the correct match and alliance in Event Desk.
 - Inspect the robot and follow the team's actual mechanical checklist.
-- In the lower Robot/Parts pane check **Bumper Color Checked** and
-  **Guarding Checked** only after physically checking them. The upper indicators
-  **Bumpers and inspection** and **Mechanical inspection** follow automatically.
+- In the Mechanical panel or Event Desk, complete the team’s actual checks
+  (for example bumper color and guarding). Both views show identical tasks
+  and states; checking in either view updates the other.
 - The last assigned check opens an initials prompt. Enter initials/name and tap **Confirm sign-off**. If cancelled, retry using **Sign off Mechanical**.
   Your outline turns green; Drive must still do the final sign-off.
 - If an issue is found after signing, clear the affected check, tell Drive,
@@ -20,11 +20,11 @@ color and guarding. Your signature tells Drive Team your work has been checked.
 
 ## Your tools
 
-Robot: record maintenance tasks. Parts: track needed parts. **3D model** in
-Robot opens the offline CAD viewer. A mentor can load a local GLB model;
-models are stored on each tablet, not sent via Bluetooth. Tap Back to return.
-The two extra per-match checks appear in Robot and Parts; they are the same
-checks, not duplicated work.
+**Mechanical** includes repair notes and the offline **3D model** tool. A mentor
+can load a local GLB model; models are stored on each tablet, not sent via
+Bluetooth. Tap Back to return. Use **Pit Inventory** to record parts used,
+restocked or returned; [inventory guide](PIT-INVENTORY.md). Inventory is
+separate from match readiness.
 
 After each match, inspect for damage and confirm the next match when Drive
 advances. If a signature does not appear at Junction, check recent Bluetooth

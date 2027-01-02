@@ -1796,7 +1796,7 @@ const LIGHT_SCALE = Math.PI;
     const availableParts = new Set(nodeList.map((part) => part.label));
     const notes = loadNotes();
     let changed = false;
-    for (const section of ["tasks", "parts"]) {
+    for (const section of ["tasks"]) {
       for (const note of notes[section]) {
         const partId = legacyPartIds.get(note.partId);
         if (!partId || !availableParts.has(partId)) continue;

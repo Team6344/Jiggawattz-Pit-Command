@@ -17,7 +17,7 @@ public final class PeerRosterTest {
         check(PeerIdentity.name("abc\u202edef").equals("abcdef"));
         check(PeerIdentity.name(String.join("",Collections.nCopies(45,"x"))).length()==40);
         check(PeerIdentity.id("AB12").equals("AB12"));check(PeerIdentity.id("ab12").isEmpty());
-        check(PeerIdentity.role("electrical").equals("Electrical"));check(PeerIdentity.role("bogus").isEmpty());
+        check(PeerIdentity.role("electrical").equals("Electrical"));check(PeerIdentity.role("controls").equals("Programming"));check(PeerIdentity.role("drive").equals("Drive Team"));check(PeerIdentity.role("bogus").isEmpty());
         check(PeerIdentity.display("Bluetooth label","Bench","AB12","mechanical",true).equals("Bench #AB12 · Mechanical"));
         check(PeerIdentity.display("Bluetooth label","","","",false).equals("Bluetooth label · Role unknown"));
         check(PeerIdentity.display("Bluetooth label","Bench","AB12","mechanical",false).endsWith("(last reported)"));

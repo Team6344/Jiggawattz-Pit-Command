@@ -1,15 +1,14 @@
 # JiggaGrid · development and release validation
 
-Current production 2027.1.0 uses the tested 2.1.0 Beta 17 implementation with
-the shared Settings contrast, production promotion of guarded role reset,
-and calendar versioning. [PitBeacon](https://github.com/NateRodAlv/PitBeacon)
+2027.1.1 promotes the Lab Beta 9 implementation with role checklist parity,
+independent battery handoff, Pit Inventory, and Battery Health. [PitBeacon](https://github.com/NateRodAlv/PitBeacon)
 is the upstream project. Preserve GPL-3.0-only and original notices.
 
 ## Build
 
 Follow [README build instructions](../README.md). Manifest and package version
-must match. Calendar release format is year.release.patch, e.g. 2027.1.0; Android
-version code is 20270100 (larger than prior releases). The web header defaults
+must match. Calendar release format is year.release.patch, e.g. 2027.1.1; Android
+version code is 20270110 (larger than prior releases). The web header defaults
 to the package version. Build production without the Lab flag.
 
 Production `org.team6344.pitcommand` and Lab
@@ -33,10 +32,16 @@ Run browser scripts against the final bundled web assets using Playwright and
 Chromium:
 - `tests/settings-native.browser.mjs`: Settings palette, portrait/landscape,
   no overflow, native-port mock, controls/auto-save and guarded reset.
+- `tests/setup-guide.browser.mjs`: actual signed web UI walkthrough from fresh CJ identity to manual simulated paired EC approvals, practice CSV import, roster, individual EC complete and CJ final 3/3.
+- `tests/field-planning-guide.browser.mjs`: current field setup, six station assignments, robot placement/rotation, paths, undo/redo, saved read-only history, local field import/reset.
 - `tests/setupWizard.browser.mjs`: setup on all tablet viewports, explicit
   approval/role assignment, durable configuration readiness, client read-only
   deployment fields and existing deployment.
-- `tests/touch-layout.browser.mjs`: roles, battery, field/3D, touch sizes and layout.
+- `tests/release-screenshots.browser.mjs`: four role dashboards, field planner, no Lab badge.
+- `tests/role-checklists.browser.mjs`, `tests/checklist-parity.browser.mjs`: actual editable checks and parity.
+- `tests/crew-handoff.browser.mjs`: Drive advances with a pending return; Electrical next sign-off gates.
+- `tests/inventory.browser.mjs`: CSV/XLSX, movement and role scoping.
+- `tests/battery-health.browser.mjs`: Beak and match graphs, classification and retirement.
 - `tests/scouting-panel.browser.mjs`: actual imported fixtures including
   corrected/rejected reports, simulated public APIs and stale/offline behavior.
 - `tests/scouting-link.browser.mjs`: removed legacy bridge cannot receive data.
@@ -51,7 +56,7 @@ production launcher. Archive corresponding source with release notes.
 [Coach checklist](SYNC.md) and [training](training/README.md) are authoritative.
 Test fresh install and intended upgrade, actual wizard/permission, one CJ with
 three ECs, approvals, concurrent role edits, rejection, reconnect, stop/resume,
-correct end-reading prerequisites, file picker/USB backup/export, full/role
+independent Drive handoff and next Electrical sign-off, real Beak entry/graphs and pit inventory spreadsheet, file picker/USB backup/export, full/role
 reset on disposable practice app data, dimming, and event-length endurance.
 Keep production and Lab data separate; back up and verify records before any
 reset. The beta's USB transfer and full four-device configuration still require
@@ -59,3 +64,5 @@ physical validation in the event environment. Never claim automated test mocks
 prove physical Bluetooth compatibility. Publishing includes the source,
 licenses, signed package, corresponding screenshots and release notes; do not
 rewrite historical tags.
+
+Regenerate training diagrams with python3 docs/tools/generate_setup_diagrams.py and printable PDFs with python3 docs/tools/generate_release_guides.py. Scripts need Pillow, reportlab and system DejaVu Sans fonts. Capture new guide screenshots against actual extracted APK assets using GRID_SCREENSHOT_ASSETS. No real student/robot data should be used in screenshots.

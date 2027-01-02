@@ -1,9 +1,19 @@
-# Bluetooth Sync · 2027.1.0
+# Bluetooth Sync · 2027.1.1
 
-Central Junction with three approved Conduits. Pair in Android first; app approval and role assignment are explicit. Configured CJ auto-starts and resumes in foreground unless deliberately stopped. New ECs auto-sync by default; explicit OFF persists.
+Manually pair all three ECs directly to the CJ in Android before starting JiggaGrid.
+Then approve one device at a time in the CJ wizard. Finish CJ last after 3/3 ready.
 
-Sync button: gray local/stopped, orange reconnect/current acknowledgment pending, blue syncing, green current, red error. CJ count turns green only when all three connections are confirmed current. Tap count for Connections; Stop/Start Junction deliberately.
+![Communication topology](https://github.com/Team6344/JiggaGrid/blob/main/docs/diagrams/bluetooth-topology.png)
 
-![Settings in portrait](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/main/docs/screenshots/grid-settings-600x960.png)
+Every tablet saves its edits locally. ECs exchange saved changes with the CJ;
+CJ shares updates with other ECs. Distinct records/role sections can merge
+automatically; concurrent differing edits to the same record pause for review.
+No internet or Wi-Fi is needed for normal Grid sync. Imported field pixels,
+CAD, local settings, credentials and the Scout copy do not sync.
 
-Use matching production builds; Lab and production are separate. No cross-app bridge. [Setup, timings and conflicts](https://github.com/Team6344/Jiggawattz-Pit-Command/blob/main/docs/SYNC.md). Full four-device simultaneous RF/endurance remains physical acceptance. Check event rules.
+Gray = stopped/local; orange = reconnecting; blue = syncing; red = error/conflict;
+green = confirmed current. CJ connection count opens Connections, EC Sync requests an exchange.
+Configured CJ auto-starts unless deliberately stopped; newly configured ECs default Auto ON.
+Keep apps foreground, finish editing, and verify the actual matching match and signatures.
+
+[Detailed setup](https://github.com/Team6344/JiggaGrid/blob/main/docs/SYNC.md) · [Conflict Recovery](Conflict-Recovery) · [Troubleshooting](Troubleshooting)
