@@ -46,10 +46,10 @@
     <!-- Stylesheets and Resources -->
     <link rel="icon" href="favicon.png" type="image/png" />
     <meta name="theme-color" content="#1b1464" />
-    <script type="module" crossorigin src="./assets/main-C9fMOQtq.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/viewer-BPiaK6lV.js">
+    <script type="module" crossorigin src="./assets/main-C3mZQscm.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/viewer-C-_Qa-3c.js">
     <link rel="stylesheet" crossorigin href="./assets/viewer-co0e0yaI.css">
-    <link rel="stylesheet" crossorigin href="./assets/main-Df5y0RHD.css">
+    <link rel="stylesheet" crossorigin href="./assets/main-Culcw5xX.css">
   <link rel="manifest" href="./manifest.webmanifest"></head>
   <body>
     <div class="header" id="header">
@@ -135,8 +135,8 @@
               <option value="all">Admin (all roles)</option>
               <option value="mechanical">Mechanical</option>
               <option value="electrical">Electrical</option>
-              <option value="controls">Controls</option>
-              <option value="drive">Drive team (Junction)</option>
+              <option value="controls">Programming</option>
+              <option value="drive">Drive Team (Junction)</option>
             </select>
           </div>
           <p class="settings-description" id="pitCrewRoleDescription"></p>
@@ -182,6 +182,7 @@
         </div>
         <div class="settingsdiv" data-settings-group="event">
           <div class="settings-section-title">Event &amp; public data</div>
+          <p class="internet-status" data-internet-status data-internet-state="unknown">Internet: not verified</p>
           <div class="settings-field">
             <label for="teamNumber">Team number</label>
             <input
@@ -208,10 +209,15 @@
               autocomplete="off"
             />
           </div>
+          <button class="settings-action-button" id="importTbaKey" type="button">Import TBA read key (.txt)</button>
+          <input id="tbaKeyFile" type="file" accept=".txt,text/plain" hidden />
+          <div class="settings-field"><label for="tbaEventCode">TBA event code (optional)</label><input id="tbaEventCode" type="text" maxlength="30" placeholder="e.g. 2026mibel" autocomplete="off" spellcheck="false" /></div>
           <p id="tbaKeyStatus" class="settings-description">No key saved. Stored only on this tablet.</p>
           <button class="settings-action-button settings-action-danger" id="removeTbaKey" type="button" hidden>Remove saved key</button>
           <p class="settings-description">The Blue Alliance: optional event schedule and rankings. Core pit operations work offline.</p>
           <p class="settings-description">Statbotics and FRC Analytics: optional public estimates in Match scouting · no key required.</p>
+          <button class="settings-action-button" id="openRoleChecklists" type="button" hidden>Role checklists</button>
+          <div id="roleChecklistSettings" hidden></div>
         </div>
         <div class="settingsdiv native-settings" data-settings-group="files" hidden><div class="settings-section-title">Files &amp; backup</div><p class="settings-description">Files are saved or selected with Android’s document picker.</p><button id="gridExportBackup" class="settings-action-button" type="button">Export backup</button><button id="gridImportBackup" class="settings-action-button" type="button">Import backup</button><button id="gridExportBattery" class="settings-action-button" type="button">Export battery history (CSV)</button><button id="gridImportSchedule" class="settings-action-button" type="button">Import match schedule</button></div>
         <div class="settingsdiv" data-settings-group="advanced">
