@@ -1,4 +1,4 @@
-# JiggaSuite UI contract · 2027.1.0
+# JiggaSuite UI contract · JG 2027.1.1 / JS 2027.1.0
 
 - One compact app-rendered brand bar: Yale Jiggawattz logo on white, team
   eyebrow, white/orange JiggaApp wordmark; app-specific status, Sync and Settings.

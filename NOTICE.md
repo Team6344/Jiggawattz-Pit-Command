@@ -65,7 +65,7 @@ and its history are preserved and linked above.
 ## Corresponding source and installation
 
 For each public APK, obtain the **matching source archive** and source tag from
-the same [GitHub release](https://github.com/Team6344/Jiggawattz-Pit-Command/releases)
+the same [GitHub release](https://github.com/Team6344/JiggaGrid/releases)
 at no additional cost. Do not rely on a newer development-branch checkout
 to rebuild an older released APK. The source archive includes the unminified
 app code, assets, Android Java sources, manifest, build script, package

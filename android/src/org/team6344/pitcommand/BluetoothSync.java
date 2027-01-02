@@ -311,7 +311,7 @@ final class BluetoothSync {
             boolean allow=data.getBoolean("allow");
             String assigned=data.optString("role","");
             if(allow){
-                if(!validAssignedRole(assigned))return "Choose Mechanical, Electrical or Controls.";
+                if(!validAssignedRole(assigned))return "Choose Mechanical, Electrical or Programming.";
                 Map<String,String> assignments=new HashMap<>();for(String other:approved())assignments.put(other,assignedRole(other));
                 if(!PeerApprovalPolicy.validAssignment(assignments,address,assigned))return "That role is assigned to another approved tablet. Remove its approval first.";
             }

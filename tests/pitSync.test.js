@@ -16,8 +16,9 @@ describe("offline two-way pit sync",()=>{
  it("seeds an empty peer and preserves records, rank and readiness",()=>{
    const data=backup([match("q3"),match("q12","Q12")],{batteries:[battery("b1","Doc Brown")]}, "Test day");
    const [a,b]=peers(data);
-   expect(materializePeer(a)).toEqual(data);
-   expect(materializePeer(b)).toEqual(data);
+   const upgraded={...data,format:"team6344-pitcommand-v7",notes:{...data.notes,inventory:[],stockMoves:[],batteryHealth:[],batteryTests:[]}};
+   expect(materializePeer(a)).toEqual(upgraded);
+   expect(materializePeer(b)).toEqual(upgraded);
    expect(a.records).toEqual(b.records);
  });
  it("merges different offline records and converges in both directions",()=>{

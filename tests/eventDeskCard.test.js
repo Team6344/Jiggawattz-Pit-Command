@@ -1,3 +1,4 @@
+import {updateInternetStatus} from "../src/core/internetStatus.js";
 import { describe, it, expect, vi } from "vitest";
 import { config } from "../config.js";
 import { normalizeDesk, isReady, installBackupApi, matchesFromTba, createEventDeskCard, getEventName, setEventName, setCurrentMatchTask } from "../src/cards/builtin/eventDeskCard.js";
@@ -27,7 +28,7 @@ describe("offline event desk",()=>{
    click("Schedule ▾");expect(el.querySelector(".desk-schedule-panel").hidden).toBe(false);
    click("+ Add match");change(el.querySelector('[aria-label="Match number"]'),"Q9");click("Save");
    expect(el.textContent).toContain("ROBOT NOT READY");
-   [...el.querySelectorAll('input[type="checkbox"]')].forEach(box=>{box.checked=true;box.dispatchEvent(new Event("change",{bubbles:true}));});
+   [...el.querySelectorAll('input[type="checkbox"]:not(:disabled)')].forEach(box=>{box.checked=true;box.dispatchEvent(new Event("change",{bubbles:true}));});
    installBackupApi();const matchId=window.PitCommandBackup().event.matches[0].id;
    for(let i=5;i<11;i++)expect(setCurrentMatchTask(matchId,i,true)).toBe(true);
    change(el.querySelector('[aria-label="Sign-off initials"]'),"MR");click("Sign off");
@@ -55,22 +56,22 @@ it("renders dedicated readiness checkboxes and updates progress and sign-off",()
   createEventDeskCard().render(el);
   const checks=()=>[...el.querySelectorAll(".desk-checks input.desk-checkbox")];
   const change=(input,on)=>{input.checked=on;input.dispatchEvent(new Event("change",{bubbles:true}));};
-  expect(checks()).toHaveLength(5);
-  expect(el.querySelector(".desk-check-count").textContent).toBe("0 / 7 complete");
-  expect(el.querySelector("progress").value).toBe(0);
-  expect(checks().filter(box=>!box.disabled)).toHaveLength(1);
-  checks().filter(box=>!box.disabled).forEach(box=>change(box,true));
+  expect(checks()).toHaveLength(8);
+  expect(el.querySelector(".desk-check-count").textContent).toBe("1 / 8 complete");
   expect(el.querySelector("progress").value).toBe(1);
+  expect(checks().filter(box=>!box.disabled)).toHaveLength(7);
+  checks().filter(box=>!box.disabled).forEach(box=>change(box,true));
+  expect(el.querySelector("progress").value).toBe(8);
   for(let i=5;i<11;i++)expect(setCurrentMatchTask("demo",i,true)).toBe(true);
-  expect(el.querySelector("progress").value).toBe(7);
-  expect(el.querySelector(".desk-check-count").textContent).toBe("7 / 7 complete");
+  expect(el.querySelector("progress").value).toBe(8);
+  expect(el.querySelector(".desk-check-count").textContent).toBe("8 / 8 complete");
   expect(el.querySelector(".desk-status").textContent).toBe("ROBOT NOT READY");
   el.querySelector(".desk-sign input").value="MR";
   el.querySelector(".desk-sign button").click();
   expect(el.querySelector(".desk-status").textContent).toBe("SIGNED OFF · ROBOT READY");
   expect(setCurrentMatchTask("demo",8,false)).toBe(true);
   expect(el.querySelector(".desk-status").textContent).toBe("ROBOT NOT READY");
-  expect(el.querySelector(".desk-check-count").textContent).toBe("6 / 7 complete");
+  expect(el.querySelector(".desk-check-count").textContent).toBe("7 / 8 complete");
   expect(el.querySelector(".desk-sign input").value).toBe("");
   el.remove();
 });
@@ -195,21 +196,42 @@ describe("release schedule preflight",()=>{
    click("Load TBA event");
    await vi.waitFor(()=>expect(document.querySelector(".event-desk")?.textContent).not.toContain("Downloading event schedule"));
  }
+ it("reports offline, unverified network, authentication and network failure without changing records",async()=>{
+   const {el,raw}=mount([]);
+   const key=config.tbaapikey;config.tbaapikey="synthetic-key";
+   localStorage.setItem(KEY,JSON.stringify({name:"2026mibel",matches:[]}));
+   const fetchMock=vi.spyOn(globalThis,"fetch");
+   const notify=vi.fn(),original=raw();
+   try{
+    updateInternetStatus("offline");
+    await window.PitCommandImportTba(notify);
+    expect(fetchMock).not.toHaveBeenCalled();expect(raw()).toBe(original);
+    expect(el.querySelector(".desk-message[role=status]").textContent).toContain("No internet connection");
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("No internet connection"),true);
+    updateInternetStatus("unvalidated");fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));await window.PitCommandImportTba(notify);
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("not verified internet access"),true);
+    expect(fetchMock).toHaveBeenCalled();
+    updateInternetStatus("online");fetchMock.mockResolvedValue({ok:false,status:403});
+    await window.PitCommandImportTba(notify);expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("HTTP 403"),true);
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));await window.PitCommandImportTba(notify);
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("DNS"),true);expect(raw()).toBe(original);
+   }finally{updateInternetStatus("unknown");fetchMock.mockRestore();config.tbaapikey=key;el.remove();}
+ });
  it("preflights TBA collisions and capacity; repeated exact API match IDs are idempotent",async()=>{
    const {el,click,read,raw}=mount([{id:"2027test_qm1",label:"Q1"},...many(248).slice(1)]);
    const prompt=vi.spyOn(window,"prompt").mockReturnValue("2027test");
    const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
    const key=config.tbaapikey;config.tbaapikey="test-key";
    let matches=[tbaMatch(1,"2027other"),tbaMatch(250)];
-   const fetchMock=vi.spyOn(globalThis,"fetch").mockImplementation(async url=>({ok:true,json:async()=>String(url).endsWith("/matches/simple")?matches:{name:"New event"}}));
+   const fetchMock=vi.spyOn(globalThis,"fetch").mockImplementation(async url=>({ok:true,json:async()=>String(url).endsWith("/matches/simple")?matches:{name:"New event",key:"2027test"}}));
    try{
      const original=raw();
-     await loadTba(click);expect(raw()).toBe(original);expect(el.textContent).toContain("Duplicate match");
+     await loadTba(click);expect(raw()).toBe(original);expect(el.textContent).toContain("different event");
      matches=[tbaMatch(249),tbaMatch(250),tbaMatch(251)];
      await loadTba(click);expect(raw()).toBe(original);expect(el.textContent).toContain("limit is 250");
      expect(confirm).not.toHaveBeenCalled();
      matches=[tbaMatch(1),tbaMatch(249),tbaMatch(250)];
-     await loadTba(click);expect(read().matches).toHaveLength(250);expect(read().name).toBe("New event");
+     await loadTba(click);expect(read().matches).toHaveLength(250);expect(read().name).toBe("Original event");expect(prompt).not.toHaveBeenCalled();
      const saved=raw();
      await loadTba(click);expect(raw()).toBe(saved);expect(el.textContent).toContain("No new matches");
      expect(confirm).toHaveBeenCalledTimes(1);

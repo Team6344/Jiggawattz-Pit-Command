@@ -17,7 +17,7 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   const field=(label,value)=>{const input=el.querySelector(`[aria-label="${label}"]`);input.value=value;input.dispatchEvent(new Event("input",{bubbles:true}));};
   const [doc,marty]=loadNotes().batteries;
   expect(el.querySelector('.desk-readiness select[aria-label="Match battery"]')).toBeNull();
-  expect(el.querySelector(".desk-battery-summary").textContent).toContain("Assign in Batteries");
+  expect(el.querySelector(".desk-battery-summary").textContent).toContain("Assign in Electrical");
   const roster=document.createElement("div");document.body.append(roster);
   localStorage.setItem("pitNotesSection","batteries");
   createPitNotesCard().render(roster,{}, {getCardSettings:()=>({})});
@@ -44,7 +44,7 @@ it("runs a full battery cycle using the rendered Event Desk, stores real measure
   }finally{confirmRelease.mockRestore();}
   expect(outstandingBatteryAssignments().has(doc.id)).toBe(true);
   expect(availableBatteries().map(b=>b.id)).toEqual([marty.id]);
-  for(const check of el.querySelectorAll(".desk-checkbox")){check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
+  for(const check of el.querySelectorAll(".desk-checkbox:not(:disabled)")){check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
   for(let i=5;i<11;i++)expect(setCurrentMatchTask("q1",i,true)).toBe(true);
   field("Sign-off initials","MR");click("Sign off");expect(el.querySelector(".desk-status").textContent).toContain("SIGNED OFF");
   expect(row().querySelector("[data-start-voltage]").value).toBe("12.80");

@@ -15,7 +15,7 @@ final class PeerIdentity {
     static String id(String value){return value!=null&&value.matches("[A-Z0-9]{4}")?value:"";}
     static String role(String value){
         if(value==null)return "";
-        switch(value){case "all":return "Admin";case "mechanical":return "Mechanical";case "electrical":return "Electrical";case "controls":return "Controls";case "drive":return "Drive team";default:return "";}
+        switch(value){case "all":return "Admin";case "mechanical":return "Mechanical";case "electrical":return "Electrical";case "controls":return "Programming";case "drive":return "Drive Team";default:return "";}
     }
     static String display(String fallback,String name,String id,String role,boolean connected){
         String result=(name(name).isEmpty()?fallback:name(name))+(id(id).isEmpty()?"":" #"+id(id));

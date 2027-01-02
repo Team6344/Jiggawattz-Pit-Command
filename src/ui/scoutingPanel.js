@@ -1,3 +1,4 @@
+import {makeInternetStatus} from "../core/internetStatus.js";
 // SPDX-License-Identifier: GPL-3.0-only. Yale Jiggawattz / Team 6344.
 import {
   SCOUT_MAX_BYTES, scoutingEventCode, parseScoutingText, saveScoutingSnapshot,
@@ -205,7 +206,7 @@ export function mountScoutingPanel(panel, { getDesk, config, canAccess }) {
     const freshness = scoutingFreshness(visible);
     const teams = scheduledScoutingTeams(match, config.teamNumber);
     if (selected && !teams.some(team => team.teamNumber === selected)) { selected = null; limit = 12; }
-    const controls = el("div", "scout-controls");
+    const controls = el("div", "scout-controls");controls.append(makeInternetStatus());
     const file = el("input");
     file.type = "file";
     file.accept = SCOUT_FILE_MIME + ",application/json,.json";

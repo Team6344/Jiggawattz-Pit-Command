@@ -26,7 +26,9 @@ import { OPEN_SETTINGS_EVENT } from "../ui/emptyState.js";
 import { updateNextMatchBanner } from "./nextMatchBanner.js";
 import { loadOrientation, setPortraitMode } from "./orientation.js";
 import { loadTouchSize, saveTouchSize, nativeSettingsAvailable, requestNativeSettings } from "./touchSize.js";
-import { getEventName, setEventName } from "../cards/builtin/eventDeskCard.js";
+import { getEventName, setEventName, getScoutingDesk } from "../cards/builtin/eventDeskCard.js";
+import {paintInternetStatus} from "../core/internetStatus.js";
+import {selectedTbaCode,saveTbaCode,saveLocalTbaReadKey,readTbaKeyFile} from "../core/tbaSetup.js";
 import { clearApplicationData } from "../core/resetApplication.js";
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +63,8 @@ function loadEventNameField() {
   field.value=getEventName();
   field.disabled=isConduitManaged()||!canManageMatch(loadRole());
   field.dataset.savedName=field.value;
+  $("tbaEventCode").value=selectedTbaCode(getScoutingDesk());
+  $("tbaEventCode").disabled=isConduitManaged()||!canManageMatch(loadRole());
 }
 
 // Never populate the form with a stored credential. Blank means unchanged;
@@ -70,6 +74,7 @@ function renderTbaKey(){
   field.value="";field.placeholder=saved?"Key saved — leave blank to keep":"Optional TBA key";
   $("tbaKeyStatus").textContent=saved?"Key saved on this tablet only. Replace by entering a new key.":"No key saved. Stored only on this tablet.";
   $("removeTbaKey").hidden=!saved;
+  $("importTbaKey").disabled=isConduitManaged();
 }
 export function loadSettings() {
   loadEventNameField();
@@ -159,7 +164,7 @@ function persistSetting(key,value) {
 function refreshData(){dataSources.updateConfig(config);getData();}
 function saveField(id){
   const field=$(id);
-  if(!field||field.disabled||isConduitManaged()&&["pitCrewRole","eventName","teamNumber","tbaapikey"].includes(id))return;
+  if(!field||field.disabled||isConduitManaged()&&["pitCrewRole","eventName","teamNumber","tbaapikey","tbaEventCode"].includes(id))return;
   const old=config[id];let value=field.type==="checkbox"?field.checked:field.value;
   const done=()=>feedback("Saved.");
   switch(id){
@@ -177,11 +182,14 @@ function saveField(id){
       if(!persistSetting(id,value))return;
       if(old!==value)markPitRevision("teamNumber");
       field.value=value;stateManager.update({teamNumber:Number(value)});refreshData();done();return;
+    case "tbaEventCode":
+      if(!canManageMatch(loadRole())||!saveTbaCode(getScoutingDesk(),value)){feedback("Enter a valid event code matching the current event. Existing matches are protected.",true);loadEventNameField();return;}
+      loadEventNameField();done();return;
     case "tbaapikey":
+      if(isConduitManaged())return;
       value=value.trim();
       if(!value){renderTbaKey();return;}
-      if(value.length>512||!field.checkValidity()){feedback("Enter a valid TBA read key.",true);return;}
-      if(!persistSetting(id,value))return;
+      try{saveLocalTbaReadKey(config,value);}catch(e){feedback(e.message,true);return;}
       renderTbaKey();refreshData();done();return;
     case "touchSize":
       // Verify storage rather than displaying a misleading saved status.
@@ -219,6 +227,7 @@ function saveField(id){
   dataSources.updateConfig(config);done();
 }
 
+import {setupChecklistEditor} from "./checklistSettings.js";
 import { setupNativeSettings } from "./nativeSettings.js";
 
 export function setupSettingsListeners() {
@@ -235,7 +244,14 @@ export function setupSettingsListeners() {
   });
 
   const native = setupNativeSettings(panel);
+  setupChecklistEditor();
   window.addEventListener(ROLE_EVENT,()=>{loadRoleField();loadEventNameField();if(isConduitManaged()){$("pitCrewRole").disabled=true;$("eventName").disabled=true;}});
+  $("importTbaKey").addEventListener("click",()=>{if(!isConduitManaged())$("tbaKeyFile").click();});
+  $("tbaKeyFile").addEventListener("change",async()=>{
+    const field=$("tbaKeyFile"),file=field.files?.[0];field.value="";
+    if(!file||isConduitManaged())return;
+    try{const key=await readTbaKeyFile(file);if(isConduitManaged())return;saveLocalTbaReadKey(config,key);renderTbaKey();refreshData();feedback("TBA read key imported and saved locally.");}catch(e){feedback(e.message,true);}
+  });
   $("removeTbaKey").addEventListener("click",()=>{
     if(isConduitManaged())return;
     native.confirmAction("Remove the saved TBA read key from this tablet? Offline pit data and cached public results remain.",()=>{
@@ -246,10 +262,12 @@ export function setupSettingsListeners() {
 
   function closePanel(){
     panel.style.display="none";
+    if($("roleChecklistSettings"))$("roleChecklistSettings").hidden=true;
     resetConfirmation();
     native.close();
   }
   function openPanel(group) {
+    paintInternetStatus(panel);
     if(panel.style.display!=="flex"){
       $("touchSize").value = loadTouchSize();
       loadEventNameField();
@@ -273,7 +291,7 @@ export function setupSettingsListeners() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && panel.style.display === "flex" && !document.querySelector(".active")) closePanel();
   });
-  for(const id of ["pitCrewRole","eventName","teamNumber","tbaapikey","touchSize","portraitMode","testMode","testDate","matchAlertThreshold","noteAlarmToggle","noteAlarmSound","matchAlarmToggle","matchAlarmSound","showNextMatchBanner","showCardStatusDots"]){
+  for(const id of ["pitCrewRole","eventName","teamNumber","tbaapikey","tbaEventCode","touchSize","portraitMode","testMode","testDate","matchAlertThreshold","noteAlarmToggle","noteAlarmSound","matchAlarmToggle","matchAlarmSound","showNextMatchBanner","showCardStatusDots"]){
     $(id)?.addEventListener("change",()=>saveField(id));
   }
   window.addEventListener(OPEN_SETTINGS_EVENT, () => openPanel("event"));

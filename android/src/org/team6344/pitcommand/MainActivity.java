@@ -36,9 +36,11 @@ import org.json.*;
 public class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String ROOT="https://"+HOST+"/app/";
-    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104, CONNECTION_EXPORT=105, SCOUT_PICK=106;
+    private static final int EXPORT=100, IMPORT=101, PICK=102, BATTERY_EXPORT=103, SCHEDULE_PICK=104, CONNECTION_EXPORT=105, SCOUT_PICK=106, INVENTORY_PICK=107, INVENTORY_EXPORT=108, BATTERY_HEALTH_EXPORT=109;
+    private static final int MAX_INVENTORY_FILE=2*1024*1024;
     private static final int MAX_FILE=8*1024*1024;
     private WebView web;
+    private InternetMonitor internet;
     private LinearLayout bar,base;
     private GridLayout toolbar;
     private Button[] toolbarButtons;
@@ -56,6 +58,14 @@ public class MainActivity extends Activity {
     private boolean foreground,dimmed,wakeGesture,touchActive;
     private float restoreBrightness=WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
 
+    // Report Android's existing validation result, not Bluetooth state or a new probe.
+    private void publishInternetStatus(){
+        if(!foreground||internet==null||web==null)return;
+        String url=web.getUrl();
+        if(!ROOT.equals(url)&&!(ROOT+"index.html").equals(url))return;
+        String state=internet.state();
+        web.evaluateJavascript("window.JiggaInternetNativeState="+JSONObject.quote(state)+";if(window.JiggaInternetStatus)window.JiggaInternetStatus(window.JiggaInternetNativeState);",null);
+    }
     private boolean dimEnabled(){return dimPrefs!=null&&dimPrefs.getBoolean("enabled",IdleDimming.DEFAULT_ENABLED);}
     private void resetIdle(){
         idleHandler.removeCallbacks(idleAction);
@@ -106,6 +116,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        internet=new InternetMonitor(this,this::publishInternetStatus);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         dimPrefs=getSharedPreferences("idle_dimming",MODE_PRIVATE);
         base=new LinearLayout(this); base.setOrientation(LinearLayout.VERTICAL);
@@ -148,6 +159,7 @@ public class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){settingsVisible=false;integratedToolbar=false;updateBarVisibility();if(touchSizePort!=null){touchSizePort.close();touchSizePort=null;}if(bluetoothSync!=null)bluetoothSync.documentLoading();setRoleBorder("idle");}
             @Override public void onPageFinished(WebView view,String url) {
                 sendNativeLayout();
+                publishInternetStatus();
                 connectTouchSize(url);
                 if(url.startsWith(ROOT)&&bluetoothSync!=null)bluetoothSync.publishClock();
             }
@@ -183,6 +195,9 @@ public class MainActivity extends Activity {
                     callback.onReceiveValue(null);
                     chooseScoutingFile();
                     return true;
+                }
+                if(isInventoryChooser(params.getAcceptTypes())){
+                    callback.onReceiveValue(null);chooseInventoryFile();return true;
                 }
                 if(isScheduleChooser(params.getAcceptTypes())){
                     // The system may classify a CSV as text/plain, octet-stream,
@@ -366,6 +381,8 @@ public class MainActivity extends Activity {
             if("sync-now".equals(action)){if(foreground&&bluetoothSync!=null)bluetoothSync.open();return;}
             if("visible".equals(action)){settingsVisible=data.getBoolean("value");return;}
             if("state".equals(action)){publishNativeSettings("");return;}
+            if("battery-health-export".equals(action)){if(foreground&&settingsDocument(web.getUrl()))exportBatteryHealth();return;}
+            if("inventory-export".equals(action)){if(foreground&&settingsDocument(web.getUrl()))exportInventory(data.optString("mode","stock"));return;}
             if("scout-start".equals(action)||"scout-stop".equals(action)){publishNativeSettings("Live Scout connection is unavailable. Import a Scout JSON file instead.");return;}
             if(!foreground||!settingsVisible){if(requestId>=0)publishNativeSettings("Reopen Settings to save.",requestId,false);return;}
             if("reset-lab".equals(action)){resetLabTablet(data.optString("confirmation",""));return;}
@@ -550,6 +567,85 @@ public class MainActivity extends Activity {
             else toast("Scout import canceled; retry from Match scouting");
         });
     }
+    private static boolean isInventoryChooser(String[] types){
+        if(types!=null)for(String type:types){
+            String t=type==null?"":type.toLowerCase(java.util.Locale.ROOT);
+            if(t.contains("application/vnd.team6344.inventory+spreadsheet")||t.contains("xlsx")||t.contains("spreadsheetml.sheet"))return true;
+        }
+        return false;
+    }
+    private void chooseInventoryFile(){
+        try{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(i,INVENTORY_PICK);
+        }catch(Exception e){toast("Could not open inventory spreadsheet picker");}
+    }
+    private void readInventoryFile(Uri uri){
+        // Only the explicitly selected content URI; do not enable broad WebView access.
+        new Thread(()->{
+            try{
+                if(!"content".equals(uri.getScheme()))throw new IOException();
+                String name=null;
+                try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
+                }
+                if(name==null||name.length()>200||!name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(csv|xlsx)$"))throw new IOException();
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                try(InputStream in=getContentResolver().openInputStream(uri)){
+                    if(in==null)throw new IOException();byte[] buffer=new byte[8192];int n;
+                    while((n=in.read(buffer))!=-1){if(bytes.size()+n>MAX_INVENTORY_FILE){runOnUiThread(()->toast("Inventory spreadsheet exceeds 2 MiB"));return;}bytes.write(buffer,0,n);}
+                }
+                if(bytes.size()==0)throw new IOException();
+                final byte[] payload=bytes.toByteArray();final String filename=name;
+                runOnUiThread(()->deliverInventoryFile(filename,payload));
+            }catch(Exception e){runOnUiThread(()->toast("Could not read the selected CSV or Excel spreadsheet"));}
+        },"inventory-file-reader").start();
+    }
+    private void deliverInventoryFile(String name,byte[] data){
+        if(isFinishing()||isDestroyed()||web==null||!settingsDocument(web.getUrl()))return;
+        final String id=java.util.UUID.randomUUID().toString();
+        final String call="window.PitCommandInventoryFileTransfer&&window.PitCommandInventoryFileTransfer(";
+        web.evaluateJavascript(call+"\"start\","+JSONObject.quote(id)+","+JSONObject.quote(name)+","+data.length+")",result->{
+            if(!"true".equals(result)){toast("Open Pit Inventory as Admin on the Junction");return;}deliverInventoryChunk(id,data,0);
+        });
+    }
+    private void deliverInventoryChunk(String id,byte[] data,int offset){
+        if(isFinishing()||isDestroyed()||web==null||!settingsDocument(web.getUrl()))return;
+        final String call="window.PitCommandInventoryFileTransfer&&window.PitCommandInventoryFileTransfer(";
+        if(offset==data.length){
+            web.evaluateJavascript(call+"\"finish\","+JSONObject.quote(id)+")",result->{if(!"true".equals(result))toast("Inventory import canceled; reopen Pit Inventory");});return;
+        }
+        final int count=Math.min(48*1024,data.length-offset);
+        String chunk=android.util.Base64.encodeToString(data,offset,count,android.util.Base64.NO_WRAP);
+        web.evaluateJavascript(call+"\"chunk\","+JSONObject.quote(id)+","+JSONObject.quote(chunk)+","+offset+")",result->{
+            if("true".equals(result))deliverInventoryChunk(id,data,offset+count);else toast("Inventory import canceled; retry from Pit Inventory");
+        });
+    }
+    private void exportBatteryHealth(){
+        web.evaluateJavascript("window.PitCommandBatteryHealthCsv ? window.PitCommandBatteryHealthCsv() : null",value->{
+            try{
+                Object parsed=new JSONTokener(value).nextValue();
+                if(!(parsed instanceof String)||((String)parsed).isEmpty())throw new IOException();
+                pendingExport=(String)parsed;
+                if(pendingExport.getBytes(StandardCharsets.UTF_8).length>MAX_FILE)throw new IOException();
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");
+                i.putExtra(Intent.EXTRA_TITLE,"jiggagrid-battery-health.csv");startActivityForResult(i,BATTERY_HEALTH_EXPORT);
+            }catch(Exception e){pendingExport=null;toast("Could not prepare battery health CSV");}
+        });
+    }
+    private void exportInventory(String mode){
+        if(!"stock".equals(mode)&&!"history".equals(mode))return;
+        web.evaluateJavascript("window.PitCommandInventoryCsv ? window.PitCommandInventoryCsv("+JSONObject.quote(mode)+") : null",value->{
+            try{
+                Object parsed=new JSONTokener(value).nextValue();
+                if(!(parsed instanceof String)||((String)parsed).isEmpty())throw new IOException();
+                pendingExport=(String)parsed;
+                if(pendingExport.getBytes(StandardCharsets.UTF_8).length>MAX_FILE)throw new IOException();
+                Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("text/csv");
+                i.putExtra(Intent.EXTRA_TITLE,"jiggagrid-inventory-"+mode+".csv");startActivityForResult(i,INVENTORY_EXPORT);
+            }catch(Exception e){pendingExport=null;toast("Could not prepare inventory CSV");}
+        });
+    }
     private static boolean isScheduleChooser(String[] acceptTypes){
         if(acceptTypes!=null)for(String type:acceptTypes){
             if(type!=null&&type.toLowerCase(java.util.Locale.ROOT).contains("csv"))return true;
@@ -601,6 +697,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==SCOUT_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)readScoutingFile(data.getData());return;}
+        if(request==INVENTORY_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)readInventoryFile(data.getData());return;}
         if(request==SCHEDULE_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)readSchedule(data.getData());return;}
         if(request==PICK && chooser!=null){
             Uri[] selected=null;
@@ -613,8 +710,8 @@ public class MainActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null){pendingExport=null;return;}
         Uri uri=data.getData();
         try{
-            if((request==EXPORT||request==BATTERY_EXPORT||request==CONNECTION_EXPORT) && pendingExport!=null){
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==CONNECTION_EXPORT?"Connection test CSV saved":request==BATTERY_EXPORT?"Battery history CSV saved":"Backup saved");
+            if((request==EXPORT||request==BATTERY_EXPORT||request==CONNECTION_EXPORT||request==INVENTORY_EXPORT||request==BATTERY_HEALTH_EXPORT) && pendingExport!=null){
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));} pendingExport=null;toast(request==CONNECTION_EXPORT?"Connection test CSV saved":request==BATTERY_EXPORT?"Battery history CSV saved":request==INVENTORY_EXPORT?"Inventory CSV saved":request==BATTERY_HEALTH_EXPORT?"Battery health CSV saved":"Backup saved");
             } else if(request==IMPORT) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(bytes.size()+n>MAX_FILE)throw new IOException("Backup too large");bytes.write(buf,0,n);}}
@@ -622,14 +719,14 @@ public class MainActivity extends Activity {
                 new JSONObject(json); // validate before invoking the app, and quote as a JS string
                 web.evaluateJavascript("window.PitCommandRestore ? window.PitCommandRestore(JSON.parse("+JSONObject.quote(json)+")) : false", response->{if("true".equals(response)){toast("Backup restored");web.reload();}else toast("Invalid or incompatible backup");});
             }
-        } catch(Exception e){pendingExport=null;toast(request==CONNECTION_EXPORT?"Could not save connection log":request==BATTERY_EXPORT?"Could not save battery history CSV":"Could not read or write backup");}
+        } catch(Exception e){pendingExport=null;toast(request==CONNECTION_EXPORT?"Could not save connection log":request==BATTERY_EXPORT?"Could not save battery history CSV":request==INVENTORY_EXPORT?"Could not save inventory CSV":request==BATTERY_HEALTH_EXPORT?"Could not save battery health CSV":"Could not read or write backup");}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==BluetoothSync.REQUEST&&bluetoothSync!=null)bluetoothSync.permissionResult();
     }
-    @Override protected void onResume(){super.onResume();if(resettingLabTablet)return;foreground=true;resetIdle();if(bluetoothSync!=null)bluetoothSync.resume();}
-    @Override protected void onPause(){foreground=false;idleHandler.removeCallbacks(idleAction);restoreWindow();touchActive=false;wakeGesture=false;if(bluetoothSync!=null)bluetoothSync.pause();super.onPause();}
+    @Override protected void onResume(){super.onResume();if(resettingLabTablet)return;foreground=true;if(internet!=null)internet.start();publishInternetStatus();resetIdle();if(bluetoothSync!=null)bluetoothSync.resume();}
+    @Override protected void onPause(){foreground=false;if(internet!=null)internet.stop();idleHandler.removeCallbacks(idleAction);restoreWindow();touchActive=false;wakeGesture=false;if(bluetoothSync!=null)bluetoothSync.pause();super.onPause();}
     @Override protected void onStop(){super.onStop();}
-    @Override protected void onDestroy(){idleHandler.removeCallbacks(idleAction);if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(internet!=null)internet.stop();idleHandler.removeCallbacks(idleAction);if(bluetoothSync!=null)bluetoothSync.cancel();if(chooser!=null)chooser.onReceiveValue(null); if(touchSizePort!=null)touchSizePort.close();if(web!=null)web.destroy();super.onDestroy();}
 }

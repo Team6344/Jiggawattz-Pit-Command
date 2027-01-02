@@ -1,4 +1,4 @@
-# JiggaSuite 2027.1.0 · Shared settings conventions
+# JiggaSuite · Shared settings conventions (JG 2027.1.1 / JS 2027.1.0)
 
 Shared shell blue-grey #232b46, title #27334f, section cards #1b2237 and
 boundary #52617f. Persistent title and Close action distinguish Settings
@@ -10,8 +10,8 @@ narrow widths. Keep existing navy/orange brand and touch sizes.
 | Tablet identity & role | saved name, setup wizard | CJ/EC and assigned pit role |
 | Connections | modes, peers, explicit approval, auto-sync/status | three Conduits, CJ diagnostic log |
 | Display | adjustable touch size and idle dimming | card status and orientation |
-| Event & public data | event, local optional TBA key | team number, schedule |
-| Files & backup | export/import backup | battery CSV, schedule import |
+| Event & public data | event, local optional TBA key | team number, schedule, local TXT key import, Internet status, role checklists |
+| Files & backup | export/import backup | battery CSV, schedule import; separate Battery Health and Pit Inventory exports |
 | Advanced | typed full app reset | test date |
 | About & licenses | local license notices | PitBeacon attribution |
 | Additional Grid groups | | Alerts, Offline readiness |

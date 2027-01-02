@@ -10,11 +10,22 @@ const complete=(m,r,name)=>{if(r==="electrical"&&!m.battery)m.battery={id:"b1",l
 describe("role workflow",()=>{
  beforeEach(()=>localStorage.clear());
  it("limits the tools for each crew role, including field and programming changes",()=>{
-   expect(roleSections("mechanical")).toEqual(["tasks","parts"]);
+   expect(roleSections("mechanical")).toEqual(["tasks"]);
    expect(roleSections("controls")).toEqual(["checkins"]);
    expect(roleSections("electrical")).toEqual(["batteries"]);
    expect(roleSections("drive")).toEqual(["field"]);
-   expect(roleSections("all")).toEqual(["tasks","batteries","parts","checkins","field"]);
+   expect(roleSections("all")).toEqual(["tasks","batteries","checkins","field"]);
+ });
+ it("uses Programming and Drive Team labels without changing persistent role identifiers",()=>{
+   expect(ROLES.controls.label).toBe("Programming");
+   expect(ROLES.drive.label).toBe("Drive Team");
+   expect(saveRole("controls")).toBe(true);expect(loadRole()).toBe("controls");
+   expect(localStorage.getItem("pitCrewRole")).toBe("controls");
+   const m=match();
+   const result=complete(m,"controls","PG");
+   expect(result.ok).toBe(true);expect(result.message).toBe("Programming signed off.");
+   expect(crewRoleSigned(m,"controls")).toBe(true);
+   expect(m.crew.controls.by).toBe("PG");
  });
  it("saves local tablet role; electrical owns battery inputs",()=>{
    expect(loadRole()).toBe("all");expect(saveRole("electrical")).toBe(true);

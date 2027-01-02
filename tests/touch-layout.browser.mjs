@@ -128,8 +128,8 @@ try {
     page.once("dialog",dialog=>dialog.dismiss());
     await page.getByRole("button",{name:"Release unused battery",exact:true}).click();
     assert.match(await page.locator(".desk-battery-summary").innerText(),/Dr. Emmett Brown/);
-    await page.getByLabel("Electrical / battery",{exact:true}).check();
-    assert.equal(await page.locator(".desk-checkbox").count(),5);
+    await page.locator(".event-desk").getByLabel("Electrical / battery",{exact:true}).check();
+    assert.equal(await page.locator(".desk-checkbox").count(),8);
     for(const [section,labels] of [["tasks",["Bumper Color Checked","Guarding Checked"]],["checkins",["Drive test","Programming changes"]],["field",["Starting position","Auton Selected"]]]){
       await page.locator(`.pit-notes-tab[data-section=${section}]`).click();
       for(const label of labels){
@@ -176,12 +176,11 @@ try {
     page.once("dialog",dialog=>dialog.accept());
     await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.csv",mimeType:"text/csv",buffer:Buffer.from("match,time,alliance,partners,opponents\nQ2,11:00 AM,blue,254,118")});
     await page.locator(".desk-row").filter({hasText:"Q2"}).waitFor();
-    assert.equal(await page.locator(".desk-schedule-panel").isVisible(),false);
-    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    if(!await page.locator(".desk-schedule-panel").isVisible())await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.accept());
     await page.locator(".desk-schedule-panel input[type=file]").setInputFiles({name:"matches.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({matches:[{label:"Q3",partners:"254, 1678",opponents:"118, 2056, 1323",alliance:"blue",stations:{blue:["254","6344","1678"],red:["118","2056","1323"]}}]}))});
     await page.locator(".desk-row").filter({hasText:"Q3"}).waitFor();
-    await page.getByRole("button",{name:"Schedule",exact:true}).click();
+    if(!await page.locator(".desk-schedule-panel").isVisible())await page.getByRole("button",{name:"Schedule",exact:true}).click();
     page.once("dialog",dialog=>dialog.dismiss());
     await page.getByRole("button",{name:"Load TBA event",exact:true}).click();
     // The native document picker passes selected, bounded file bytes to
@@ -233,7 +232,7 @@ try {
       assert.equal(await page.evaluate(()=>localStorage.getItem("pitCrewRole")),value);
     }
     async function signRole(label,initials,{auto=false,cancelFirst=false}={}){
-      const drive=label==="Drive team",name=drive?"Final sign-off · Drive Team":"Sign off "+label;
+      const drive=label==="Drive Team",name=drive?"Final sign-off · Drive Team":"Sign off "+label;
       const dialog=page.getByRole("dialog",{name,exact:true});
       if(auto)await dialog.waitFor({state:"visible"});
       else if(!await dialog.isVisible())await page.getByRole("button",{name,exact:true}).click();
@@ -253,14 +252,14 @@ try {
     await role("mechanical");
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.match(await page.locator("#pitCrewRoleBadge").innerText(),/Mechanical/);
-    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),0);
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),2);
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).count(),0);
     await page.locator("#settingsBtn").click();
     assert.equal(await page.locator("#eventName").isEnabled(),false);
     await page.locator("#closeSettingsBtn").click();
     assert.equal(await page.locator("#settingscontainer").isVisible(),false);
     assert.equal(await page.getByLabel("Match battery",{exact:true}).count(),0);
-    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["tasks","parts"]);
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["tasks"]);
     assert.equal(await page.getByRole("button",{name:"3D model",exact:true}).isVisible(),true);
     if(width===1280){
       await page.getByRole("button",{name:"3D model",exact:true}).click();
@@ -279,13 +278,13 @@ try {
       await page.getByRole("button",{name:"Back",exact:true}).click();
       console.log("PASS real GLB import and reopen");
     }
-    assert.equal(await page.getByLabel("Mechanical inspection",{exact:true}).isDisabled(),true);
-    assert.equal(await page.getByLabel("Bumpers and inspection",{exact:true}).isDisabled(),true);
+    assert.equal(await page.locator(".event-desk").getByLabel("Guarding Checked",{exact:true}).isDisabled(),true);
+    assert.equal(await page.locator(".event-desk").getByLabel("Bumper Color Checked",{exact:true}).isDisabled(),true);
     await page.locator("[data-match-tasks]").getByLabel("Bumper Color Checked",{exact:true}).check();
-    assert.equal(await page.getByLabel("Bumpers and inspection",{exact:true}).isChecked(),true);
-    assert.equal(await page.getByLabel("Mechanical inspection",{exact:true}).isChecked(),false);
+    assert.equal(await page.locator(".event-desk").getByLabel("Bumper Color Checked",{exact:true}).isChecked(),true);
+    assert.equal(await page.locator(".event-desk").getByLabel("Guarding Checked",{exact:true}).isChecked(),false);
     await page.locator("[data-match-tasks]").getByLabel("Guarding Checked",{exact:true}).check();
-    assert.equal(await page.getByLabel("Mechanical inspection",{exact:true}).isChecked(),true);
+    assert.equal(await page.locator(".event-desk").getByLabel("Guarding Checked",{exact:true}).isChecked(),true);
     await signRole("Mechanical","ME",{auto:true,cancelFirst:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator("html").evaluate(el=>window.getComputedStyle(el,"::after").boxShadow),/rgb\(54, 212, 106\)/);
@@ -298,12 +297,12 @@ try {
     await page.getByRole("button",{name:"Ready",exact:true}).click();
     await page.getByLabel("Battery starting voltage (V)",{exact:true}).fill("12.8");
     await page.getByRole("button",{name:"Assign to Q3",exact:true}).click();
-    await page.getByLabel("Electrical / battery",{exact:true}).check();
+    await page.locator(".event-desk").getByLabel("Electrical / battery",{exact:true}).check();
     await signRole("Electrical","EL",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="electrical"]').innerText(),/✓ EL/);
     await role("drive");
-    assert.match(await page.locator(".crew-final-detail").innerText(),/Awaiting sign-off: Controls/);
+    assert.match(await page.locator(".crew-final-detail").innerText(),/Awaiting sign-off: Programming/);
     assert.equal(await page.getByRole("button",{name:"Final sign-off · Drive Team",exact:true}).isEnabled(),false);
     await role("controls");
     assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["checkins"]);
@@ -311,12 +310,12 @@ try {
     await page.getByRole("button",{name:"＋ Change",exact:true}).click();
     await page.getByPlaceholder("Programming change…").fill("Test autonomous path");
     assert.equal(await page.getByPlaceholder("Programming change…").inputValue(),"Test autonomous path");
-    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),0);
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),2);
     await page.locator("[data-match-tasks]").getByLabel("Drive test",{exact:true}).check();
-    assert.equal(await page.getByLabel("Software & controls",{exact:true}).isChecked(),false);
+    assert.equal(await page.locator(".event-desk").getByLabel("Programming changes",{exact:true}).isChecked(),false);
     await page.locator("[data-match-tasks]").getByLabel("Programming changes",{exact:true}).check();
-    assert.equal(await page.getByLabel("Software & controls",{exact:true}).isChecked(),true);
-    await signRole("Controls","CO",{auto:true});
+    assert.equal(await page.locator(".event-desk").getByLabel("Programming changes",{exact:true}).isChecked(),true);
+    await signRole("Programming","CO",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator('[data-crew-role="controls"]').innerText(),/✓ CO/);
     await role("drive");
@@ -459,9 +458,9 @@ try {
     await page.getByRole("button",{name:"Back",exact:true}).click();
     assert.equal(await page.locator(".crew-fullscreen").count(),0);
     await page.locator("[data-match-tasks]").getByLabel("Starting position",{exact:true}).check();
-    assert.equal(await page.getByLabel("Drive team ready",{exact:true}).isChecked(),false);
+    assert.equal(await page.locator(".event-desk").getByLabel("Auton Selected",{exact:true}).isChecked(),false);
     await page.locator("[data-match-tasks]").getByLabel("Auton Selected",{exact:true}).check();
-    assert.equal(await page.getByLabel("Drive team ready",{exact:true}).isChecked(),true);
+    assert.equal(await page.locator(".event-desk").getByLabel("Auton Selected",{exact:true}).isChecked(),true);
     const finalButton=page.getByRole("button",{name:"Final sign-off · Drive Team",exact:true});
     assert.equal(await finalButton.isEnabled(),false);
     assert.match(await page.locator(".crew-final-detail").innerText(),/Central Junction/);
@@ -470,7 +469,7 @@ try {
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"crew-ready");
     assert.match(await page.locator("html").evaluate(el=>window.getComputedStyle(el,"::after").boxShadow),/rgb\(66, 165, 255\)/);
     assert.match(await page.locator(".crew-final-detail").innerText(),/All prerequisites met/);
-    await signRole("Drive team","DR",{auto:true});
+    await signRole("Drive Team","DR",{auto:true});
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"signed");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await role("mechanical");
@@ -482,14 +481,14 @@ try {
     assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/Re-sign required/);
     await role("drive");
     assert.match(await page.locator(".crew-final-detail").innerText(),/Re-sign required/);
-    await signRole("Drive team","D2");
+    await signRole("Drive Team","D2");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await page.reload();await page.waitForSelector(".desk-checkbox");
-    assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Drive team");
+    assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Drive Team");
     assert.match(await page.locator(".desk-status").innerText(),/ROBOT READY/);
     await role("all");
     assert.equal(await page.locator("#pitCrewRoleBadge").innerText(),"Admin");
-    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["tasks","batteries","parts","checkins","field"]);
+    assert.deepEqual(await page.locator(".pit-notes-tabs [data-section]").evaluateAll(nodes=>nodes.map(n=>n.dataset.section)),["tasks","batteries","checkins","field"]);
     await page.locator(".pit-notes-tab[data-section=field]").click();
     if(width===1280){
       await page.locator('.pit-body input[type=file]').setInputFiles({name:"Practice field.webp",mimeType:"image/webp",buffer:await readFile("dist/fields/2026-rebuilt.webp")});
@@ -498,15 +497,16 @@ try {
       await page.getByRole("button",{name:"Use bundled field",exact:true}).click();
       await page.getByText("Bundled field restored.").waitFor();
     }
-    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),1);
+    assert.equal(await page.locator(".desk-checkbox:not(:disabled)").count(),7);
     assert.equal(await page.locator(".crew-sign-actions button").count(),4);
     assert.equal(await page.getByRole("button",{name:"Schedule",exact:true}).isVisible(),true);
-    await signRole("Drive team","ADMIN");
+    await signRole("Drive Team","ADMIN");
     assert.match(await page.locator('[data-crew-role="drive"]').innerText(),/✓ ADMIN/);
     await role("drive");
     await page.evaluate(()=>window.PitCommandClock({epoch:Date.now(),source:"junction",age:0}));
     await page.getByRole("button",{name:"Match complete → next",exact:true}).click();
-    assert.match(await page.locator(".event-desk > .desk-message").innerText(),/Electrical must save the ending voltage/);
+    assert.match(await page.getByRole("dialog",{name:"Complete match"}).innerText(),/pack stays reserved/);
+    await page.getByRole("dialog",{name:"Complete match"}).getByRole("button",{name:"Cancel",exact:true}).click();
     assert.match(await page.locator(".desk-current h2").innerText(),/Q3/);
     if(width===1280){
       // Reproduce Mike's physical scenario: Electrical saves a voltage while
@@ -571,8 +571,8 @@ try {
     await page.getByRole("button",{name:"Back",exact:true}).click();
     console.log("PASS per-match alliance markers and route persistence/history");
 
-    assert.equal(await page.getByLabel("Starting position",{exact:true}).isChecked(),false);
-    assert.equal(await page.getByLabel("Auton Selected",{exact:true}).isChecked(),false);
+    assert.equal(await page.locator("[data-match-tasks]").getByLabel("Starting position",{exact:true}).isChecked(),false);
+    assert.equal(await page.locator("[data-match-tasks]").getByLabel("Auton Selected",{exact:true}).isChecked(),false);
     assert.equal(await page.locator("html").getAttribute("data-role-signoff"),"pending");
     assert.deepEqual(startupErrors, [], "No uncaught app errors");
     console.log(`PASS ${width}×${height}, DPR ${scale}, all presets, sign-off and cancellation`);

@@ -42,8 +42,22 @@ try{
    await w.getByLabel("Tablet role").selectOption("hub");await w.getByLabel("Tablet name").fill("GRID-CJ");
    await page.screenshot({path:output+"/hub-identity-"+width+".png"});
    await w.getByRole("button",{name:"Next",exact:true}).click();await w.getByLabel("Competition event name").fill("Belleville");
+   await w.getByLabel("TBA event code (optional)").fill("2026MIBEL");
+   await w.locator('input[type=file]').setInputFiles({name:"tba.txt",mimeType:"text/plain",buffer:Buffer.from("  WIZARD-FAKE-KEY\n")});
+   await page.waitForFunction(()=>localStorage.getItem("tbaapikey")==="WIZARD-FAKE-KEY");
+   assert.equal(await page.evaluate(()=>JSON.stringify(window.PitCommandBackup()).includes("WIZARD-FAKE-KEY")),false);
    await w.getByRole("button",{name:"Save event",exact:true}).click();
    assert.equal(await page.evaluate(()=>window.PitCommandSetupMeta().value.event),"Belleville");
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("jiggagrid.tbaSelection.v1")).code),"2026mibel");
+   await page.evaluate(()=>window.JiggaInternetStatus("offline"));
+   assert.match(await w.locator("[data-internet-status]").textContent(),/offline/);
+   await w.getByRole("button",{name:"Load TBA event (optional)",exact:true}).click();
+   assert.match(await w.locator(".wizard-status").textContent(),/No internet connection/);
+   await page.evaluate(()=>window.JiggaInternetStatus("unvalidated"));
+   assert.match(await w.locator("[data-internet-status]").textContent(),/no internet verified/);
+   await page.evaluate(()=>window.JiggaInternetStatus("online"));
+   assert.match(await w.locator("[data-internet-status]").textContent(),/connected/);
+
    await page.screenshot({path:output+"/hub-event-"+width+".png"});
    await w.getByRole("button",{name:"Start Junction",exact:true}).click();await w.getByText("3 · Ready for competition").waitFor();
    assert.equal(await w.getByRole("button",{name:"Finish setup",exact:true}).isEnabled(),false);

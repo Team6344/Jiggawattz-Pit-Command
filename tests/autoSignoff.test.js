@@ -19,7 +19,7 @@ function mount(role,m){
 const click=name=>[...el.querySelectorAll("button")].find(b=>b.textContent===name).click();
 const prompt=()=>el.querySelector(".desk-role-dialog[open]");
 const current=()=>window.PitCommandBackup().event.matches[0];
-function upper(i){const check=el.querySelectorAll(".desk-checkbox")[i];check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
+function upper(i){const check=el.querySelector(`.desk-checkbox[data-task-index="${i}"]`);check.checked=true;check.dispatchEvent(new Event("change",{bubbles:true}));}
 
 it("last Mechanical task in lower workspace prompts, Cancel leaves pending, explicit initials signs and turns green",()=>{
  mount("mechanical",make());
@@ -46,7 +46,7 @@ it("Electrical cannot approve an empty roster, then prompts after a measured ass
  registerBatteries("Doc");markRosterCharged();const id=loadNotes().batteries[0].id;
  expect(assignBatteryToMatch(id,"q1","").ok).toBe(false);
  expect(assignBatteryToMatch(id,"q1","12.7").ok).toBe(true);
- upper(1);vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
+ vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
  prompt().querySelector("input").value="EL";click("Confirm sign-off");
  expect(crewRoleSigned(current(),"electrical")).toBe(true);
 });
@@ -70,4 +70,58 @@ it("stale match confirmation cannot sign a replacement match",()=>{
  const b=window.PitCommandBackup();b.event.matches[0].finished=true;window.PitCommandRestore(b);
  prompt().querySelector("input").value="CO";click("Confirm sign-off");
  expect(prompt()).toBeNull();expect(crewRoleSigned(window.PitCommandBackup().event.matches[1],"controls")).toBe(false);
+});
+
+it("custom Electrical tasks may be checked before battery selection; the measured assignment is the final prerequisite",async()=>{
+ const {editableChecklist,newChecklist,snapshotChecklist}=await import("../src/core/roleChecklists.js");
+ const def=editableChecklist();
+ def.roles.electrical.push({id:"custom-33333333-3333-4333-8333-333333333333",label:"Confirm battery strap"});
+ const m=snapshotChecklist(make(),newChecklist(def.roles));
+ mount("electrical",m);
+ expect(setCurrentMatchTask("q1","base-1",true)).toBe(true);
+ expect(setCurrentMatchTask("q1","custom-33333333-3333-4333-8333-333333333333",true)).toBe(true);
+ vi.advanceTimersByTime(1);expect(prompt()).toBeNull();
+ expect(el.querySelector('.desk-checkbox[data-task-index="battery-assigned"]').checked).toBe(false);
+ registerBatteries("Doc");markRosterCharged();const id=loadNotes().batteries[0].id;
+ expect(assignBatteryToMatch(id,"q1","12.8").ok).toBe(true);
+ vi.advanceTimersByTime(1);
+ expect(prompt()).not.toBeNull();
+ expect(current().checklistState["base-1"]).toBe(true);
+ expect(current().checklistState["custom-33333333-3333-4333-8333-333333333333"]).toBe(true);
+ expect(el.querySelector('.desk-checkbox[data-task-index="battery-assigned"]').checked).toBe(true);
+ prompt().querySelector("input").value="EL";click("Confirm sign-off");
+ expect(crewRoleSigned(current(),"electrical")).toBe(true);
+});
+it("battery-first Electrical workflow does not prompt until the final custom task is complete",async()=>{
+ const {editableChecklist,newChecklist,snapshotChecklist}=await import("../src/core/roleChecklists.js");
+ const {releaseUnusedBattery}=await import("../src/data/pitNotes.js");
+ const def=editableChecklist();
+ def.roles.electrical.push({id:"custom-33333333-3333-4333-8333-333333333333",label:"Confirm battery strap"});
+ mount("electrical",snapshotChecklist(make(),newChecklist(def.roles)));
+ registerBatteries("Doc");markRosterCharged();const id=loadNotes().batteries[0].id;
+ expect(assignBatteryToMatch(id,"q1","12.8").ok).toBe(true);
+ vi.advanceTimersByTime(1);expect(prompt()).toBeNull();
+ setCurrentMatchTask("q1","base-1",true);
+ vi.advanceTimersByTime(1);expect(prompt()).toBeNull();
+ setCurrentMatchTask("q1","custom-33333333-3333-4333-8333-333333333333",true);
+ vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
+ prompt().querySelector("input").value="EL";click("Confirm sign-off");
+ expect(crewRoleSigned(current(),"electrical")).toBe(true);
+ expect(releaseUnusedBattery(id,"q1").ok).toBe(true);
+ expect(crewRoleSigned(current(),"electrical")).toBe(false);
+ expect(Object.values(current().checklistState).every(v=>!v)).toBe(true);
+ expect(el.querySelector('.desk-checkbox[data-task-index="battery-assigned"]').checked).toBe(false);
+});
+it("a coach-configured battery-only Electrical role still cannot sign until a measured pack is assigned",async()=>{
+ const {editableChecklist,newChecklist,snapshotChecklist}=await import("../src/core/roleChecklists.js");
+ const d=editableChecklist();d.roles.electrical=[];
+ mount("electrical",snapshotChecklist(make(),newChecklist(d.roles)));
+ expect(el.querySelectorAll('[data-match-task-role="electrical"] input')).toHaveLength(1);
+ expect(el.querySelector('.desk-checkbox[data-task-index="battery-assigned"]').checked).toBe(false);
+ expect(prompt()).toBeNull();
+ registerBatteries("Doc");markRosterCharged();
+ expect(assignBatteryToMatch(loadNotes().batteries[0].id,"q1","12.8").ok).toBe(true);
+ vi.advanceTimersByTime(1);expect(prompt()).not.toBeNull();
+ prompt().querySelector("input").value="EL";click("Confirm sign-off");
+ expect(crewRoleSigned(current(),"electrical")).toBe(true);
 });
